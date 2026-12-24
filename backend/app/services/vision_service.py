@@ -3,10 +3,13 @@ import os
 import time
 from collections import defaultdict
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
+
+if TYPE_CHECKING:
+    from ultralytics import YOLO
 
 from app.core.compute import torch_device
 from app.core.settings import settings
@@ -80,12 +83,14 @@ class VisionService:
         self._model: YOLO | None = None
         self._model_path: str | None = None
 
-    def _get_model(self, weights_path: str) -> YOLO:
+    def _get_model(self, weights_path: str) -> "YOLO":
         path = Path(weights_path)
         if not path.exists():
             raise FileNotFoundError(f"Peso YOLO não encontrado: {path}")
         resolved_path = str(path.resolve())
         if self._model is None or self._model_path != resolved_path:
+            from ultralytics import YOLO
+
             self._model = YOLO(str(path))
             self._model_path = resolved_path
         return self._model
@@ -100,11 +105,13 @@ class VisionService:
 
     def capture_frame(self, source: str | int) -> np.ndarray | None:
         cap = self._open_cap(source)
-        if not cap.isOpened():
-            return None
-        ret, frame = cap.read()
-        cap.release()
-        return frame if ret else None
+        try:
+            if not cap.isOpened():
+                return None
+            ret, frame = cap.read()
+            return frame if ret else None
+        finally:
+            cap.release()
 
     def yolo_describe(
         self,
@@ -117,6 +124,7 @@ class VisionService:
         wp = weights_path or settings.yolo_weights
         cap = self._open_cap(source)
         if not cap.isOpened():
+            cap.release()
             return "Não foi possível acessar a câmera."
 
         try:
@@ -129,6 +137,10 @@ class VisionService:
                 "configure GEMINI_API_KEY para descricao visual ou adicione "
                 "o arquivo de pesos no container."
             )
+        except Exception:
+            cap.release()
+            raise
+        captured = False
         instances: dict[str, list[int]] = defaultdict(list)
 
         try:
@@ -136,6 +148,7 @@ class VisionService:
                 ret, frame = cap.read()
                 if not ret:
                     continue
+                captured = True
                 frame = cv2.resize(frame, (1280, 720))
                 results = model(frame, device=0 if self.device == "cuda" else self.device)
                 names = results[0].names
@@ -156,6 +169,8 @@ class VisionService:
         finally:
             cap.release()
 
+        if not captured:
+            return "Não foi possível capturar imagem da câmera."
         if not instances:
             return "Nenhum objeto foi detectado após múltiplas capturas."
 
@@ -255,27 +270,22 @@ class VisionService:
         db_session_factory=None,
     ) -> str:
         """Primary entry point. Resolves camera by name if provided, then uses DB config."""
-        # Resolve source from camera name if given
+        if camera_name is not None and source is not None:
+            raise ValueError("Informe apenas a fonte ou o nome da câmera.")
         if source is None:
-            try:
-                if db_session_factory is None:
-                    from app.core.database import AsyncSessionLocal
+            from app.core.database import AsyncSessionLocal
+            from app.repositories.room_repo import RoomRepository
 
-                    db_session_factory = AsyncSessionLocal
-                from app.repositories.room_repo import RoomRepository
-
-                async with db_session_factory() as db:
-                    repo = RoomRepository(db)
-                    if camera_name:
-                        cam = await repo.get_camera_by_name(camera_name)
-                        if cam:
-                            source = cam.source_url
-                    else:
-                        default_source = await repo.get_global_default_camera()
-                        if default_source:
-                            source = default_source
-            except Exception:
-                pass
+            factory = db_session_factory or AsyncSessionLocal
+            if camera_name is not None:
+                async with factory() as db:
+                    source = await RoomRepository(db).resolve_camera(camera_name)
+            else:
+                try:
+                    async with factory() as db:
+                        source = await RoomRepository(db).get_global_default_camera()
+                except Exception:
+                    source = None
 
         cfg = await _get_vision_config(db_session_factory)
         src = source if source is not None else settings.default_camera_source
@@ -289,11 +299,9 @@ class VisionService:
         if cfg["provider"] == "ollama":
             try:
                 return await self.ollama_describe(src, cfg["ollama_base_url"], cfg["ollama_model"])
-            except Exception as exc:
-                error = str(exc) or exc.__class__.__name__
+            except Exception:
                 return (
-                    "Nao foi possivel analisar a imagem com Ollama Vision "
-                    f"({cfg['ollama_model']}) em {cfg['ollama_base_url']}: {error}. "
+                    "Nao foi possivel analisar a imagem com Ollama Vision. "
                     "Verifique se o Ollama esta rodando, se o modelo esta instalado, se "
                     "o container consegue acessar host.docker.internal:11434 e se o modelo "
                     "responde dentro do timeout configurado."

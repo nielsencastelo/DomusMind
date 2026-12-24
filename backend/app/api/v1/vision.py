@@ -22,8 +22,17 @@ router = APIRouter(prefix="/vision", tags=["vision"])
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
-async def _global_camera_source(db: AsyncSession) -> str:
-    from app.repositories.room_repo import RoomRepository
+async def _camera_source(db: AsyncSession, name: str | None = None) -> str:
+    from app.repositories.room_repo import CameraLookupError, RoomRepository
+
+    if name is not None:
+        try:
+            return await RoomRepository(db).resolve_camera(name)
+        except CameraLookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Cadastro de câmeras indisponível.") from exc
+
     try:
         src = await RoomRepository(db).get_global_default_camera()
         if src:
@@ -220,25 +229,14 @@ async def download_yolo_model(payload: YoloDownloadRequest, db: AsyncSession = D
 @router.post("/describe", response_model=VisionResponse)
 async def describe_scene(payload: VisionRequest, db: AsyncSession = Depends(get_db)):
     from app.services.vision_service import VisionService
-    from app.repositories.room_repo import RoomRepository
 
+    source = await _camera_source(db, payload.room)
     svc = VisionService()
-    source = None
-
-    if payload.room:
-        try:
-            source = await RoomRepository(db).get_default_camera(payload.room)
-        except Exception:
-            pass
-
-    if source is None:
-        source = await _global_camera_source(db)
-
     try:
         description = await svc.describe(source)
         return VisionResponse(ok=True, room=payload.room, description=description)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Falha ao analisar a câmera.") from exc
 
 
 # ── Test source (legacy, kept for compatibility) ───────────────────────────────
@@ -382,33 +380,11 @@ async def _update_camera_meta(
 
 # ── MJPEG streams ──────────────────────────────────────────────────────────────
 
-@router.get("/stream/{room}")
-async def stream_camera(room: str, db: AsyncSession = Depends(get_db)):
-    from app.services.vision_service import VisionService
-    from app.repositories.room_repo import RoomRepository
-
-    svc = VisionService()
-    source = await _global_camera_source(db)
-
-    try:
-        cam_source = await RoomRepository(db).get_default_camera(room)
-        if cam_source:
-            source = cam_source
-    except Exception:
-        pass
-
-    return StreamingResponse(
-        svc.mjpeg_frames(source),
-        media_type="multipart/x-mixed-replace; boundary=frame",
-    )
-
-
 @router.get("/stream/camera/{camera_id}")
 async def stream_camera_by_id(camera_id: str, db: AsyncSession = Depends(get_db)):
     import uuid
     from sqlalchemy import select
     from app.models.db_models import Camera
-    from app.services.vision_service import VisionService
 
     try:
         parsed_id = uuid.UUID(camera_id)
@@ -420,19 +396,23 @@ async def stream_camera_by_id(camera_id: str, db: AsyncSession = Depends(get_db)
     if not camera:
         raise HTTPException(status_code=404, detail="Camera nao encontrada.")
 
-    svc = VisionService()
-    return StreamingResponse(
-        svc.mjpeg_frames(camera.source_url),
-        media_type="multipart/x-mixed-replace; boundary=frame",
-    )
+    return _stream(camera.source_url)
 
 
 @router.get("/stream/default")
 async def stream_default_camera(db: AsyncSession = Depends(get_db)):
+    return _stream(await _camera_source(db))
+
+
+@router.get("/stream/{room}")
+async def stream_camera(room: str, db: AsyncSession = Depends(get_db)):
+    return _stream(await _camera_source(db, room))
+
+
+def _stream(source: str):
     from app.services.vision_service import VisionService
-    svc = VisionService()
-    source = await _global_camera_source(db)
+
     return StreamingResponse(
-        svc.mjpeg_frames(source),
+        VisionService().mjpeg_frames(source),
         media_type="multipart/x-mixed-replace; boundary=frame",
     )

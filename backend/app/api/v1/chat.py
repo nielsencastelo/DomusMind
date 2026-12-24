@@ -9,7 +9,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.orchestrator import agent_graph
+from app.agents.orchestrator import agent_graph, query_graph
 from app.agents.state import AgentState
 from app.core.database import get_db
 from app.core.redis import session_get
@@ -149,6 +149,16 @@ def _wav_response(pcm: bytes, sample_rate: int) -> Response:
 @router.post("", response_model=ChatResponse)
 async def chat(payload: ChatRequest):
     """Process a text message through the LangGraph agent pipeline."""
+    return await _chat_response(payload, agent_graph)
+
+
+@router.post("/query", response_model=ChatResponse)
+async def chat_query(payload: ChatRequest):
+    """Text queries with no device control or camera access."""
+    return await _chat_response(payload, query_graph)
+
+
+async def _chat_response(payload: ChatRequest, graph) -> ChatResponse:
     initial_state: AgentState = {
         "session_id": payload.session_id,
         "user_input": payload.message,
@@ -164,9 +174,9 @@ async def chat(payload: ChatRequest):
     }
 
     try:
-        result: AgentState = await agent_graph.ainvoke(initial_state)
+        result: AgentState = await graph.ainvoke(initial_state)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Falha ao processar a mensagem.") from exc
 
     history = await session_get(payload.session_id)
     history_items = [HistoryItem(role=h["role"], content=h["content"]) for h in history]

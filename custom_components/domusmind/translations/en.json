@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "DomusMind",
+        "description": "Enter the Studio voice bridge (port 8011) and the ASSIST_TOKEN from studio/.env. If missing, use VOICE_TOKEN.",
+        "data": {
+          "url": "Bridge address",
+          "token": "Voice credential"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Credential rejected",
+        "description": "The Studio rejected the saved credential, or the voice bridge is off.",
+        "data": {
+          "token": "Voice credential"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Use only http(s)://address:port, without a path.",
+      "invalid_auth": "Credential rejected or voice bridge off in the Studio.",
+      "cannot_connect": "The Studio did not answer. From another container, localhost does not work."
+    },
+    "abort": {
+      "already_configured": "This bridge is already configured.",
+      "reauth_successful": "Credential updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "DomusMind",
+        "menu_options": {
+          "behavior": "Behavior",
+          "add_terminal": "Link a terminal",
+          "remove_terminal": "Remove a link"
+        }
+      },
+      "behavior": {
+        "title": "Behavior",
+        "data": {
+          "native_commands": "Try Home Assistant's native commands first",
+          "timeout": "Maximum wait for the answer (seconds)"
+        }
+      },
+      "add_terminal": {
+        "title": "Link a terminal",
+        "description": "Pick the voice device and the terminal registered in the Studio panel.",
+        "data": {
+          "device": "Device",
+          "terminal": "Studio terminal"
+        }
+      },
+      "remove_terminal": {
+        "title": "Remove a link",
+        "data": {
+          "terminal": "Studio terminal"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "The Studio did not answer. From another container, localhost does not work.",
+      "no_terminals": "No Assist terminal is registered in the Studio. Register it in the panel first."
+    }
+  }
+}

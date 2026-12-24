@@ -8,18 +8,16 @@ let token = "",
   config = {},
   timer,
   session = crypto.randomUUID(),
+  registry = { cameras: [], terminals: [], entities: [], pending: [] },
+  editing = "",
   busy = false;
 function notice(msg) {
-  if (el("prefs").open) {
-    el("note").textContent = msg;
-    return;
-  }
   el("toast").textContent = msg;
   el("toast").hidden = false;
   clearTimeout(timer);
   timer = setTimeout(() => (el("toast").hidden = true), 6000);
 }
-async function api(path, data) {
+async function api(path, data, method) {
   const opt = {
     headers: {
       Authorization: "Bearer " + token,
@@ -30,6 +28,7 @@ async function api(path, data) {
     opt.method = "POST";
     opt.body = JSON.stringify(data);
   }
+  if (method) opt.method = method;
   const res = await fetch(path, opt);
   const j = await res.json();
   if (!res.ok) throw Error(j.detail || "Serviço indisponível");
@@ -75,7 +74,7 @@ function refresh() {
     ? "Selecione a EMEET quando o navegador pedir acesso."
     : config.host
       ? "Capture uma imagem para verificar a conexão."
-      : "Informe o IP e as credenciais em Configurar.";
+      : "Informe o IP e as credenciais em Visão.";
   el("capture").textContent = usb
     ? stream
       ? "Capturar quadro"
@@ -85,9 +84,11 @@ function refresh() {
     ? "Ponte de voz ativa"
     : "Ponte de voz desativada";
   el("visionLabel").textContent =
-    config.vision === "ollama" ? config.local : config.cloud;
+    config.vision === "ollama"
+      ? config.local_vision || config.local
+      : config.cloud;
   el("privacy").textContent =
-    config.vision === "gemini" && config.allow_cloud
+    config.vision === "gemini" && config.allow_cloud && !config.strict_local
       ? "Gemini habilitado"
       : "Bloqueadas no Studio";
   el("mode").options[0].textContent = "Pergunta geral · " + config.text;
@@ -96,6 +97,7 @@ function apply(j) {
   config = j.config;
   for (const [k, v] of Object.entries(config)) {
     let f = fields.namedItem(k);
+    if (!f) continue;
     if (f.type === "checkbox") f.checked = v;
     else f.value = v;
   }
@@ -115,15 +117,10 @@ task(
     el("login").hidden = true;
     el("desk").hidden = el("tools").hidden = false;
     welcome();
+    render(await api("/registry"));
   },
   "onsubmit",
 );
-task("open", async () => {
-  apply(await api("/settings"));
-  el("note").textContent = "";
-  el("prefs").showModal();
-});
-el("close").onclick = () => el("prefs").close();
 el("exit").onclick = () => location.reload();
 task(
   "options",
@@ -134,13 +131,14 @@ task(
         data[f.name] =
           f.type === "checkbox"
             ? f.checked
-            : ["channel", "port", "stream"].includes(f.name)
+            : ["channel", "port", "stream", "memory_turns", "frame_ttl"].includes(f.name)
               ? Number(f.value)
               : f.value;
     }
     apply(await api("/settings", data));
     reset();
-    el("note").textContent = "Configuração salva.";
+    render(await api("/registry"));
+    notice("Configuração salva.");
   },
   "onsubmit",
 );
@@ -149,13 +147,27 @@ for (const [id, name, list] of [
   ["checkCloud", "gemini", "clouds"],
 ]) {
   task(id, async () => {
-    const models = await api("/models/" + name);
-    el(list).replaceChildren(...models.map((x) => new Option(x, x)));
-    el("list").textContent = models.join(" · ") || "Sem modelos disponíveis.";
-    el("note").textContent = "Escolha o ID no campo de modelo e salve.";
+    const local = name === "ollama",
+      found = local
+        ? await api("/catalog")
+        : (await api("/models/" + name)).map((x) => ({ name: x }));
+    el(list).replaceChildren(...found.map((m) => new Option(m.name, m.name)));
+    if (local)
+      el("visions").replaceChildren(
+        ...found.filter((m) => m.vision !== false).map((m) => new Option(m.name, m.name)),
+      );
+    el("list").textContent =
+      found
+        .map(
+          (m) =>
+            m.name +
+            (m.vision === true ? " (texto e visão)" : m.vision === false ? " (só texto)" : "") +
+            (m.remote ? " (nuvem)" : ""),
+        )
+        .join(" · ") || "Sem modelos disponíveis.";
+    notice("Escolha o modelo no campo e salve.");
   });
 }
-task("checkCore", async () => notice((await api("/status/domus")).answer));
 task("state", async () =>
   bubble("Home Assistant", (await api("/status/ha")).answer),
 );
@@ -172,6 +184,7 @@ function reset() {
   el("still").removeAttribute("src");
   el("idle").hidden = false;
   el("devices").hidden = true;
+  el("cameraPick").hidden = usb || el("cameraPick").options.length < 2;
   el("when").textContent = "Sem captura";
   el("mode").value = "text";
   refresh();
@@ -212,6 +225,7 @@ async function webcam() {
 }
 task("devices", webcam, "onchange");
 task("capture", async () => {
+  let origin = "Webcam";
   if (usb && !stream) return webcam();
   if (usb) {
     const video = el("video"),
@@ -227,7 +241,9 @@ task("capture", async () => {
     reset();
     el("usb").disabled = true;
     try {
-      picture = (await api("/frame")).image;
+      const shot = await api("/frame?camera_id=" + encodeURIComponent(el("cameraPick").value || "principal"));
+      picture = shot.image;
+      origin = shot.source + (shot.simulated ? " (simulada)" : "") + " · " + shot.capture_ms + " ms";
     } finally {
       el("usb").disabled = false;
     }
@@ -235,7 +251,7 @@ task("capture", async () => {
   el("still").src = "data:image/jpeg;base64," + picture;
   el("still").hidden = false;
   el("idle").hidden = true;
-  el("when").textContent = "Quadro · " + new Date().toLocaleTimeString("pt-BR");
+  el("when").textContent = origin + " · " + new Date().toLocaleTimeString("pt-BR");
   el("mode").value = "image";
   refresh();
 });
@@ -264,7 +280,8 @@ async function ask() {
     const r = await api("/ask", {
       question: q,
       image: mode === "image" ? picture : "",
-      core: mode === "core",
+      core: mode === "core" || mode === "query",
+      readonly: mode === "query",
       session,
     });
     bubble(r.provider + " · " + r.model + " · " + r.seconds + " s", r.answer);
@@ -320,3 +337,188 @@ task("mic", () => {
   sr.start();
   el("mic").textContent = "Ouvindo…";
 });
+
+// ---- telas da 1.1
+function node(tag, text = "", cls = "") {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function button(label, fn, ask = "") {
+  const b = node("button", label);
+  b.type = "button";
+  b.onclick = async () => {
+    if (ask && !confirm(ask)) return;
+    b.disabled = true;
+    try {
+      await fn();
+    } catch (err) {
+      notice(err.message);
+    } finally {
+      b.disabled = false;
+    }
+  };
+  return b;
+}
+function card(title, state, good, lines, buttons = []) {
+  const c = node("section", "", "card"),
+    head = node("div", "", "line"),
+    acts = node("div", "", "buttons");
+  head.append(node("h3", title), node("span", state, "tag" + (good ? " good" : "")));
+  acts.append(...buttons);
+  c.append(head, ...lines.filter(Boolean).map((x) => node("p", x)), acts);
+  return c;
+}
+const clock = (t) => (t ? new Date(t * 1000).toLocaleString("pt-BR") : "nunca");
+function slug(name, items) {
+  const base =
+      name.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "item";
+  let id = base;
+  for (let i = 2; items.some((x) => x.id === id); i++) id = base + "-" + i;
+  return id;
+}
+function values(form) {
+  const out = {};
+  for (const f of form.elements)
+    if (f.name) out[f.name] = f.type === "checkbox" ? f.checked : f.value.trim();
+  return out;
+}
+const drop = (kind, id) => async () =>
+  render(await api("/registry/" + kind + "/" + encodeURIComponent(id), undefined, "DELETE"));
+function render(r) {
+  registry = r;
+  el("legacy").hidden = !r.legacy;
+  el("pending").replaceChildren(
+    ...r.pending.map((p) =>
+      card("Aparelho não cadastrado", p.kind === "alexa" ? "Echo" : "Assist", false,
+        ["Tentou falar em " + clock(p.at), "Identificador: " + p.origin],
+        [button("Preencher cadastro", () => edit({ name: "", kind: p.kind, origin: p.origin, ask: true }))]),
+    ),
+  );
+  const names = Object.fromEntries(r.cameras.map((c) => [c.id, c.name]));
+  el("terminals").replaceChildren(
+    ...r.terminals.map((t) =>
+      card(t.name, t.status, t.status === "conectado",
+        [
+          { alexa: "Echo original pela skill", assist: "Satélite do Home Assistant", simulated: "Simulado" }[t.kind] + (t.room ? " · " + t.room : ""),
+          "Câmeras: " + (t.camera && t.cameras.map((c) => names[c]).join(", ") || "nenhuma"),
+          "Último pedido respondido: " + clock(t.last),
+          "Já respondeu: " + (t.observed.map((o) => ({ ask: "pergunta", camera: "câmera", state: "estado", action: "ação", clarify: "esclarecimento" })[o] || o).join(", ") || "nada ainda"),
+          t.kind !== "simulated" && "Voz ouvida no aparelho: " + (t.voice_tested || "não testada"),
+        ],
+        [
+          button("Editar", () => edit(t)),
+          t.active && button("Revogar", async () => render(await api("/terminals/" + t.id + "/revoke", {})), "Revogar " + t.name + " agora?"),
+          t.satellite && button("Consultar no HA", async () => notice((await api("/terminals/" + t.id + "/check")).answer)),
+          t.kind !== "simulated" && t.active && button("Ouvi a resposta", async () => render(await api("/terminals/" + t.id + "/voice-tested", {})), "Você ouviu a resposta do Domus neste aparelho?"),
+          button("Excluir", drop("terminals", t.id), "Excluir " + t.name + "?"),
+        ].filter(Boolean)),
+    ),
+  );
+  el("terminalCameras").replaceChildren(
+    ...r.cameras.map((c) => {
+      const l = node("label", "", "check"), i = document.createElement("input");
+      i.type = "checkbox";
+      i.value = c.id;
+      l.append(i, document.createTextNode(c.name));
+      return l;
+    }),
+  );
+  if (!r.cameras.length) el("terminalCameras").textContent = "Cadastre uma câmera em Visão.";
+  const last = (c) => c.last ? (c.last.ok ? "Última captura: " + clock(c.last.at) + ", " + c.last.ms + " ms" : "Última captura falhou em " + clock(c.last.at)) : "Ainda não capturou";
+  el("cameras").replaceChildren(
+    ...r.cameras.map((c) =>
+      card(c.name, c.kind === "synthetic" ? "simulada" : c.last ? (c.last.ok ? "respondeu" : "falhou") : "não testada", c.last?.ok && c.kind !== "synthetic",
+        [c.room && "Cômodo: " + c.room, last(c)],
+        c.id === "principal" ? [] : [button("Excluir", drop("cameras", c.id), "Excluir " + c.name + "?")]),
+    ),
+  );
+  const pick = el("cameraPick"), was = pick.value;
+  pick.replaceChildren(...r.cameras.map((c) => new Option(c.name + (c.kind === "synthetic" ? " (simulada)" : ""), c.id)));
+  if (r.cameras.some((c) => c.id === was)) pick.value = was;
+  pick.hidden = usb || r.cameras.length < 2;
+  el("entities").replaceChildren(
+    ...r.entities.map((e) =>
+      card(e.name, e.virtual ? "virtual" : e.actions ? "consulta e ação" : "só consulta", false,
+        [e.entity_id, e.room && "Cômodo: " + e.room],
+        [
+          button("Ver estado", async () => notice((await api("/entities/" + e.entity_id + "/state")).answer)),
+          ...(e.virtual ? [["Ligar", true], ["Desligar", false]].map(([n, on]) => button(n, async () => notice((await api("/entities/" + e.entity_id + "/test", { on })).answer))) : []),
+          button("Excluir", drop("entities", e.entity_id), "Retirar " + e.name + "?"),
+        ]),
+    ),
+  );
+}
+function edit(t) {
+  const f = el("terminalForm");
+  f.reset();
+  editing = t.id || "";
+  for (const i of f.elements)
+    if (i.name && t[i.name] !== undefined) i.type === "checkbox" ? (i.checked = t[i.name]) : (i.value = t[i.name]);
+  for (const i of el("terminalCameras").querySelectorAll("input")) i.checked = (t.cameras || []).includes(i.value);
+  el("terminalTitle").textContent = editing ? "Editar " + t.name : "Cadastrar terminal";
+  f.scrollIntoView({ block: "start" });
+}
+el("terminalNew").onclick = () => edit({ ask: true });
+task("terminalForm", async () => {
+  const v = values(el("terminalForm"));
+  v.id = editing || slug(v.name, registry.terminals);
+  v.cameras = [...el("terminalCameras").querySelectorAll("input:checked")].map((i) => i.value);
+  v.origin = v.origin.toLowerCase();
+  render(await api("/terminals", v));
+  edit({ ask: true });
+  notice("Terminal salvo.");
+}, "onsubmit");
+task("cameraForm", async () => {
+  const v = values(el("cameraForm"));
+  render(await api("/cameras", { ...v, id: slug(v.name, registry.cameras) }));
+  el("cameraForm").reset();
+}, "onsubmit");
+task("entityForm", async () => {
+  render(await api("/entities", values(el("entityForm"))));
+  el("entityForm").reset();
+}, "onsubmit");
+for (const [id, provider] of [["compareLocal", "ollama"], ["compareCloud", "gemini"]])
+  task(id, async () => {
+    if (provider === "gemini" && !confirm("A imagem desenhada será enviada ao Google e pode ter custo. Continuar?")) return;
+    const r = await api("/compare", { providers: [provider] });
+    el("compareImage").src = "data:image/jpeg;base64," + r.image;
+    el("compareImage").hidden = false;
+    el("compareResult").prepend(...r.results.map((x) =>
+      node("p", x.ok ? x.provider + " · " + x.model + " · " + (x.inference_ms / 1000).toFixed(1) + " s: " + x.answer : x.provider + ": " + x.answer)));
+  });
+task("diagRun", async () => {
+  const d = await api("/diagnostics");
+  el("layers").replaceChildren(...d.layers.map((l) => card(l.name, l.ok ? "ok" : "verificar", l.ok, [l.detail, l.fix])));
+  el("latency").textContent = d.latency.n
+    ? d.latency.n + " pedidos concluídos. Mediana: " + d.latency.p50 + " ms." + (d.latency.p95 ? " p95: " + d.latency.p95 + " ms." : " p95 só com 20 ou mais.")
+    : "Nenhum pedido desde que o Studio iniciou.";
+  const table = node("table"), row = (cells, tag) => {
+    const tr = node("tr");
+    tr.append(...cells.map((c) => node(tag, String(c ?? "—"))));
+    return tr;
+  };
+  table.append(row(["Hora", "Terminal", "Rota", "Situação", "Captura", "Modelo", "Total"], "th"),
+    ...d.events.map((e) => row([new Date(e.at * 1000).toLocaleTimeString("pt-BR"), e.terminal, e.route, e.state + (e.simulated ? " (simulado)" : ""), e.capture_ms, e.inference_ms, e.total_ms], "td")));
+  el("events").replaceChildren(table);
+});
+task("diagExport", async () => {
+  const blob = new Blob([JSON.stringify(await api("/diagnostics/report"), null, 2)], { type: "application/json" }),
+    a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "domusmind-diagnostico.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+for (const b of document.querySelectorAll("[data-go]"))
+  b.onclick = async () => {
+    for (const x of document.querySelectorAll("[data-go]")) x.classList.toggle("on", x === b);
+    for (const m of document.querySelectorAll(".screen")) m.hidden = m.dataset.view !== b.dataset.go;
+    if (b.dataset.go !== "desk") closeStream(), refresh();
+    try {
+      if (b.dataset.go === "terminals" || b.dataset.go === "vision") render(await api("/registry"));
+    } catch (err) {
+      notice(err.message);
+    }
+  };

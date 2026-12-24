@@ -1,0 +1,24 @@
+# Não quebrar
+
+Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash tests/run_wsl.sh` no WSL.
+
+| Invariante | Por quê | Onde · teste |
+|---|---|---|
+| `POST /voice` v1 mantém `action`, `device` (64 hex) e `speech` | Lambda e YAML dependem dele | `server.py:listen` · `test_studio.py` |
+| Não alterar nem remover asserções de `test_studio.py` | É a referência da 1.0 | — |
+| Segredo em branco mantém o valor; `__DELETE__` apaga; nada volta em texto claro | Não perder nem expor credenciais | `server.py:update` · `test_encryption` |
+| Imagem só vai ao Gemini com `allow_cloud`, e por voz também com a permissão do terminal | Privacidade | `server.py:generate` · `test_cloud_permission`, `test_gemini_simulated` |
+| Falha do Ollama não chama o Gemini | Privacidade | `test_ollama_failure_does_not_fall_back` |
+| Modo local estrito bloqueia URL externa; toda saída passa por `request` | Nenhum envio escondido | `server.py:request` · `test_strict_local_has_no_external_call` |
+| A migração guarda o original em `settings.v1.bak` antes de gravar | A 1.0 rejeita campos novos | `store.py:load` · `test_store.py`, `tests/upgrade_rollback.sh` |
+| `POST /settings` não altera câmeras, terminais nem entidades | Um formulário antigo apagaria cadastros | `server.py:update` · `test_registry_survives_settings_and_hides_secrets` |
+| Recusa por terminal ou câmera ocorre antes da captura | Privacidade | `find_terminal`, `resolve_camera` · `test_untrusted_origin_never_captures` |
+| Câmera citada e inexistente nunca é trocada por outra | Resposta sobre o lugar errado | `policy.py:unknown_place` · `test_never_substitutes_camera` |
+| Texto lido na imagem não aciona nada | Evita ação injetada | `policy.py:decide` · `test_text_in_image_runs_nothing` |
+| O painel só testa ação em `input_boolean` | Não operar a casa em teste | `entity_test` · `test_panel_only_tests_virtual_entities` |
+| Repetir o `request_id` não gera nova captura nem ação | Reenvio é comum em voz | `tasks.py` · `test_slow_repeated_and_expired` |
+| Logs e relatório sem perguntas, respostas, URLs ou nomes | Privacidade | `record`, `report` · `test_logs_and_report_have_no_private_data` |
+| O componente usa o `device_id` real e nunca o de outro aparelho | Não emprestar permissão | `conversation.py:_origin` · `test_origin_comes_from_assist` |
+| O componente não chama `async_converse` | Evita recursão no próprio agente | `conversation.py` · `test_native_commands_without_recursion` |
+| Ollama recebe `think: false` quando o modelo tem raciocínio | Sem isso a resposta sai vazia | `generate` · `test_text_only_and_thinking_models` |
+| 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |

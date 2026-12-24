@@ -1,4 +1,7 @@
-# DomusMind Studio · Voz e automação
+# DomusMind Studio 1.1 · Voz e automação
+
+Guias curtos: [Home Assistant](../docs/voice-1.1/INSTALACAO_HA.md) · [Alexa](../docs/voice-1.1/ALEXA.md) ·
+[contrato da ponte](../docs/voice-1.1/CONTRATO_V2.md). Este arquivo detalha as etapas externas.
 
 ## 1 · Teste no Precision antes de abrir a skill
 
@@ -12,7 +15,7 @@ python3 test_voice_local.py camera "Há alguma caixa na imagem?"
 python3 test_voice_local.py result
 ```
 
-O terminal usa VOICE_TOKEN de studio/.env, separado de ADMIN_TOKEN. O Echo recebe só texto, nenhuma foto. Uma consulta usa até 3,4 segundos antes de devolver uma mensagem de espera. A tarefa tem limite lógico de 35 segundos. Diga “resultado” antes de completar 50 segundos desde a consulta. Se a sessão expirar, abra de novo. Use o mesmo Echo. Cada terminal mantém apenas seu resultado mais recente. Não habilite múltiplos workers.
+Esse teste funciona enquanto nenhum Echo estiver cadastrado em Terminais; depois do primeiro cadastro, a resposta será 403. O script usa VOICE_TOKEN de studio/.env, separado de ADMIN_TOKEN. O Echo recebe só texto, nenhuma foto. Uma consulta usa até 3,4 segundos antes de devolver uma mensagem de espera. A tarefa tem limite lógico de 35 segundos. Diga “resultado” antes de completar 50 segundos desde a consulta. Se a sessão expirar, abra de novo. Use o mesmo Echo. Cada terminal mantém apenas seu resultado mais recente. Não habilite múltiplos workers.
 
 ## 2 · Escolha de terminal
 
@@ -22,11 +25,11 @@ O terminal usa VOICE_TOKEN de studio/.env, separado de ADMIN_TOKEN. O Echo receb
 
 ## 3 · Configuração da câmera
 
-A ponte usa apenas a Hikvision configurada no Studio. A imagem não é persistida no volume. O fornecedor de IA pode ter políticas próprias de retenção. A webcam do navegador não é acessível pela skill. Escolha os nomes de cômodos no arquivo pt-BR.json antes do build. É possível dizer “verifique a câmera” sem indicar o cômodo.
+A ponte usa apenas as câmeras marcadas para o terminal em Terminais. A principal é configurada em Visão, que também aceita outras. A imagem não é persistida no volume. O fornecedor de IA pode ter políticas próprias de retenção. A webcam do navegador não é acessível pela skill. O pt-BR.json não cita cômodos. Com uma câmera autorizada, é possível dizer “verifique a câmera” sem indicar o cômodo.
 
 ## 4 · Rede do Home Assistant
 
-Se o HA estiver no Compose original e o Studio no projeto separado, o hostname studio não será resolvido automaticamente. Para associar a instância original à rede do Studio, execute na raiz DomusMind, com ambos em execução, no WSL:
+Se o HA estiver no Compose original e o Studio no projeto separado, o hostname studio não será resolvido automaticamente. A forma recomendada é o arquivo compose.ha.yaml, descrito em [INSTALACAO_HA.md](../docs/voice-1.1/INSTALACAO_HA.md#2-rede). Como alternativa temporária, para associar a instância original à rede do Studio, execute na raiz DomusMind, com ambos em execução, no WSL:
 
 ```bash
 docker network connect domus-studio_default "$(docker compose ps -q homeassistant)"
@@ -52,25 +55,25 @@ Para usar o Echo original, a Lambda precisa alcançar a ponte. O exemplo usa dom
 3. Na [AWS Lambda](https://console.aws.amazon.com/lambda/) selecione **us-east-1**, crie função Python 3.12 com papel básico de execução e logs. Não crie Function URL. Cole lambda_function.py, defina o handler como lambda_function.handler e faça Deploy. Configure 256 MB, timeout de 7 s, sem VPC para este exemplo. Se usar VPC, garanta saída HTTPS.
 4. Adicione o gatilho Alexa Skills Kit com verificação do Skill ID habilitada e preencha o ID exato. Em Configuration → Environment variables cadastre a tabela abaixo. A função não precisa da senha RTSP nem das chaves Gemini. Restrinja quem pode ler os segredos e os logs.
 5. Copie o ARN da função. No Developer Console, em Endpoint, selecione AWS Lambda ARN, preencha o padrão e a região North America se exibida. Salve. Em Test ative Development. Não precisa publicar na loja para teste na mesma conta.
-6. Diga no Echo físico “Alexa, abrir Central Domus”. A primeira tentativa deve responder que o aparelho ainda não está autorizado. Em Monitor → CloudWatch Logs procure “Dispositivo pendente” na hora exata do teste. Copie o hash de 64 caracteres do Echo para ALLOWED_DEVICES. Use apenas o aparelho verificado. O simulador terá outro hash. Verifique a conta e o idioma pt-BR se a skill não abrir. O hash identifica o aparelho, não a pessoa.
-7. Repita a abertura, diga “verificar a entrada”, espere a resposta e diga “resultado” se solicitado. Depois diga “pergunte quanto é sete vezes oito”. Finalize com “sair”. Fora da skill, teste seu comando Sonoff habitual. Se necessário, reabra a skill para pedir o resultado antes de 50 s.
+6. Diga no Echo físico “Alexa, abrir Central Domus”. A primeira tentativa deve responder que o aparelho ainda não está autorizado. Em Monitor → CloudWatch Logs procure “Dispositivo pendente” na hora exata do teste. Copie o hash de 64 caracteres do Echo para ALLOWED_DEVICES e cadastre-o no Studio em Terminais, tipo “Echo original (skill)”. Use apenas o aparelho verificado. O simulador terá outro hash. Verifique a conta e o idioma pt-BR se a skill não abrir. O hash identifica o aparelho, não a pessoa.
+7. Repita a abertura, diga “verifique a câmera”, espere a resposta e diga “resultado” se solicitado. Depois diga “pergunte quanto é sete vezes oito”. Finalize com “sair”. Fora da skill, teste seu comando Sonoff habitual. Se necessário, reabra a skill para pedir o resultado antes de 50 s.
 
 | Variável na Lambda | Valor |
 |---|---|
 | SKILL_ID | ID que começa com amzn1.ask.skill. |
-| ALLOWED_DEVICES | Inicialmente pendente. Depois hash do aparelho. Vários hashes separados por vírgula sem espaços |
+| ALLOWED_DEVICES | Inicialmente pendente. Depois hash do aparelho. Vários hashes separados por vírgula sem espaços. Cadastre os mesmos em Terminais |
 | VOICE_URL | https://voz.seudominio.com/voice |
 | VOICE_TOKEN | Mesmo VOICE_TOKEN de studio/.env |
 | CF_ID | Client ID do Service Token |
 | CF_SECRET | Client Secret do Service Token |
 
-O prazo da Alexa costuma ser cerca de oito segundos e mensagens progressivas não ampliam esse limite. A Lambda usa timeout de socket de 5 s e a ponte devolve estado pendente se necessário. Rede lenta ou inicialização a frio ainda podem causar timeout. A skill não envia retorno espontâneo. A frase “tem alguém na entrada” é um comando visual. “Pergunte se tem alguém na entrada” é texto geral e não abre a câmera.
+O prazo da Alexa costuma ser cerca de oito segundos e mensagens progressivas não ampliam esse limite. A Lambda usa timeout de socket de 5 s e a ponte devolve estado pendente se necessário. Rede lenta ou inicialização a frio ainda podem causar timeout. A skill não envia retorno espontâneo. “Tem alguém na câmera” é um comando visual. “Pergunte se tem alguém em casa” é texto geral e não abre a câmera.
 
 Referências da Amazon — [Lambda e região](https://developer.amazon.com/en-US/docs/alexa/custom-skills/host-a-custom-skill-as-an-aws-lambda-function.html), [slots](https://developer.amazon.com/en-US/docs/alexa/custom-skills/slot-type-reference.html), [simulador](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-your-skill.html), [prazo de resposta](https://developer.amazon.com/en-US/docs/alexa/custom-skills/send-the-user-a-progressive-response.html).
 
 ## 7 · Sonoff e outros dispositivos
 
-Nesta seção, comandos do Compose, .env e cadastro por cômodo referem-se à raiz do projeto original. O Studio tem credenciais próprias em Configurar, sem importar automaticamente o token do HA do projeto original.
+Nesta seção, comandos do Compose, .env e cadastro por cômodo referem-se à raiz do projeto original. O Studio tem credenciais próprias em Automação, sem importar automaticamente o token do HA do projeto original.
 
 **Para manter o que já funciona, basta a primeira linha da tabela.** O restante permite que o Home Assistant e o chat do DomusMind também controlem dispositivos selecionados.
 
@@ -89,21 +92,17 @@ Nesta seção, comandos do Compose, .env e cadastro por cômodo referem-se à ra
 5. No chat do DomusMind teste “ligue a luz do escritório” e confirme o estado no HA. O [orquestrador](https://github.com/nielsencastelo/DomusMind/blob/5a41bbc36d0b1f179afce23fc12ea558ec5d2033/backend/app/agents/orchestrator.py) atual cobre ligar/desligar iluminação por cômodo. O retorno de sucesso da chamada não comprova fisicamente que o relé mudou. A skill fornecida mantém ações fora do LLM. Portas, alarmes e fechaduras não estão habilitados.
 6. Para evoluir, crie uma tabela de nomes autorizados por cômodo e ação. Resolva a entidade antes da chamada, recuse ações fora da lista, use HAService.get_state após a chamada e registre resultado sem segredos. Para uma frase composta como “se tiver alguém, acenda a luz”, primeiro teste uma automação determinística no HA com sensor de presença confiável, temporizador e desligamento. Não autorize acesso físico por inferência de imagem.
 
-## 8 · Reaproveitar Echo Dot Assist em outro terminal
+## 8 · Satélite do Home Assistant
 
-O [Echo Dot Assist](https://github.com/Gamer92000/echo-dot-assist) substitui o cliente Alexa no aparelho modificado. O projeto indica instalação manual e voz ainda sem validação completa para o Echo Dot 4 Brownie. O número de software compartilhado por várias gerações não certifica a compatibilidade. Não altere o Echo principal. O ponto de integração é o Assist do Home Assistant. Esta etapa pressupõe um satélite já funcional, ou outro dispositivo Assist que forneça device_id. O kit não grava firmware.
+O [Echo Dot Assist](https://github.com/Gamer92000/echo-dot-assist) substitui o cliente Alexa no aparelho modificado. O projeto indica instalação manual e voz ainda sem validação completa para o Echo Dot 4 Brownie. Não altere o Echo principal. Esta etapa pressupõe um satélite já funcional, ou outro dispositivo Assist que forneça device_id. O pacote não grava firmware.
 
-1. No HA configure o Assist em português, primeiro com o agente de conversa do próprio Home Assistant. Para fala local use [Whisper e Piper via Wyoming](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/). Em Container, execute os serviços Wyoming em containers ou hosts separados na mesma rede, adicione a integração Wyoming para cada um e use os nomes e portas configurados. Selecione Whisper como transcrição e uma voz pt-BR disponível no Piper. Em HA OS siga o assistente dos apps. Não duplique a transcrição na ponte.
-2. Em Dispositivos e serviços adicione o satélite via ESPHome quando descoberto, forneça a chave de criptografia gerada pelo dispositivo e selecione o assistente configurado. Verifique primeiro uma frase simples, como “que horas são?”. Veja o [guia do satélite](https://github.com/Gamer92000/echo-dot-assist/wiki/In-Home-Assistant).
-3. Faça backup de /config. Para editar o volume do Compose, use docker compose cp homeassistant:/config/configuration.yaml ./configuration.local.yaml e faça o mesmo com secrets.yaml se existir. Trabalhe fora do Git para não incluir segredos. Mescle ha-rest.yaml em configuration.yaml sem duplicar a chave rest_command. Em secrets.yaml adicione domus_header: "Bearer SEU_TOKEN" substituindo SEU_TOKEN pelo valor de VOICE_TOKEN. Se estiver usando cópias, devolva com docker compose cp ./configuration.local.yaml homeassistant:/config/configuration.yaml e o equivalente para secrets.yaml. Preserve os outros itens.
-4. A URL http://studio:8011/voice pressupõe HA na mesma rede Docker do serviço studio. Para outra instância use uma rota privada autenticada e protegida por TLS, sem publicar o painel. Verifique a configuração em Ferramentas do desenvolvedor → YAML e reinicie o HA. Teste a ação rest_command.domus_voice com modo camera, terminal como string de 64 caracteres hexadecimais e texto vazio. Verifique status 200 e content.speech.
-5. Em Configurações → Automações crie uma automação vazia, abra Editar em YAML, cole ha-automation.yaml e substitua SUBSTITUA_PELO_DEVICE_ID pelo ID do dispositivo no registro do HA, disponível na URL da página do dispositivo. O ID não é o número de série da Amazon. Salve. Se o Assist não informar device_id, a condição bloqueia a consulta. Veja o rastreamento e valide o ID do satélite antes de autorizar. Não remova a condição para liberar todos os microfones.
-6. Teste “verificar a entrada”, “resultado” e “pergunte quanto é sete vezes oito”. A automação incluída atende um terminal. Para outros, duplique com ID e chave terminal de 64 dígitos hexadecimais diferentes. No Assist, libere somente as entidades de iluminação desejadas e teste o comando nativo de ligar uma delas. Não habilite reexposição à Alexa.
-7. As frases cadastradas vão ao DomusMind. Para tornar o DomusMind o agente padrão de conversa livre do Assist, o próximo desenvolvimento é uma [ConversationEntity](https://contributors.home-assistant.io/core/entities/conversation/) com contexto de conversa e política de ações. Isso não altera o roteamento do Echo original.
+1. No HA, configure o Assist em português e teste primeiro com o agente do próprio Home Assistant. Para fala local use [Whisper e Piper via Wyoming](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/).
+2. Em Dispositivos e serviços, adicione o satélite via ESPHome quando descoberto e selecione o assistente. Veja o [guia do satélite](https://github.com/Gamer92000/echo-dot-assist/wiki/In-Home-Assistant).
+3. Instale o agente DomusMind e autorize o terminal conforme [INSTALACAO_HA.md](../docs/voice-1.1/INSTALACAO_HA.md). Ele permite pergunta livre, “e agora?” e esclarecimentos.
+4. Se preferir frases fixas, use a alternativa por YAML descrita no mesmo guia.
 
-Documentação — [frases](https://www.home-assistant.io/triggers/conversation/), [REST](https://www.home-assistant.io/integrations/rest_command/), [resposta do Assist](https://www.home-assistant.io/actions/set_conversation_response/).
-
+O que foi reaproveitado do projeto está em [REUSO.md](../docs/voice-1.1/REUSO.md).
 
 ## 9 · Reversão
 
-Desative o teste da skill, o gatilho Lambda, o token de serviço e a rota do túnel. Desative os controles de voz no Studio. Remova as automações específicas se necessário. Revalide a iluminação e as rotinas da Alexa. Não redefina dispositivos.
+Desative o teste da skill, o gatilho Lambda, o token de serviço e a rota do túnel. Desative os controles de voz no Studio. Remova as automações específicas se necessário. Revalide a iluminação e as rotinas da Alexa. Não redefina dispositivos. Para voltar o Studio à 1.0, siga [ROLLBACK.md](../docs/voice-1.1/ROLLBACK.md).

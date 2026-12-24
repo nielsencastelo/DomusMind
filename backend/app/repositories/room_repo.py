@@ -1,11 +1,16 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import MultipleResultsFound
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.db_models import Camera, Device, Room
+
+
+class CameraLookupError(LookupError):
+    """Public message for an unresolved explicit camera or room."""
 
 
 class RoomRepository:
@@ -149,8 +154,36 @@ class RoomRepository:
 
     async def get_camera_by_name(self, name: str) -> Camera | None:
         """Case-insensitive search for a camera by name across all rooms."""
-        from sqlalchemy import func as sqlfunc
         result = await self.db.execute(
-            select(Camera).where(sqlfunc.lower(Camera.name) == name.strip().lower())
+            select(Camera).where(func.lower(Camera.name) == name.strip().lower())
         )
         return result.scalar_one_or_none()
+
+    async def resolve_camera(self, name: str) -> str:
+        """Resolve a single target, never the global default."""
+        key = name.strip().lower()
+        missing = "Câmera ou cômodo com câmera não encontrado."
+        ambiguous = "Há mais de uma câmera possível. Especifique um nome único."
+        if not key:
+            raise CameraLookupError(missing)
+        try:
+            camera = await self.get_camera_by_name(key)
+            result = await self.db.execute(
+                select(Room)
+                .where(or_(func.lower(Room.name) == key, func.lower(Room.friendly_name) == key))
+                .options(selectinload(Room.cameras))
+            )
+            room = result.scalar_one_or_none()
+        except MultipleResultsFound as exc:
+            raise CameraLookupError(ambiguous) from exc
+
+        if room:
+            if not room.cameras:
+                raise CameraLookupError(missing)
+            candidates = [cam for cam in room.cameras if cam.is_default] or room.cameras
+            if len(candidates) != 1 or (camera and camera.id != candidates[0].id):
+                raise CameraLookupError(ambiguous)
+            camera = candidates[0]
+        if not camera or not camera.source_url.strip():
+            raise CameraLookupError(missing)
+        return camera.source_url

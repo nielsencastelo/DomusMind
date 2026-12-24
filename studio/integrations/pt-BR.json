@@ -18,15 +18,12 @@
         {
           "name": "EntradaIntent",
           "samples": [
-            "entrada",
-            "verificar a entrada",
-            "olhe a câmera da entrada",
-            "tem alguém na entrada",
-            "descreva a entrada",
-            "verifique a entrada",
             "verifique a câmera",
-            "descreva o escritório",
-            "olhe a câmera do escritório"
+            "verificar a câmera",
+            "olhe a câmera",
+            "descreva a câmera",
+            "tem alguém na câmera",
+            "o que a câmera mostra"
           ]
         },
         {
@@ -62,7 +59,7 @@
           "samples": [
             "na câmera {pergunta}",
             "olhe a câmera e diga {pergunta}",
-            "veja no escritório {pergunta}"
+            "veja na câmera {pergunta}"
           ]
         }
       ],

@@ -1,3 +1,6 @@
+# Alternativa v1 ao agente DomusMind. Use uma das duas para as mesmas frases.
+# 1. Cadastre cada satélite no painel do Studio (Terminais, tipo Assist) com o device_id do HA.
+# 2. Repita os mesmos device_id na lista abaixo. Fora da lista, nada é enviado.
 alias: DomusMind por voz
 mode: parallel
 max: 4
@@ -6,9 +9,6 @@ triggers:
     command:
       - "verifique a câmera"
       - "na câmera {pergunta}"
-      - "verificar a entrada"
-      - "tem alguém na entrada"
-      - "descreva a entrada"
     id: camera
   - trigger: conversation
     command: "pergunte {pergunta}"
@@ -18,18 +18,22 @@ triggers:
     id: result
 conditions:
   - condition: template
-    value_template: "{{ trigger.device_id is defined and trigger.device_id == 'SUBSTITUA_PELO_DEVICE_ID' }}"
+    value_template: >-
+      {{ trigger.device_id is defined and trigger.device_id in ['SUBSTITUA_PELO_DEVICE_ID'] }}
 actions:
   - action: rest_command.domus_voice
     data:
       modo: "{{ trigger.id }}"
-      terminal: "da49ac5dafc236e0d3a52a7778aa06ac8ceadde713f5f5848c2d6d52037fa01c"
+      # O Studio reconhece o terminal pelo SHA-256 do device_id cadastrado.
+      terminal: "{{ trigger.device_id | sha256 }}"
       texto: "{{ trigger.slots.pergunta | default('') }}"
     response_variable: retorno
     continue_on_error: true
   - set_conversation_response: >-
       {% if retorno is defined and retorno.status == 200 and retorno.content is mapping %}
         {{ retorno.content.speech }}
+      {% elif retorno is defined and retorno.status == 403 %}
+        Este terminal não está autorizado no painel do Domus.
       {% else %}
         Não consegui acessar o Domus.
       {% endif %}

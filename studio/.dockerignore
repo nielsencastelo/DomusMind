@@ -1,9 +1,10 @@
 *
 !requirements.txt
-!server.py
+!*.py
+setup_studio.py
+test_voice_local.py
 !web
 !web/**
 
 !integrations
 !integrations/lambda_function.py
-!test_studio.py

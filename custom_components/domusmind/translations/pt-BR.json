@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "DomusMind",
+        "description": "Informe a ponte de voz do Studio (porta 8011) e o ASSIST_TOKEN de studio/.env. Se ele não existir, use o VOICE_TOKEN.",
+        "data": {
+          "url": "Endereço da ponte",
+          "token": "Credencial de voz"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Credencial recusada",
+        "description": "O Studio não aceitou a credencial salva, ou a ponte de voz está desativada.",
+        "data": {
+          "token": "Credencial de voz"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Use só http(s)://endereço:porta, sem caminho.",
+      "invalid_auth": "Credencial recusada ou ponte de voz desativada no Studio.",
+      "cannot_connect": "O Studio não respondeu. De outro contêiner, localhost não funciona."
+    },
+    "abort": {
+      "already_configured": "Esta ponte já está configurada.",
+      "reauth_successful": "Credencial atualizada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "DomusMind",
+        "menu_options": {
+          "behavior": "Comportamento",
+          "add_terminal": "Associar terminal",
+          "remove_terminal": "Remover associação"
+        }
+      },
+      "behavior": {
+        "title": "Comportamento",
+        "data": {
+          "native_commands": "Tentar antes os comandos nativos do Home Assistant",
+          "timeout": "Espera máxima pela resposta (segundos)"
+        }
+      },
+      "add_terminal": {
+        "title": "Associar terminal",
+        "description": "Escolha o dispositivo de voz e o terminal cadastrado no painel do Studio.",
+        "data": {
+          "device": "Dispositivo",
+          "terminal": "Terminal no Studio"
+        }
+      },
+      "remove_terminal": {
+        "title": "Remover associação",
+        "data": {
+          "terminal": "Terminal no Studio"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "O Studio não respondeu. De outro contêiner, localhost não funciona.",
+      "no_terminals": "Nenhum terminal do tipo Assist cadastrado no Studio. Cadastre-o no painel primeiro."
+    }
+  }
+}

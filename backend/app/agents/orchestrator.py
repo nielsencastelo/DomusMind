@@ -33,6 +33,7 @@ from app.prompts.system_prompts import (
     VISION_RESPONSE_SYSTEM_PROMPT,
 )
 from app.core.redis import session_get, session_append
+from app.repositories.room_repo import CameraLookupError
 from app.services.llm_router import LLMRouter
 from app.services.search_service import SearchService
 from app.services.vision_service import VisionService
@@ -91,8 +92,8 @@ def _route_intent(state: AgentState) -> str:
 
 
 _CAMERA_EXTRACT_PROMPT = (
-    "Extract the camera name from the user's message. "
-    "Return only the camera name (e.g. 'sala', 'garagem', 'entrada') or empty string if not specified. "
+    "Copy the exact camera or room name from the user's message, including qualifiers. "
+    "Return only that name, NONE if no name is specified, or AMBIGUOUS for multiple targets. "
     "No explanations."
 )
 
@@ -102,17 +103,29 @@ async def _run_vision(state: AgentState) -> AgentState:
     try:
         msgs = _router.build_messages(state["user_input"], system_prompt=_CAMERA_EXTRACT_PROMPT)
         raw, _ = await _router.ainvoke(msgs, temperature=0.0)
-        extracted = raw.strip().lower()
-        if extracted and extracted not in {"", "none", "null"}:
+        extracted = raw.strip().strip("\"'").strip()
+        if not extracted or extracted.lower() in {"none", "null"}:
+            # A missing extraction must not silently redirect an explicit location.
+            if re.search(
+                r"\b(?:c[âa]mera\s+(?:da|do|de)|na|no)\s+"
+                r"(?!(?:c[âa]mera|v[ií]deo|imagem|foto|momento)\b)\w",
+                state["user_input"], re.IGNORECASE,
+            ):
+                raise CameraLookupError("Qual câmera ou cômodo você deseja consultar?")
+        else:
+            if extracted.upper() == "AMBIGUOUS" or not re.search(
+                rf"(?<![\w-]){re.escape(extracted)}(?![\w-])", state["user_input"], re.IGNORECASE
+            ):
+                raise CameraLookupError("Qual câmera ou cômodo você deseja consultar?")
             camera_name = extracted
-    except Exception:
-        pass
 
-    try:
-        description = await _vision.describe(camera_name=camera_name)
-        state["vision_context"] = description
-    except Exception as exc:
-        state["vision_context"] = f"Erro ao acessar câmera: {exc}"
+        state["vision_context"] = await _vision.describe(camera_name=camera_name)
+    except CameraLookupError as exc:
+        state["final_response"] = str(exc)
+        state["provider_used"] = "none"
+    except Exception:
+        state["final_response"] = "Não foi possível consultar a câmera."
+        state["provider_used"] = "none"
     return state
 
 
@@ -276,13 +289,29 @@ async def _persist_conversation(state: AgentState) -> AgentState:
 
 # ── Build the graph ────────────────────────────────────────────────────────────
 
-def build_graph():
+async def _deny_device_access(state: AgentState) -> AgentState:
+    state["final_response"] = "O modo de consulta não aciona dispositivos nem acessa câmeras."
+    state["provider_used"] = "none"
+    return state
+
+
+def build_graph(*, query_only: bool = False):
     graph = StateGraph(AgentState)
 
     graph.add_node("classify_intent", _classify_intent)
-    graph.add_node("run_vision", _run_vision)
     graph.add_node("run_search", _run_search)
-    graph.add_node("run_ha", _run_ha)
+    if query_only:
+        graph.add_node("deny_device_access", _deny_device_access)
+        graph.add_edge("deny_device_access", "persist_conversation")
+    else:
+        graph.add_node("run_vision", _run_vision)
+        graph.add_node("run_ha", _run_ha)
+        graph.add_conditional_edges(
+            "run_vision",
+            lambda state: "persist_conversation" if state.get("final_response") else "fetch_memory",
+            ["persist_conversation", "fetch_memory"],
+        )
+        graph.add_edge("run_ha", "fetch_memory")
     graph.add_node("fetch_memory", _fetch_memory)
     graph.add_node("generate_response", _generate_response)
     graph.add_node("persist_conversation", _persist_conversation)
@@ -293,17 +322,15 @@ def build_graph():
         "classify_intent",
         _route_intent,
         {
-            "visao": "run_vision",
+            "visao": "deny_device_access" if query_only else "run_vision",
             "pesquisa": "run_search",
-            "luz": "run_ha",
+            "luz": "deny_device_access" if query_only else "run_ha",
             "sair": "fetch_memory",
             "outro": "fetch_memory",
         },
     )
 
-    graph.add_edge("run_vision", "fetch_memory")
     graph.add_edge("run_search", "fetch_memory")
-    graph.add_edge("run_ha", "fetch_memory")
     graph.add_edge("fetch_memory", "generate_response")
     graph.add_edge("generate_response", "persist_conversation")
     graph.add_edge("persist_conversation", END)
@@ -313,3 +340,4 @@ def build_graph():
 
 # Singleton compiled graph — imported by API layer
 agent_graph = build_graph()
+query_graph = build_graph(query_only=True)

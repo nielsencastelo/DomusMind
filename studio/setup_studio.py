@@ -9,6 +9,7 @@ if not path.exists():
     ) as f:
         print("ADMIN_TOKEN=" + secrets.token_urlsafe(32), file=f)
         print("VOICE_TOKEN=" + secrets.token_hex(32), file=f)
+        print("ASSIST_TOKEN=" + secrets.token_hex(32), file=f)
         print(
             "STORAGE_KEY=" + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
             file=f,

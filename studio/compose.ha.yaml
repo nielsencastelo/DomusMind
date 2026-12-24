@@ -1,0 +1,12 @@
+# Opcional: põe o Studio na rede Docker do Home Assistant, que passa a achar http://studio:8011.
+# HA_NETWORK é o nome mostrado por "docker network ls". Uso, na pasta studio:
+#   HA_NETWORK=domusmind_default docker compose -f compose.yaml -f compose.ha.yaml up -d --build
+services:
+  studio:
+    networks:
+      - default
+      - ha
+networks:
+  ha:
+    external: true
+    name: ${HA_NETWORK:?Informe HA_NETWORK com a rede do Home Assistant}

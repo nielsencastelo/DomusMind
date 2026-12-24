@@ -1,0 +1,249 @@
+"""Decisões determinísticas da ponte: rota, câmera e alvo. Sem rede e sem modelo.
+
+A fala só escolhe entre itens já cadastrados. Ela nunca vira URL, serviço ou entity_id.
+"""
+
+import re
+import unicodedata
+from dataclasses import dataclass
+
+from models import SWITCHABLE, Camera, Entity, Terminal
+
+
+@dataclass
+class Decision:
+    kind: str  # ask | camera | state | action | result | cancel | say
+    speech: str = ""
+    question: str = ""
+    camera: Camera | None = None
+    entity: Entity | None = None
+    on: bool = False
+    reuse: bool = False
+    refused: bool = False
+    # Preenchido quando a resposta é uma pergunta de volta: (tipo, dados) para o próximo turno.
+    waiting: tuple | None = None
+
+
+def norm(text: str) -> str:
+    plain = unicodedata.normalize("NFKD", text.lower())
+    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", plain).split())
+
+
+ROOMS = (
+    "sala|cozinha|garagem|quarto|banheiro|corredor|varanda|quintal|jardim|portao|entrada"
+    "|escritorio|piscina|lavanderia|sacada|porao|sotao|hall"
+)
+PLACE = re.compile(rf"\b(?:na|no|da|do|em|pela|pelo|a|o) ({ROOMS})\b")
+NAMED_CAMERA = re.compile(r"\bcamera (?:da|do|de|das|dos) ([a-z0-9]+)")
+RESULT = re.compile(r"^(?:qual (?:e )?o |consulte o |ver o )?resultado$")
+CANCEL = re.compile(r"^(?:cancelar?|cancele|pare|deixa pra la|esquece)$")
+CLOUD = re.compile(
+    r"\b(?:envi\w+|mand\w+|us\w+|sub\w+|compartilh\w+)\b.*\b(?:gemini|google|nuvem|openai|chatgpt|internet)\b"
+)
+AGAIN = re.compile(r"^(?:e )?agora$|^(?:olhe|veja|verifique) de novo$|^de novo$")
+SAME = re.compile(
+    r"\b(?:mesma|ultima|essa|nessa|dessa|nesta|desta|naquela) (?:foto|imagem)\b|\b(?:foto|imagem) anterior\b"
+)
+POLITE = r"^(?:por favor |domus |voce pode |pode |quero que voce )*"
+SWITCH = re.compile(
+    POLITE + r"(ligue|liga|ligar|acenda|acende|acender|ative|ativar"
+    r"|desligue|desliga|desligar|apague|apaga|apagar|desative|desativar)\b(.*)"
+)
+OFF = ("desl", "apag", "desat")
+FORBIDDEN = re.compile(
+    POLITE + r"(?:abra|abre|abrir|feche|fecha|fechar|tranque|tranca|trancar|destranque"
+    r"|destranca|destrancar|arme|armar|desarme|desarmar)\b"
+)
+STATE = re.compile(
+    r"\b(?:ligad[ao]s?|desligad[ao]s?|aces[ao]s?|apagad[ao]s?|estado|status|temperatura|umidade|abert[ao]|fechad[ao])\b"
+)
+LOOK = re.compile(
+    r"\b(?:na|nas|pela|pelas|da|das) cameras?\b|\bcamera (?:da|do|de)\b"
+    r"|\b(?:verifique|olhe|olha|veja|descreva|confira) (?:a|as|na|nas) cameras?\b"
+    r"|\bo que (?:voce |vc )?(?:ve|enxerga|esta vendo|consegue ver)\b"
+    r"|\b(?:tem|ha|existe) (?:alguem|alguma pessoa|gente)\b|\bquantas pessoas\b"
+    r"|\bdescreva (?:a|o) (?:cena|ambiente|local)\b|\bna imagem\b|\bnesta cena\b"
+)
+NOT_LOOK = re.compile(
+    r"\b(?:preco|custa|comprar|como funciona|o que e uma?|quem inventou)\b"
+)
+PRESENCE = re.compile(
+    r"\b(?:tem|ha|existe|quantos|quantas|como esta|onde esta|descreva|veja|olhe)\b"
+)
+NO_TERMINAL = "Este terminal ainda não foi autorizado no painel do Domus."
+
+
+def says(phrase: str, q: str) -> bool:
+    p = norm(phrase)
+    return bool(p) and re.search(rf"\b{re.escape(p)}\b", q) is not None
+
+
+def pick(items, q):
+    """Itens citados na fala. Nome e cômodo juntos restringem; um só basta."""
+    by_name = [i for i in items if says(i.name, q)]
+    by_room = [i for i in items if i.room and says(i.room, q)]
+    both = [i for i in by_name if i in by_room]
+    return both or by_name or by_room
+
+
+def unknown_place(items, q):
+    """Cômodo citado que nenhum item atende. Evita responder por outro lugar."""
+    known = " ".join(norm(i.name + " " + i.room) for i in items).split()
+    for place in PLACE.findall(q):
+        if place not in known:
+            return place
+    return None
+
+
+def choices(items):
+    names = [f"{i.name} ({i.room})" if i.room else i.name for i in items[:4]]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ou " + names[-1]
+
+
+def resolve_camera(q, terminal, cameras, camera_id="", question=""):
+    """Escolhe entre as câmeras do terminal ou explica por que não há escolha."""
+    allowed = [c for c in cameras if c.id in terminal.cameras] if terminal else []
+    if not terminal or not terminal.camera or not allowed:
+        return Decision(
+            "say", "Este terminal não tem câmera autorizada.", refused=True
+        )
+    if camera_id:
+        match = [c for c in allowed if c.id == camera_id]
+        if not match:
+            return Decision(
+                "say", "Essa câmera não está disponível neste terminal.", refused=True
+            )
+        return Decision("camera", question=question, camera=match[0])
+    cited = pick(cameras, q)
+    missing = unknown_place(cameras, q)
+    if not missing and not cited and (m := NAMED_CAMERA.search(q)):
+        missing = m.group(1)
+    if missing:
+        return Decision(
+            "say",
+            f"Não há câmera cadastrada para {missing}. Não consultei outra câmera.",
+            refused=True,
+        )
+    if cited:
+        options = [c for c in cited if c in allowed]
+        if not options:
+            return Decision(
+                "say", "Este terminal não pode consultar essa câmera.", refused=True
+            )
+    else:
+        options = allowed
+        if len(options) > 1 and terminal.room:
+            here = [c for c in options if norm(c.room) == norm(terminal.room)]
+            options = here or options
+    if len(options) > 1:
+        return Decision(
+            "say",
+            f"Qual câmera devo consultar: {choices(options)}?",
+            waiting=("camera", [c.id for c in options], question),
+        )
+    return Decision("camera", question=question, camera=options[0])
+
+
+def resolve_action(q, terminal, entities, enabled, on, question):
+    allowed = [
+        e
+        for e in entities
+        if e.actions and e.entity_id.split(".")[0] in SWITCHABLE
+    ]
+    if not (enabled and terminal and terminal.actions):
+        return Decision(
+            "say",
+            "Não controlo dispositivos por este terminal. Use a Alexa ou o Home Assistant.",
+            refused=True,
+        )
+    if re.search(r"\b(?:tudo|todos|todas)\b", q):
+        return Decision("say", "Só aciono um dispositivo por vez.", refused=True)
+    missing = unknown_place(allowed, q)
+    options = pick(allowed, q)
+    if not options and re.search(r"\b(?:luz|luzes|lampada)\b", q):
+        options = allowed
+    if missing or not options:
+        return Decision(
+            "say", "Não encontrei esse dispositivo entre os permitidos.", refused=True
+        )
+    if len(options) > 1:
+        return Decision(
+            "say",
+            f"Qual dispositivo: {choices(options)}?",
+            waiting=("action", [e.entity_id for e in options], on),
+        )
+    return Decision("action", question=question, entity=options[0], on=on)
+
+
+def answer_waiting(q, waiting, terminal, cameras, entities, enabled):
+    """Resposta a uma pergunta de esclarecimento. None se a fala mudou de assunto."""
+    kind, ids, extra = waiting
+    if kind == "camera":
+        found = pick([c for c in cameras if c.id in ids], q)
+        if len(found) == 1:
+            return resolve_camera(q, terminal, cameras, found[0].id, extra)
+    else:
+        found = pick([e for e in entities if e.entity_id in ids], q)
+        if len(found) == 1 and enabled and terminal and terminal.actions:
+            return Decision("action", question=q, entity=found[0], on=extra)
+    return None
+
+
+def decide(question, terminal, cameras, entities, ctx, *, action="auto", camera_id="", actions=False):
+    q = norm(question)
+    if action == "camera":
+        return resolve_camera(q, terminal, cameras, camera_id, question)
+    if action == "auto":
+        if RESULT.match(q):
+            return Decision("result")
+        if CANCEL.match(q):
+            return Decision("cancel")
+        if ctx.get("waiting"):
+            found = answer_waiting(
+                q, ctx["waiting"], terminal, cameras, entities, actions
+            )
+            if found:
+                return found
+        if CLOUD.search(q) and re.search(r"\b(?:foto|imagem|camera|quadro|isso|video)\b", q):
+            return Decision(
+                "say",
+                "Não envio imagens por comando de voz. O provedor é escolhido no painel.",
+                refused=True,
+            )
+        if AGAIN.match(q):
+            if not ctx.get("camera"):
+                return Decision("say", "Não há consulta de câmera recente nesta conversa.")
+            return resolve_camera(q, terminal, cameras, ctx["camera"], ctx["question"])
+        if SAME.search(q):
+            if not ctx.get("frame"):
+                return Decision(
+                    "say", "A foto anterior expirou. Peça uma nova consulta à câmera."
+                )
+            found = resolve_camera(q, terminal, cameras, ctx["camera"], question)
+            found.reuse = found.kind == "camera"
+            return found
+        if FORBIDDEN.match(q):
+            return Decision(
+                "say",
+                "Portas, portões, fechaduras e alarmes estão fora do meu alcance.",
+                refused=True,
+            )
+        if m := SWITCH.match(q):
+            return resolve_action(
+                q, terminal, entities, actions, not m.group(1).startswith(OFF), question
+            )
+        if STATE.search(q) and (found := pick(entities, q)):
+            if not (terminal and terminal.entities):
+                return Decision(
+                    "say", "Este terminal não pode consultar dispositivos.", refused=True
+                )
+            if len(found) > 1:
+                return Decision("say", f"Qual deles: {choices(found)}? Repita com o nome.")
+            return Decision("state", entity=found[0])
+        looks = LOOK.search(q) and not NOT_LOOK.search(q)
+        if looks or (PRESENCE.search(q) and pick(cameras, q)):
+            return resolve_camera(q, terminal, cameras, camera_id, question)
+    if terminal and not terminal.ask:
+        return Decision("say", "Perguntas gerais estão desativadas aqui.", refused=True)
+    return Decision("ask", question=question)

@@ -1,0 +1,14 @@
+{
+  "domain": "domusmind",
+  "name": "DomusMind",
+  "after_dependencies": ["assist_pipeline", "intent"],
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["conversation"],
+  "documentation": "https://github.com/nielsencastelo/DomusMind",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/nielsencastelo/DomusMind/issues",
+  "requirements": [],
+  "version": "1.1.0"
+}

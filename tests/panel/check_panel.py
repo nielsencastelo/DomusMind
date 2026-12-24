@@ -1,0 +1,95 @@
+"""T09: painel no Chrome com webcam simulada, desktop e celular. Uso: check_panel.py <pasta das telas>
+
+Requer playwright e o Google Chrome instalado. O Studio roda aqui com câmeras sintéticas e Ollama simulado.
+"""
+
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "studio"))
+import testkit as k
+import uvicorn
+from playwright.sync_api import sync_playwright
+
+PORT, out = 18787, Path(sys.argv[1])
+out.mkdir(parents=True, exist_ok=True)
+s, net = k.s, k.Net()
+k.reset(k.config(host="192.168.0.9", username="u", password="p"))
+net.patch().start()
+s.unknown("9" * 32, "assist")
+threading.Thread(target=lambda: uvicorn.run(s.app, port=PORT, log_level="error"), daemon=True).start()
+time.sleep(1)
+failed = []
+
+
+def check(ok, what):
+    print("ok   " if ok else "FALHOU", what)
+    if not ok:
+        failed.append(what)
+
+
+def wait(page, js):
+    """wait_for_function usa eval, que a CSP do painel bloqueia; aqui a CSP fica ligada."""
+    for _ in range(100):
+        if page.evaluate(js):
+            return
+        page.wait_for_timeout(100)
+    raise TimeoutError(js)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+    for name, size in (("desktop", (1280, 900)), ("celular", (390, 844))):
+        ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera"])
+        page, errors = ctx.new_page(), []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        page.on("dialog", lambda d: d.accept())
+        page.goto(f"http://localhost:{PORT}/")
+        page.fill("#token", s.ADMIN)
+        page.click("#auth button")
+        page.wait_for_selector("#desk:not([hidden])")
+        page.select_option("#cameraPick", "esc")
+        page.click("#capture")
+        page.wait_for_selector("#still:not([hidden])")
+        check("simulada" in page.inner_text("#when"), f"{name}: origem simulada visível")
+        page.click("#usb")
+        page.click("#capture")
+        wait(page, "document.querySelector('#video').videoWidth > 0")
+        page.evaluate("window.track = document.querySelector('#video').srcObject.getVideoTracks()[0]")
+        page.click("#capture")
+        page.wait_for_selector("#still:not([hidden])")
+        check(page.evaluate("track.readyState") == "ended", f"{name}: trilha da webcam encerrada após a captura")
+        page.click("#describe")
+        wait(page, "document.querySelector('#feed').innerText.includes('Vejo uma caixa.')")
+        check(True, f"{name}: análise da webcam respondida")
+        for view in ("desk", "terminals", "assistant", "vision", "automation", "diagnostics"):
+            page.click(f"[data-go={view}]")
+            if view == "vision":
+                page.click("#compareLocal")
+                wait(page, "document.querySelector('#compareResult').innerText.includes('caixa')")
+            if view == "diagnostics":
+                page.click("#diagRun")
+                wait(page, "document.querySelector('#layers').children.length === 4")
+            wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            check(wide <= 0, f"{name}: {view} sem rolagem lateral ({wide}px)")
+            page.screenshot(path=str(out / f"{name}-{view}.png"), full_page=True)
+        if name == "desktop":
+            page.click("[data-go=terminals]")
+            page.click("#pending button")
+            page.fill("#terminalForm [name=name]", "Quarto")
+            page.click("#terminalSave")
+            wait(page, "document.querySelector('#terminals').innerText.includes('Quarto')")
+            check(any(t.origin == "9" * 32 for t in s.cfg.terminals), "cadastro a partir do aparelho pendente")
+            page.click("[data-go=assistant]")
+            page.check("[name=strict_local]")
+            page.locator("[data-view=assistant] .save button").click()
+            wait(page, "document.querySelector('#toast').innerText.includes('salva')")
+            check(s.cfg.strict_local and len(s.cfg.terminals) == 3 and s.cfg.password == "p", "salvar mantém cadastros e senha")
+        check(not errors, f"{name}: sem erro no console {errors[:3]}")
+        ctx.close()
+    browser.close()
+print("FALHOU" if failed else "tudo certo")
+sys.exit(bool(failed))

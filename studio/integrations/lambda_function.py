@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
@@ -17,7 +18,7 @@ def say(text, end=False):
         result["reprompt"] = {
             "outputSpeech": {
                 "type": "PlainText",
-                "text": "Diga entrada, resultado, pergunte ou sair.",
+                "text": "Diga verifique a câmera, resultado, pergunte ou sair.",
             }
         }
     return {"version": "1.0", "response": result}
@@ -68,7 +69,13 @@ def handler(event, context):
         }
         call = urllib.request.Request(url, data=body, headers=headers)
         with urllib.request.build_opener(NoRedirect()).open(call, timeout=5) as resp:
-            return say(json.loads(resp.read(8192))["speech"])
+            return say(str(json.loads(resp.read(8192))["speech"])[:600])
+    except urllib.error.HTTPError as exc:
+        # Só o código: corpo, URL e cabeçalhos podem conter credencial ou dado da casa.
+        print("Ponte recusou", exc.code)
+        if exc.code == 403:
+            return say("O Domus não autorizou este pedido. Confira o painel.")
+        return say("Não obtive resposta do Domus. Tente consultar o resultado.")
     except Exception as exc:
         print("Falha na ponte", type(exc).__name__)
         return say("Não obtive resposta do Domus. Tente consultar o resultado.")

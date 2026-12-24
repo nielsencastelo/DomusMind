@@ -1,8 +1,9 @@
 """DomusMind Studio. Independent admin and read-only voice listeners."""
 
-import os, time, json, asyncio, secrets, ipaddress, base64
+import os, time, json, asyncio, secrets, base64, hashlib, logging, re
+from collections import OrderedDict, deque
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from typing import Literal
 
 os.environ.update(
@@ -14,7 +15,24 @@ import cv2, numpy as np, httpx, uvicorn
 from cryptography.fernet import Fernet
 from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field
+
+import policy, store, tasks
+from models import (
+    PRIMARY,
+    REGISTRY,
+    VIRTUAL,
+    Camera,
+    Config,
+    Entity,
+    Terminal,
+    all_cameras,
+    private_ip,
+    v1_id,
+)
+
+VERSION = "1.1.0"
+log = logging.getLogger("domus")
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("DM_HOME", ROOT / ".state"))
@@ -23,50 +41,32 @@ FILE = DATA / "settings.bin"
 vault = Fernet(os.environ["STORAGE_KEY"].encode())
 ADMIN = os.environ["ADMIN_TOKEN"]
 VOICE = os.environ["VOICE_TOKEN"]
+# Opcional: credencial só do Home Assistant. Com ela, a da Lambda não fala por um satélite.
+ASSIST = os.getenv("ASSIST_TOKEN", "")
 if min(len(ADMIN), len(VOICE)) < 32 or ADMIN == VOICE:
     raise RuntimeError("Revise os tokens do Studio")
+if ASSIST and (len(ASSIST) < 32 or ASSIST in (ADMIN, VOICE)):
+    raise RuntimeError("Revise o ASSIST_TOKEN do Studio")
 OLLAMA = os.environ["OLLAMA_URL"].rstrip("/")
 DOMUS = os.environ["DOMUS_URL"].rstrip("/")
 HA = os.environ["HA_URL"].rstrip("/")
 GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
-class Config(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_max_length=2048)
-    host: str = ""
-    port: int = Field(default=554, ge=1, le=65535)
-    channel: int = Field(default=1, ge=1, le=999)
-    stream: Literal[1, 2] = 2
-    username: str = ""
-    password: str = ""
-    gemini: str = ""
-    ha_token: str = ""
-    entity: str = Field(
-        default="", pattern=r"^(?:(light|switch|binary_sensor|sensor)[.][a-z0-9_]+)?$"
-    )
-    text: Literal["ollama", "gemini"] = "ollama"
-    vision: Literal["ollama", "gemini"] = "ollama"
-    local: str = Field(default="gemma3:4b", pattern="^[a-zA-Z0-9_./:-]{1,100}$")
-    cloud: str = Field(default="gemini-2.5-flash", pattern="^[a-zA-Z0-9_.-]{1,100}$")
-    allow_cloud: bool = False
-    allow_voice: bool = False
-    allow_camera: bool = False
-    persona: str = Field(
-        default="Você é Domus, assistente residencial. Seja objetivo e cordial.",
-        max_length=500,
-    )
-
-
-cfg = (
-    Config.model_validate_json(vault.decrypt(FILE.read_bytes()))
-    if FILE.exists()
-    else Config()
-)
+cfg = store.load(FILE, vault)
 private = ("password", "gemini", "ha_token")
 app = FastAPI(openapi_url=None)
 voice = FastAPI(openapi_url=None)
 jobs = {}
-memory = {}
+memory = OrderedDict()
+contexts = OrderedDict()
+work = tasks.Jobs()
+infos = {}
+seen = {}
+pending_origins = OrderedDict()
+camera_results = {}
+events = deque(maxlen=200)
+background = set()
 slots = asyncio.Semaphore(2)
 
 
@@ -126,7 +126,7 @@ def index():
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "version": VERSION}
 
 
 @app.get("/assets/{f}")
@@ -139,37 +139,35 @@ def asset(f: str):
 @app.get("/settings", dependencies=[Depends(admin)])
 def settings():
     return dict(
-        config=cfg.model_dump(exclude=set(private)),
+        config=cfg.model_dump(exclude={*private, *REGISTRY, "version"}),
         saved={f: bool(getattr(cfg, f)) for f in private},
     )
 
 
 @app.post("/settings", dependencies=[Depends(admin)])
 async def update(data: Config):
-    global cfg
-    if data.host:
-        try:
-            addr = ipaddress.IPv4Address(data.host)
-        except ValueError:
-            fail("Use o IP local da câmera.")
-        if not any(
-            addr in ipaddress.ip_network(n)
-            for n in ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
-        ):
-            fail("A câmera deve estar na rede privada.")
+    if data.host and not private_ip(data.host):
+        fail("Use o IP local da câmera, na rede privada.")
     for f in private:
         val = getattr(data, f)
         setattr(data, f, "" if val == "__DELETE__" else val or getattr(cfg, f))
-    tmp = FILE.with_suffix(".tmp")
-    tmp.write_bytes(vault.encrypt(data.model_dump_json().encode()))
-    tmp.chmod(0o600)
-    tmp.replace(FILE)
-    cfg = data
+    for f in (*REGISTRY, "version"):
+        setattr(data, f, getattr(cfg, f))
+    commit(data)
     memory.clear()
+    contexts.clear()
+    infos.clear()
     for _, task in jobs.values():
         task.cancel()
     jobs.clear()
+    work.cancel_owner()
     return settings()
+
+
+def commit(new):
+    global cfg
+    store.save(FILE, vault, new)
+    cfg = new
 
 
 def jpg(frame):
@@ -190,16 +188,33 @@ def jpg(frame):
     return base64.b64encode(buf).decode()
 
 
+def synthetic():
+    """Cena desenhada: mesa com uma caixa. Nunca vem de um equipamento."""
+    img = np.full((480, 640, 3), (205, 214, 220), np.uint8)
+    cv2.rectangle(img, (0, 330), (640, 480), (120, 140, 150), -1)
+    cv2.rectangle(img, (110, 270), (530, 295), (40, 80, 130), -1)
+    for x in (130, 495):
+        cv2.rectangle(img, (x, 295), (x + 16, 430), (35, 70, 115), -1)
+    cv2.rectangle(img, (250, 180), (380, 270), (70, 140, 200), -1)
+    cv2.rectangle(img, (250, 180), (380, 270), (30, 70, 110), 3)
+    cv2.line(img, (315, 180), (315, 270), (30, 70, 110), 3)
+    # A hora torna cada quadro diferente: mostra captura nova e evita cache do modelo.
+    now = time.strftime("%H:%M:%S") + f".{time.time_ns() // 1000000 % 1000:03d}"
+    cv2.putText(img, now, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (90, 90, 90), 2)
+    return jpg(img)
+
+
 def camera(c):
+    if getattr(c, "kind", "rtsp") == "synthetic":
+        return synthetic()
     if not c.host or not c.username or not c.password:
         fail("Configure IP, usuário e senha da Hikvision.")
-    url = "rtsp://{}:{}@{}:{}/Streaming/Channels/{}0{}".format(
+    url = "rtsp://{}:{}@{}:{}{}".format(
         quote(c.username, safe=""),
         quote(c.password, safe=""),
         c.host,
         c.port,
-        c.channel,
-        c.stream,
+        c.path or f"/Streaming/Channels/{c.channel}0{c.stream}",
     )
     try:
         cap = cv2.VideoCapture(
@@ -224,12 +239,57 @@ def camera(c):
     fail("Sem imagem. Confira IP, usuário RTSP, senha, canal, porta e H.264.", 502)
 
 
+async def capture(cam):
+    start = time.monotonic()
+    try:
+        image = await asyncio.to_thread(camera, cam)
+    except HTTPException:
+        camera_results[cam.id] = dict(ok=False, at=time.time())
+        raise
+    ms = round((time.monotonic() - start) * 1000)
+    camera_results[cam.id] = dict(ok=True, at=time.time(), ms=ms)
+    return image, ms
+
+
+def find_camera(camera_id):
+    for cam in all_cameras(cfg):
+        if cam.id == camera_id:
+            return cam
+    fail("Câmera não cadastrada.", 404)
+
+
 @app.get("/frame", dependencies=[Depends(admin)])
-async def frame():
-    return {"image": await asyncio.to_thread(camera, cfg), "time": time.time()}
+async def frame(camera_id: str = PRIMARY):
+    if camera_id == PRIMARY and not cfg.host:
+        fail("Configure IP, usuário e senha da Hikvision.")
+    cam = find_camera(camera_id)
+    image, ms = await capture(cam)
+    return {
+        "image": image,
+        "time": time.time(),
+        "source": cam.name,
+        "capture_ms": ms,
+        "simulated": cam.kind == "synthetic",
+    }
+
+
+LOCAL_NAMES = ("localhost", "host.docker.internal")
+
+
+def local_url(url):
+    host = urlsplit(url).hostname or ""
+    return (
+        host in LOCAL_NAMES
+        or host.startswith("127.")
+        or private_ip(host)
+        or "." not in host
+        or host.endswith((".local", ".lan", ".internal", ".home.arpa"))
+    )
 
 
 async def request(url, body=None, headers=None, timeout=45):
+    if cfg.strict_local and not local_url(url):
+        fail("Modo local estrito: saída externa bloqueada.", 403)
     try:
         async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
             r = await client.request(
@@ -255,6 +315,8 @@ async def request(url, body=None, headers=None, timeout=45):
 @app.get("/models/{provider}", dependencies=[Depends(admin)])
 async def models(provider: Literal["gemini", "ollama"]):
     if provider == "gemini":
+        if cfg.strict_local:
+            fail("Modo local estrito: Gemini bloqueado.", 403)
         if not cfg.gemini:
             fail("Salve a chave Gemini primeiro.")
         d = await request(
@@ -267,6 +329,40 @@ async def models(provider: Literal["gemini", "ollama"]):
         ]
     d = await request(OLLAMA + "/api/tags", timeout=8)
     return [m["name"] for m in d.get("models", [])]
+
+
+@app.get("/catalog", dependencies=[Depends(admin)])
+async def catalog():
+    """Modelos do Ollama com o que cada um aceita. vision None: versão que não informa."""
+    d = await request(OLLAMA + "/api/tags", timeout=8)
+    return [
+        {
+            "name": m["name"],
+            "vision": "vision" in m["capabilities"] if m.get("capabilities") else None,
+            "remote": is_remote(m["name"], m),
+            "gb": round(m.get("size", 0) / 1e9, 1),
+        }
+        for m in d.get("models", [])
+    ]
+
+
+def is_remote(name, info):
+    return bool(info.get("remote_host") or info.get("remote_model")) or name.endswith(
+        ("-cloud", ":cloud")
+    )
+
+
+async def model_info(model):
+    hit = infos.get(model)
+    if hit and time.monotonic() - hit[0] < 600:
+        return hit[1]
+    try:
+        d = await request(OLLAMA + "/api/show", {"model": model}, timeout=8)
+    except HTTPException:
+        return {}
+    info = {k: d.get(k) for k in ("capabilities", "remote_host", "remote_model")}
+    infos[model] = (time.monotonic(), info)
+    return info
 
 
 @app.get("/status/{target}", dependencies=[Depends(admin)])
@@ -287,15 +383,29 @@ async def status(target: Literal["domus", "ha"]):
     return {"answer": cfg.entity + " · " + str(d.get("state", "desconhecido"))[:60]}
 
 
-async def generate(c, question, image=None, device="panel"):
+LANGUAGE = {
+    "pt-BR": "Responda em português brasileiro.",
+    "en-US": "Answer in English.",
+    "es-ES": "Responde en español.",
+}
+MEMORY_KEYS = 64
+
+
+async def generate(c, question, image=None, device="panel", cloud=True):
     provider = c.vision if image else c.text
-    if image and provider == "gemini" and not c.allow_cloud:
-        fail("O envio de imagens ao Gemini está desativado.", 403)
-    model = c.cloud if provider == "gemini" else c.local
-    prompt = (
-        c.persona
-        + " Responda em português brasileiro. Não afirme ter executado ações. "
+    if provider == "gemini":
+        if c.strict_local:
+            fail("Modo local estrito: Gemini bloqueado.", 403)
+        if not cloud:
+            fail("Este terminal não pode usar o Gemini.", 403)
+        if image and not c.allow_cloud:
+            fail("O envio de imagens ao Gemini está desativado.", 403)
+    model = (
+        c.cloud
+        if provider == "gemini"
+        else (c.local_vision or c.local) if image else c.local
     )
+    prompt = c.persona + f" {LANGUAGE[c.language]} Não afirme ter executado ações. "
     if device != "panel":
         prompt += "Use no máximo duas frases curtas, sem Markdown. "
     key = (device, provider, model)
@@ -308,6 +418,7 @@ async def generate(c, question, image=None, device="panel"):
         )
     prompt += "\nPergunta: " + question
     async with slots:
+        start = time.monotonic()
         if provider == "gemini":
             if not c.gemini:
                 fail("Salve a chave Gemini.")
@@ -328,30 +439,49 @@ async def generate(c, question, image=None, device="panel"):
                 if not p.get("thought")
             )
         else:
+            info = await model_info(model)
+            if c.strict_local and (not info or is_remote(model, info)):
+                fail("Modo local estrito: não confirmei que o modelo é local.", 403)
+            can = info.get("capabilities") or []
+            if image and can and "vision" not in can:
+                fail(f"O modelo {model} é apenas textual. Escolha um com visão.")
             msg = {"role": "user", "content": prompt}
             if image:
                 msg["images"] = [image]
-            d = await request(
-                OLLAMA + "/api/chat",
-                {
-                    "model": model,
-                    "stream": False,
-                    "messages": [msg],
-                    "options": {"temperature": 0.2, "num_predict": 400},
-                },
-            )
+            body = {
+                "model": model,
+                "stream": False,
+                "messages": [msg],
+                "options": {"temperature": 0.2, "num_predict": 400},
+            }
+            if "thinking" in can:
+                # Sem isto o raciocínio consome num_predict e a resposta volta vazia.
+                body["think"] = False
+            d = await request(OLLAMA + "/api/chat", body)
             text = d.get("message", {}).get("content", "")
+        ms = round((time.monotonic() - start) * 1000)
     if not text.strip():
         fail("Resposta vazia. Verifique o modelo e a modalidade.", 502)
-    if not image and c is cfg:
-        memory[key] = (memory.get(key, []) + [[question[:500], text[:800]]])[-4:]
-    return {"answer": text.strip()[:4000], "model": model, "provider": provider}
+    if not image and c is cfg and c.memory_turns:
+        memory[key] = (memory.get(key, []) + [[question[:500], text[:800]]])[
+            -c.memory_turns :
+        ]
+        memory.move_to_end(key)
+        while len(memory) > MEMORY_KEYS:
+            memory.popitem(last=False)
+    return {
+        "answer": text.strip()[:4000],
+        "model": model,
+        "provider": provider,
+        "inference_ms": ms,
+    }
 
 
 class Question(BaseModel):
     question: str = Field(min_length=1, max_length=1400)
     image: str = Field(default="", max_length=2100000)
     core: bool = False
+    readonly: bool = False
     session: str = Field(default="studio", pattern=r"^[a-zA-Z0-9-]{1,70}$")
 
 
@@ -361,8 +491,12 @@ async def ask(q: Question):
     if q.core:
         if q.image:
             fail("Modo DomusMind aceita apenas texto.")
+        if cfg.strict_local:
+            fail("Modo local estrito: o backend usa provedores próprios.", 403)
+        # /chat/query não existe em backend antigo: responde 404 em vez de agir.
+        route = "/api/v1/chat/query" if q.readonly else "/api/v1/chat"
         d = await request(
-            DOMUS + "/api/v1/chat", {"message": q.question, "session_id": q.session}
+            DOMUS + route, {"message": q.question, "session_id": q.session}
         )
         result = {
             "answer": d.get("response") or "Sem resposta",
@@ -388,6 +522,7 @@ async def ask(q: Question):
 @app.post("/clear", dependencies=[Depends(admin)])
 async def clear():
     memory.clear()
+    contexts.clear()
     return {"ok": True}
 
 
@@ -400,17 +535,30 @@ class Query(BaseModel):
 pending = "Ainda estou processando. Diga resultado em alguns segundos."
 
 
-async def run(q, c):
+async def run(q, c, t=None):
     try:
         async with asyncio.timeout(35):
             image = None
             if q.action == "camera":
-                image = await asyncio.to_thread(camera, c)
+                cams = all_cameras(c)
+                if t:
+                    found = policy.resolve_camera(
+                        policy.norm(q.question), t, cams, question=q.question
+                    )
+                    if found.kind != "camera":
+                        return found.speech
+                    cam = found.camera
+                else:
+                    if not c.host:
+                        fail("Configure a câmera no painel.")
+                    cam = cams[0]
+                image, _ = await capture(cam)
             answer = await generate(
                 c,
                 q.question or "Descreva a cena e diga se há pessoas visíveis.",
                 image,
                 q.device,
+                cloud=t.cloud if t else True,
             )
             return " ".join(answer["answer"].split())[:480]
     except Exception:
@@ -423,8 +571,44 @@ async def expire(device, task):
         jobs.pop(device, None)
 
 
+def keep(coro):
+    task = asyncio.create_task(coro)
+    background.add(task)
+    task.add_done_callback(background.discard)
+    return task
+
+
+def unknown(origin, kind):
+    """Guarda a origem recusada para o painel oferecer o cadastro."""
+    if origin and all(t.origin != origin for t in cfg.terminals):
+        pending_origins[origin] = dict(kind=kind, at=time.time())
+        pending_origins.move_to_end(origin)
+        while len(pending_origins) > 8:
+            pending_origins.popitem(last=False)
+
+
+def v1_terminal(device):
+    """Terminal do hash. None só no modo legado, sem nenhum terminal Alexa cadastrado."""
+    for t in cfg.terminals:
+        if t.origin and v1_id(t.origin) == device:
+            if not t.active:
+                fail("Terminal revogado.", 403)
+            return t
+    if any(t.kind == "alexa" for t in cfg.terminals):
+        unknown(device, "alexa")
+        fail(policy.NO_TERMINAL, 403)
+    return None
+
+
+def touch(t, route):
+    entry = seen.setdefault(t.id, dict(routes=set()))
+    entry["at"] = time.time()
+    entry["routes"].add(route)
+
+
 @voice.post("/voice", dependencies=[Depends(speaker)])
 async def listen(q: Query):
+    t = v1_terminal(q.device)
     old = jobs.get(q.device)
     if q.action == "result":
         if not old or time.monotonic() - old[0] >= 50:
@@ -432,22 +616,713 @@ async def listen(q: Query):
         age = int(time.monotonic() - old[0])
         return {
             "speech": f"Consulta de {age} segundos atrás. " + old[1].result()
-            if old[1].done()
+            if old[1].done() and not old[1].cancelled()
             else pending
         }
-    if q.action == "camera" and not cfg.allow_camera:
+    if q.action == "camera" and not (cfg.allow_camera and (t is None or t.camera)):
         fail("Visão por voz desativada.", 403)
+    if q.action == "ask" and t and not t.ask:
+        fail("Perguntas desativadas neste terminal.", 403)
     if q.action == "ask" and not q.question.strip():
         return {"speech": "Diga pergunte, seguido da sua pergunta."}
     if old and not old[1].done():
         return {"speech": pending}
     if len(jobs) >= 12 and not old:
         fail("Ocupado", 429)
-    task = asyncio.create_task(run(q, cfg))
-    jobs[q.device] = (time.monotonic(), task)
-    asyncio.create_task(expire(q.device, task))
+    start = time.monotonic()
+    task = asyncio.create_task(run(q, cfg, t))
+    jobs[q.device] = (start, task)
+    keep(expire(q.device, task))
+    if t:
+        touch(t, q.action)
     done, _ = await asyncio.wait([task], timeout=3.4)
+    record(
+        secrets.token_hex(4),
+        t.id if t else "v1-legado",
+        q.action,
+        "completed" if done else "pending",
+        total_ms=round((time.monotonic() - start) * 1000),
+    )
     return {"speech": task.result() if done and not task.cancelled() else pending}
+
+
+# ---------------------------------------------------------------- ponte v2
+
+
+@voice.middleware("http")
+async def small(req: Request, call_next):
+    size = req.headers.get("content-length", "")
+    if req.method == "POST" and (not size.isdigit() or int(size) > 16384):
+        return JSONResponse({"detail": "Pedido inválido ou muito grande."}, 413)
+    return await call_next(req)
+
+
+def adapter(authorization: str = Header(default="")):
+    """Quem fala com a ponte: 'assist', 'voice' (Lambda) ou 'any' sem ASSIST_TOKEN."""
+    if ASSIST and secrets.compare_digest(
+        authorization.encode(), ("Bearer " + ASSIST).encode()
+    ):
+        kind = "assist"
+    else:
+        auth(authorization, VOICE)
+        kind = "voice" if ASSIST else "any"
+    if not cfg.allow_voice:
+        fail("Voz externa desabilitada.", 403)
+    return kind
+
+
+class Request2(BaseModel):
+    request_id: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,80}$")
+    conversation_id: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,80}$")
+    terminal_id: str = Field(default="", pattern=r"^[a-z0-9_-]{0,48}$")
+    origin: str = Field(default="", pattern=r"^[a-f0-9]{0,64}$")
+    action: Literal["auto", "ask", "camera", "result", "cancel"] = "auto"
+    camera_id: str = Field(default="", pattern=r"^[a-z0-9_-]{0,48}$")
+    question: str = Field(default="", max_length=1000)
+    locale: str = Field(default="pt-BR", max_length=20)
+    wait: float = Field(default=3.4, ge=0, le=25)
+
+
+def find_terminal(q, kind):
+    """Terminal confiável, ou None para pedido anônimo. Recusa o que não confere."""
+    if not q.terminal_id and not q.origin:
+        if not cfg.allow_anonymous:
+            fail("Sem identificação do terminal. Perguntas anônimas estão desativadas.", 403)
+        return None
+    t = next(
+        (
+            t
+            for t in cfg.terminals
+            if (t.id == q.terminal_id if q.terminal_id else t.origin == q.origin)
+        ),
+        None,
+    )
+    # Terminal simulado não tem origem física; os demais precisam da origem cadastrada.
+    if t is None or (t.kind != "simulated" and (not t.origin or t.origin != q.origin)):
+        unknown(q.origin, "assist" if len(q.origin) == 32 else "alexa")
+        fail(policy.NO_TERMINAL, 403)
+    if not t.active:
+        fail("Terminal revogado.", 403)
+    if (kind == "assist" and t.kind == "alexa") or (
+        kind == "voice" and t.kind != "alexa"
+    ):
+        fail("Esta credencial não atende esse terminal.", 403)
+    return t
+
+
+CONTEXT_TTL = 300
+
+
+def context(owner, conversation):
+    now = time.monotonic()
+    for key, value in list(contexts.items()):
+        if now - value["at"] >= CONTEXT_TTL:
+            del contexts[key]
+    key = (owner, conversation)
+    ctx = contexts.setdefault(key, dict(at=now))
+    ctx["at"] = now
+    contexts.move_to_end(key)
+    while len(contexts) > 64:
+        contexts.popitem(last=False)
+    if now - ctx.get("frame_at", 0) >= cfg.frame_ttl:
+        ctx.pop("frame", None)
+    return ctx
+
+
+async def ha_state(c, entity_id):
+    if not c.ha_token:
+        fail("Configure o token do Home Assistant no painel.")
+    d = await request(
+        HA + "/api/states/" + entity_id,
+        headers={"Authorization": "Bearer " + c.ha_token},
+        timeout=7,
+    )
+    return str(d.get("state", "unknown"))[:60]
+
+
+STATES = {
+    "on": "ligado",
+    "off": "desligado",
+    "unavailable": "indisponível",
+    "unknown": "com estado desconhecido",
+}
+
+
+async def switch(c, entity, on):
+    """Uma chamada, sem nova tentativa, e leitura do estado depois."""
+    if not c.ha_token:
+        fail("Configure o token do Home Assistant no painel.")
+    domain, want = entity.entity_id.split(".")[0], "on" if on else "off"
+    await request(
+        f"{HA}/api/services/{domain}/turn_{want}",
+        {"entity_id": entity.entity_id},
+        {"Authorization": "Bearer " + c.ha_token},
+        timeout=7,
+    )
+    state = "unknown"
+    for _ in range(4):
+        state = await ha_state(c, entity.entity_id)
+        if state == want:
+            return True, f"{entity.name}: {STATES[want]}. Estado confirmado."
+        await asyncio.sleep(0.4)
+    return False, (
+        f"Enviei o comando, mas {entity.name} aparece {STATES.get(state, state)}."
+    )
+
+
+def answer(speech, route, ok=True, status=200, **extra):
+    return dict(ok=ok, status=status, route=route, speech=speech, **extra)
+
+
+async def respond(q, t, c, owner):
+    """Resolve um pedido v2. Toda recusa acontece antes da captura."""
+    ctx = context(owner, q.conversation_id)
+    found = policy.decide(
+        q.question,
+        t,
+        all_cameras(c),
+        c.entities,
+        ctx,
+        action=q.action,
+        camera_id=q.camera_id,
+        actions=c.allow_actions,
+    )
+    ctx.pop("waiting", None)
+    if found.waiting:
+        ctx["waiting"] = found.waiting
+    if found.kind == "say":
+        return answer(
+            found.speech,
+            "refused" if found.refused else "clarify",
+            ok=not found.refused,
+            status=403 if found.refused else 200,
+            needs_input=bool(found.waiting),
+        )
+    if found.kind == "state":
+        state = await ha_state(c, found.entity.entity_id)
+        return answer(
+            f"{found.entity.name}: {STATES.get(state, state)}.",
+            "state",
+            simulated=found.entity.entity_id.startswith(VIRTUAL),
+        )
+    if found.kind == "action":
+        ok, speech = await switch(c, found.entity, found.on)
+        return answer(
+            speech,
+            "action",
+            ok=ok,
+            status=200 if ok else 502,
+            simulated=found.entity.entity_id.startswith(VIRTUAL),
+        )
+    device, cloud = f"v2:{owner}:{q.conversation_id}", t.cloud if t else False
+    if found.kind == "ask":
+        if not q.question.strip():
+            return answer("Não ouvi a pergunta.", "ask", ok=False, status=422)
+        r = await generate(c, q.question, None, device, cloud)
+        return answer(short(r), "ask", **meta(r))
+    if not c.allow_camera:
+        return answer("Visão por voz desativada.", "refused", ok=False, status=403)
+    cam = found.camera
+    if found.reuse:
+        image, taken, ms = ctx["frame"], ctx["taken"], 0
+    else:
+        image, ms = await capture(cam)
+        taken = time.time()
+        ctx.update(frame=image, frame_at=time.monotonic(), taken=taken)
+    ctx.update(camera=cam.id, question=found.question)
+    if not c.frame_ttl:
+        ctx.pop("frame", None)
+    r = await generate(
+        c,
+        found.question or "Descreva a cena e diga se há pessoas visíveis.",
+        image,
+        device,
+        cloud,
+    )
+    return answer(
+        short(r),
+        "camera",
+        source=cam.id,
+        captured_at=round(taken, 3),
+        frame_age=round(time.time() - taken, 1),
+        reused=found.reuse,
+        capture_ms=ms,
+        **meta(r),
+        simulated=cam.kind == "synthetic",
+    )
+
+
+def short(r):
+    return " ".join(r["answer"].split())[:480]
+
+
+def meta(r):
+    return {k: r[k] for k in ("model", "provider", "inference_ms") if k in r}
+
+
+def record(trace, terminal, route, state, **extra):
+    """Só metadados. Nunca pergunta, resposta, imagem, endereço ou credencial."""
+    event = dict(at=time.time(), trace=trace, terminal=terminal, route=route, state=state)
+    event.update({k: v for k, v in extra.items() if v is not None})
+    events.append(event)
+    log.info("%s", " ".join(f"{k}={v}" for k, v in event.items() if k != "at"))
+
+
+SPEECH = {
+    "pending": pending,
+    "expired": "Essa consulta expirou. Pergunte de novo.",
+    "cancelled": "Consulta cancelada.",
+}
+CODES = {"pending": 202, "expired": 410, "cancelled": 200, "completed": 200}
+
+
+def reply(request_id, job):
+    state, r = job.state, job.result or {}
+    body = dict(request_id=request_id, state=state, trace=job.trace)
+    if state in SPEECH:
+        body["speech"] = SPEECH[state]
+    else:
+        body.update({k: v for k, v in r.items() if k not in ("ok", "status")})
+    if request_id != job.request_id:
+        body["result_of"] = job.request_id
+        body["age"] = int(job.age)
+    body.setdefault("simulated", False)
+    return JSONResponse(body, CODES.get(state) or r["status"])
+
+
+def denied(q, exc):
+    """Recusa sem tarefa, no mesmo formato, para o terminal ter o que falar."""
+    return JSONResponse(
+        dict(
+            request_id=q.request_id,
+            state="failed",
+            speech=exc.detail,
+            route="refused",
+            simulated=False,
+        ),
+        exc.status_code,
+    )
+
+
+@voice.get("/v2/ping")
+async def ping(kind: str = Depends(adapter)):
+    """Teste autenticado do adaptador: sem câmera, modelo ou Home Assistant."""
+    return {
+        "ok": True,
+        "version": VERSION,
+        "terminals": [
+            dict(id=t.id, name=t.name)
+            for t in cfg.terminals
+            if t.active and t.kind == "assist"
+        ],
+    }
+
+
+@voice.post("/v2/voice")
+async def listen2(q: Request2, kind: str = Depends(adapter)):
+    try:
+        t = find_terminal(q, kind)
+    except HTTPException as exc:
+        record(secrets.token_hex(4), "recusado", "refused", "failed")
+        return denied(q, exc)
+    owner = t.id if t else "anonimo:" + q.conversation_id
+    action = q.action
+    if action == "auto":
+        text = policy.norm(q.question)
+        if policy.RESULT.match(text):
+            action = "result"
+        elif policy.CANCEL.match(text):
+            action = "cancel"
+    if action in ("result", "cancel"):
+        job = work.latest(owner, q.conversation_id)
+        if not job:
+            return dict(
+                request_id=q.request_id,
+                state="completed",
+                speech="Sem resultado recente.",
+                simulated=False,
+            )
+        if action == "cancel":
+            job.cancel()
+        elif job.state == "pending" and q.wait:
+            await asyncio.wait([job.task], timeout=q.wait)
+        return reply(q.request_id, job)
+    digest = hashlib.sha256(
+        q.model_dump_json(exclude={"wait", "locale"}).encode()
+    ).hexdigest()
+    c, trace = cfg, secrets.token_hex(4)
+
+    async def run2():
+        start = time.monotonic()
+        try:
+            async with asyncio.timeout(tasks.RUN_LIMIT):
+                r = await respond(q, t, c, owner)
+        except HTTPException as exc:
+            r = answer(exc.detail, "error", ok=False, status=exc.status_code)
+        except TimeoutError:
+            r = answer("A consulta passou do tempo limite.", "error", ok=False, status=504)
+        except asyncio.CancelledError:
+            record(trace, t.id if t else "anonimo", "cancelled", "cancelled")
+            raise
+        except Exception as exc:
+            log.error("trace=%s erro=%s", trace, type(exc).__name__)
+            r = answer(
+                "Não consegui concluir a consulta. Verifique o painel Domus.",
+                "error",
+                ok=False,
+                status=500,
+            )
+        if t and t.kind == "simulated":
+            r["simulated"] = True
+        if t and r["ok"]:
+            touch(t, r["route"])
+        record(
+            trace,
+            t.id if t else "anonimo",
+            r["route"],
+            "completed" if r["ok"] else "failed",
+            total_ms=round((time.monotonic() - start) * 1000),
+            capture_ms=r.get("capture_ms"),
+            inference_ms=r.get("inference_ms"),
+            model=r.get("model"),
+            camera=r.get("source"),
+            simulated=r.get("simulated"),
+        )
+        return r
+
+    try:
+        job = work.find(owner, q.request_id, digest) or work.start(
+            owner, q.request_id, q.conversation_id, digest, trace, run2
+        )
+    except tasks.Conflict:
+        return denied(q, HTTPException(409, "Identificador de pedido repetido."))
+    except tasks.Busy:
+        return denied(q, HTTPException(429, pending))
+    if job.state == "pending" and q.wait:
+        await asyncio.wait([job.task], timeout=q.wait)
+    return reply(q.request_id, job)
+
+
+# ---------------------------------------------------------------- cadastros
+
+
+def terminal_status(t):
+    if not t.active:
+        return "revogado"
+    if t.kind == "simulated":
+        return "simulado"
+    if not t.origin:
+        return "não configurado"
+    last = seen.get(t.id, {}).get("at")
+    return "conectado" if last and time.time() - last < 600 else "sem contato recente"
+
+
+@app.get("/registry", dependencies=[Depends(admin)])
+def registry():
+    return dict(
+        cameras=[
+            dict(
+                c.model_dump(exclude={"password"}),
+                saved=bool(c.password),
+                last=camera_results.get(c.id),
+            )
+            for c in all_cameras(cfg)
+        ],
+        terminals=[
+            dict(
+                t.model_dump(),
+                status=terminal_status(t),
+                last=seen.get(t.id, {}).get("at"),
+                observed=sorted(seen.get(t.id, {}).get("routes", ())),
+            )
+            for t in cfg.terminals
+        ],
+        entities=[
+            dict(e.model_dump(), virtual=e.entity_id.startswith(VIRTUAL))
+            for e in cfg.entities
+        ],
+        pending=[dict(origin=o, **v) for o, v in reversed(pending_origins.items())],
+        legacy=cfg.allow_voice and not any(t.kind == "alexa" for t in cfg.terminals),
+    )
+
+
+def key(item):
+    return getattr(item, "id", None) or item.entity_id
+
+
+def put(field, item):
+    items = getattr(cfg, field)
+    new = [i for i in items if key(i) != key(item)]
+    limit = {"cameras": 16, "terminals": 32, "entities": 64}[field]
+    if len(new) >= limit:
+        fail("Limite de cadastros atingido.")
+    commit(cfg.model_copy(update={field: new + [item]}))
+
+
+def halt(terminal_id=None):
+    """Interrompe tarefas e apaga contexto. Sem id, de todos os terminais."""
+    work.cancel_owner(terminal_id)
+    gone = next((t for t in cfg.terminals if t.id == terminal_id), None)
+    devices = [v1_id(gone.origin)] if gone and gone.origin else []
+    for device in list(jobs) if terminal_id is None else devices:
+        if device in jobs:
+            jobs.pop(device)[1].cancel()
+    for k in list(contexts):
+        if terminal_id is None or k[0] == terminal_id:
+            del contexts[k]
+    for k in list(memory):
+        if k[0] in devices or k[0].startswith(
+            "v2:" + (terminal_id + ":" if terminal_id else "")
+        ):
+            del memory[k]
+
+
+@app.post("/cameras", dependencies=[Depends(admin)])
+async def save_camera(cam: Camera):
+    if cam.id == PRIMARY:
+        fail("A câmera principal é editada na seção Hikvision.")
+    if cam.kind == "rtsp" and not private_ip(cam.host):
+        fail("Use o IP local da câmera, na rede privada.")
+    old = next((c for c in cfg.cameras if c.id == cam.id), None)
+    if cam.password == "__DELETE__":
+        cam.password = ""
+    elif not cam.password and old:
+        cam.password = old.password
+    put("cameras", cam)
+    halt()
+    return registry()
+
+
+@app.post("/terminals", dependencies=[Depends(admin)])
+async def save_terminal(t: Terminal):
+    ids = {c.id for c in all_cameras(cfg)}
+    if set(t.cameras) - ids:
+        fail("Câmera não cadastrada.")
+    size = {"alexa": 64, "assist": 32}.get(t.kind)
+    if t.origin and len(t.origin) != size:
+        fail("O identificador não corresponde ao tipo de terminal.")
+    if t.origin and any(
+        o.id != t.id and o.origin == t.origin for o in cfg.terminals
+    ):
+        fail("Essa origem já pertence a outro terminal.")
+    halt(t.id)
+    put("terminals", t)
+    pending_origins.pop(t.origin, None)
+    return registry()
+
+
+def get_terminal(terminal_id):
+    for t in cfg.terminals:
+        if t.id == terminal_id:
+            return t
+    fail("Terminal não cadastrado.", 404)
+
+
+@app.post("/terminals/{terminal_id}/revoke", dependencies=[Depends(admin)])
+async def revoke(terminal_id: str):
+    t = get_terminal(terminal_id)
+    halt(t.id)
+    put("terminals", t.model_copy(update={"active": False}))
+    return registry()
+
+
+@app.post("/terminals/{terminal_id}/voice-tested", dependencies=[Depends(admin)])
+async def voice_tested(terminal_id: str):
+    """Confirmação humana de que a resposta foi ouvida. O servidor não tem como medir."""
+    t = get_terminal(terminal_id)
+    if t.kind == "simulated":
+        fail("Terminal simulado não tem teste de voz.")
+    put(
+        "terminals",
+        t.model_copy(update={"voice_tested": time.strftime("%d/%m/%Y %H:%M")}),
+    )
+    return registry()
+
+
+@app.get("/terminals/{terminal_id}/check", dependencies=[Depends(admin)])
+async def check_terminal(terminal_id: str):
+    t = get_terminal(terminal_id)
+    if not t.satellite:
+        fail("Informe a entidade assist_satellite para consultar o Home Assistant.")
+    state = await ha_state(cfg, t.satellite)
+    return {
+        "answer": f"Home Assistant: {t.satellite} está {STATES.get(state, state)}.",
+        "available": state not in ("unavailable", "unknown"),
+    }
+
+
+@app.post("/entities", dependencies=[Depends(admin)])
+async def save_entity(e: Entity):
+    if e.actions and e.entity_id.split(".")[0] not in policy.SWITCHABLE:
+        fail("Só luz, interruptor e entidade virtual aceitam ação.")
+    put("entities", e)
+    halt()
+    return registry()
+
+
+@app.delete("/registry/{field}/{item_id}", dependencies=[Depends(admin)])
+async def remove(field: Literal["cameras", "terminals", "entities"], item_id: str):
+    items = getattr(cfg, field)
+    left = [i for i in items if key(i) != item_id]
+    if len(left) == len(items):
+        fail("Cadastro não encontrado.", 404)
+    halt(item_id if field == "terminals" else None)
+    update = {field: left}
+    if field == "cameras":
+        update["terminals"] = [
+            t.model_copy(update={"cameras": [c for c in t.cameras if c != item_id]})
+            for t in cfg.terminals
+        ]
+    commit(cfg.model_copy(update=update))
+    return registry()
+
+
+def get_entity(entity_id):
+    for e in cfg.entities:
+        if e.entity_id == entity_id:
+            return e
+    fail("Entidade não cadastrada.", 404)
+
+
+@app.get("/entities/{entity_id}/state", dependencies=[Depends(admin)])
+async def entity_state(entity_id: str):
+    e = get_entity(entity_id)
+    state = await ha_state(cfg, e.entity_id)
+    return {"answer": f"{e.name}: {STATES.get(state, state)}."}
+
+
+class Toggle(BaseModel):
+    on: bool
+
+
+@app.post("/entities/{entity_id}/test", dependencies=[Depends(admin)])
+async def entity_test(entity_id: str, body: Toggle):
+    e = get_entity(entity_id)
+    if not e.entity_id.startswith(VIRTUAL):
+        fail("O painel só testa ação em entidade virtual (input_boolean).", 403)
+    ok, speech = await switch(cfg, e, body.on)
+    if not ok:
+        fail(speech, 502)
+    return {"answer": speech, "simulated": True}
+
+
+# ---------------------------------------------------------------- diagnóstico
+
+
+class Compare(BaseModel):
+    providers: list[Literal["ollama", "gemini"]] = Field(
+        default=["ollama"], min_length=1, max_length=2
+    )
+
+
+@app.post("/compare", dependencies=[Depends(admin)])
+async def compare(body: Compare):
+    """Mesma imagem sintética e pergunta em cada provedor. Não usa câmera."""
+    image, results = synthetic(), []
+    for provider in dict.fromkeys(body.providers):
+        c = cfg.model_copy(update={"vision": provider})
+        try:
+            r = await generate(c, "Há uma caixa sobre a mesa?", image)
+            results.append(dict(r, ok=True))
+        except HTTPException as exc:
+            results.append(dict(provider=provider, ok=False, answer=exc.detail))
+    return {"image": image, "simulated": True, "results": results}
+
+
+async def layer(name, fix, probe):
+    start = time.monotonic()
+    try:
+        detail, ok = await probe, True
+    except HTTPException as exc:
+        detail, ok = exc.detail, False
+    return dict(
+        name=name,
+        ok=ok,
+        detail=detail,
+        fix="" if ok else fix,
+        ms=round((time.monotonic() - start) * 1000),
+    )
+
+
+async def probe_ollama():
+    names = {m["name"]: m for m in await catalog()}
+    vision = cfg.local_vision or cfg.local
+    if cfg.text == "ollama" and cfg.local not in names:
+        fail(f"Ollama responde, mas o modelo {cfg.local} não está instalado.")
+    if cfg.vision == "ollama":
+        if vision not in names:
+            fail(f"Ollama responde, mas o modelo {vision} não está instalado.")
+        if names[vision]["vision"] is False:
+            fail(f"O modelo {vision} é apenas textual.")
+    return f"{len(names)} modelos. Texto: {cfg.local}. Visão: {vision}."
+
+
+async def probe_domus():
+    d = await request(DOMUS + "/api/v1/health", timeout=5)
+    return "Backend: " + str(d.get("status", "respondeu"))[:40]
+
+
+async def probe_ha():
+    if not cfg.ha_token:
+        fail("Token do Home Assistant não configurado.")
+    d = await request(
+        HA + "/api/config", headers={"Authorization": "Bearer " + cfg.ha_token}, timeout=5
+    )
+    return "Home Assistant " + str(d.get("version", ""))[:20]
+
+
+async def probe_voice():
+    if not cfg.allow_voice:
+        fail("Ponte de voz desativada.")
+    last = max((s["at"] for s in seen.values()), default=0)
+    if not last:
+        return "Ponte ativa. Nenhum terminal cadastrado fez pedido desde o início."
+    return time.strftime("Ponte ativa. Último pedido válido às %H:%M.", time.localtime(last))
+
+
+@app.get("/diagnostics", dependencies=[Depends(admin)])
+async def diagnostics():
+    layers = await asyncio.gather(
+        layer("Ollama", "Abra o Ollama e confira OLLAMA_URL e o modelo escolhido em Assistente.", probe_ollama()),
+        layer("Ponte de voz", "Ative a ponte em Assistente e cadastre um terminal.", probe_voice()),
+        layer("Home Assistant", "Confira HA_URL e o token salvo em Automação.", probe_ha()),
+        layer("Backend DomusMind", "Opcional. Suba o backend original ou ignore esta linha.", probe_domus()),
+    )
+    done = sorted(e["total_ms"] for e in events if e["state"] == "completed" and "total_ms" in e)
+    return dict(
+        version=VERSION,
+        strict_local=cfg.strict_local,
+        layers=layers,
+        events=list(events)[-40:][::-1],
+        latency=dict(
+            n=len(done),
+            p50=done[len(done) // 2] if done else None,
+            p95=done[min(len(done) - 1, int(len(done) * 0.95))] if len(done) >= 20 else None,
+        ),
+    )
+
+
+@app.get("/diagnostics/report", dependencies=[Depends(admin)])
+async def report():
+    """Relatório para compartilhar: sem nomes, cômodos, endereços ou identificadores."""
+    d = await diagnostics()
+    alias = {t.id: f"terminal-{i}" for i, t in enumerate(cfg.terminals, 1)}
+    alias.update({c.id: f"camera-{i}" for i, c in enumerate(all_cameras(cfg), 1)})
+    kept = ("v1-legado", "anonimo", "recusado")
+    d["events"] = [
+        {
+            k: alias.get(x, "removido") if k in ("terminal", "camera") and x not in kept else x
+            for k, x in e.items()
+        }
+        for e in d["events"]
+    ]
+    d["terminals"] = [
+        dict(id=alias[t.id], kind=t.kind, status=terminal_status(t), voice_tested=bool(t.voice_tested))
+        for t in cfg.terminals
+    ]
+    d["cameras"] = len(all_cameras(cfg))
+    d["generated"] = time.strftime("%Y-%m-%d %H:%M")
+    return d
 
 
 async def main():
@@ -466,4 +1341,6 @@ async def main():
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     asyncio.run(main())

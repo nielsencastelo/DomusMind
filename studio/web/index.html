@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>DomusMind · Studio</title
-  ><link rel="stylesheet" href="/assets/style.css" />
+  ><link rel="icon" href="data:," /><link rel="stylesheet" href="/assets/style.css" />
   <body>
     <header>
       <div class="brand">
@@ -22,7 +22,10 @@
         >DomusMind <small>STUDIO</small>
       </div>
       <div id="tools" hidden>
-        <button id="open">Configurar</button> <button id="exit">Sair</button>
+        <nav aria-label="Seções">
+          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="diagnostics">Diagnóstico</button>
+        </nav>
+        <button id="exit">Sair</button>
       </div>
     </header>
     <main id="login">
@@ -41,7 +44,7 @@
         /><button class="accent">Entrar</button>
       </form>
     </main>
-    <main id="desk" hidden>
+    <main id="desk" class="screen" data-view="desk" hidden>
       <div class="line">
         <div>
           <div class="eyebrow">CENTRAL RESIDENCIAL</div>
@@ -59,6 +62,7 @@
             <button id="ip" class="on">Hikvision · IP</button
             ><button id="usb">Webcam · USB</button>
           </div>
+          <select id="cameraPick" hidden aria-label="Escolha a câmera"></select>
           <select id="devices" hidden aria-label="Escolha a webcam"></select>
           <div class="view">
             <div id="idle">
@@ -76,7 +80,7 @@
                 <circle cx="60" cy="39" r="4" fill="currentColor" />
               </svg>
               <h3 id="ready">Configure a Hikvision</h3>
-              <p id="hint">Informe o IP e as credenciais em Configurar.</p>
+              <p id="hint">Informe o IP e as credenciais em Visão.</p>
             </div>
             <img id="still" hidden alt="Quadro da câmera" /><video
               hidden
@@ -111,6 +115,7 @@
           <select id="mode" aria-label="Modo">
             <option value="text">Pergunta geral</option>
             <option value="image">Pergunta sobre o quadro exibido</option>
+            <option value="query">DomusMind · somente consulta</option>
             <option value="core">DomusMind · agentes e ações</option>
           </select>
           <form id="ask">
@@ -134,119 +139,127 @@
         </section>
       </div>
       <footer>
-        DomusMind Studio · 1.0 &nbsp; / &nbsp; Fotos sob demanda &nbsp; / &nbsp;
+        DomusMind Studio · 1.1 &nbsp; / &nbsp; Fotos sob demanda &nbsp; / &nbsp;
         Sem gravação contínua
       </footer>
     </main>
-    <dialog id="prefs">
-      <div class="line">
-        <h2>Configurar o Studio</h2>
-        <button id="close">Fechar</button>
-      </div>
-      <p>
-        Campos secretos vazios preservam o valor salvo. Digite __DELETE__ para
-        removê-lo.
+    <form id="options"></form>
+    <main class="screen" data-view="terminals" hidden>
+      <div class="eyebrow">TERMINAIS</div>
+      <h1>Quem pode falar com o Domus</h1>
+      <p id="legacy" class="warn" hidden>
+        Nenhum terminal Alexa cadastrado: a ponte antiga ainda aceita qualquer
+        aparelho liberado na Lambda. Cadastre o Echo para exigir a lista.
       </p>
-      <form id="options">
-        <fieldset>
-          <legend>01 &nbsp; Hikvision RTSP</legend>
-          <label
-            >IP privado<input name="host" placeholder="192.168.1.100" /></label
-          ><label
-            >Porta<input
-              name="port"
-              type="number"
-              min="1"
-              max="65535"
-              required /></label
-          ><label
-            >Canal<input
-              name="channel"
-              type="number"
-              min="1"
-              max="999"
-              required /></label
-          ><label
-            >Fluxo<select name="stream">
-              <option value="2">Secundário</option>
-              <option value="1">Principal</option>
-            </select></label
-          ><label>Usuário<input name="username" autocomplete="off" /></label
-          ><label
-            >Senha<input
-              name="password"
-              type="password"
-              autocomplete="new-password"
-          /></label>
-        </fieldset>
-        <fieldset>
-          <legend>02 &nbsp; Inteligência artificial</legend>
-          <label
-            >Texto<select name="text">
-              <option value="ollama">Ollama</option>
-              <option value="gemini">Gemini</option>
-            </select></label
-          ><label
-            >Visão<select name="vision">
-              <option value="ollama">Ollama</option>
-              <option value="gemini">Gemini</option>
-            </select></label
-          >
-          <label
-            >Modelo Ollama<input name="local" list="locals" required /></label
-          ><label
-            >Modelo Gemini<input name="cloud" list="clouds" required /></label
-          ><datalist id="locals"></datalist><datalist id="clouds"></datalist>
-          <label class="full"
-            >Chave da API Gemini<input
-              name="gemini"
-              type="password"
-              autocomplete="new-password"
-          /></label>
-          <div class="buttons full">
-            <button type="button" id="checkLocal">Listar Ollama</button
-            ><button type="button" id="checkCloud">Listar Gemini</button>
-          </div>
-          <div id="list" class="full"></div>
-          <label class="full"
-            >Estilo de resposta<textarea
-              name="persona"
-              maxlength="500"
-            ></textarea></label
-          ><label class="check full"
-            ><input name="allow_cloud" type="checkbox" />Permitir envio do
-            quadro ao Gemini quando selecionado</label
-          >
-        </fieldset>
-        <fieldset>
-          <legend>03 &nbsp; Voz e automação</legend>
-          <label class="check full"
-            ><input name="allow_voice" type="checkbox" />Ativar ponte Alexa e
-            Assist</label
-          ><label class="check full"
-            ><input name="allow_camera" type="checkbox" />Permitir consulta à
-            Hikvision por voz</label
-          >
-          <label
-            >Entidade Home Assistant<input
-              name="entity"
-              placeholder="switch.luz_escritorio" /></label
-          ><label
-            >Token do HA<input
-              name="ha_token"
-              type="password"
-              autocomplete="new-password"
-          /></label>
-          <button type="button" id="checkCore" class="full">
-            Testar backend DomusMind
-          </button>
-        </fieldset>
-        <div class="save">
-          <span id="note"></span
-          ><button class="accent">Salvar configuração</button>
+      <div id="pending"></div>
+      <div id="terminals" class="cards"></div>
+      <section>
+        <h2 id="terminalTitle">Cadastrar terminal</h2>
+        <form id="terminalForm" class="fields">
+          <label>Nome<input name="name" required maxlength="60" placeholder="Echo do escritório" /></label>
+          <label>Cômodo<input name="room" maxlength="60" /></label>
+          <label>Tipo<select name="kind">
+            <option value="assist">Satélite do Home Assistant</option>
+            <option value="alexa">Echo original (skill)</option>
+            <option value="simulated">Simulado, para teste</option>
+          </select></label>
+          <label>Identificador<input name="origin" maxlength="64" placeholder="device_id do HA ou hash do Echo" /></label>
+          <label class="full">Entidade do satélite no HA, opcional<input name="satellite" placeholder="assist_satellite.escritorio" /></label>
+          <div class="full"><span class="meta">Câmeras permitidas</span><div id="terminalCameras" class="buttons"></div></div>
+          <label class="check"><input type="checkbox" name="ask" checked />Perguntas gerais</label>
+          <label class="check"><input type="checkbox" name="camera" />Consultar câmera</label>
+          <label class="check"><input type="checkbox" name="entities" />Consultar dispositivos</label>
+          <label class="check"><input type="checkbox" name="actions" />Ligar e desligar</label>
+          <label class="check full"><input type="checkbox" name="cloud" />Permitir que este terminal use o Gemini</label>
+          <div class="buttons full"><button class="accent" id="terminalSave">Salvar terminal</button><button type="button" id="terminalNew">Limpar formulário</button></div>
+        </form>
+      </section>
+    </main>
+    <main class="screen" data-view="assistant" hidden>
+      <div class="eyebrow">ASSISTENTE</div>
+      <h1>Modelos, estilo e privacidade</h1>
+      <section class="fields">
+        <label>Texto<select form="options" name="text"><option value="ollama">Ollama (local)</option><option value="gemini">Gemini (nuvem)</option></select></label><label>Visão<select form="options" name="vision"><option value="ollama">Ollama (local)</option><option value="gemini">Gemini (nuvem)</option></select></label>
+        <label>Modelo Ollama<input form="options" name="local" list="locals" required /></label>
+        <label>Modelo Ollama para visão<input form="options" name="local_vision" list="visions" placeholder="Vazio usa o mesmo" /></label>
+        <label>Modelo Gemini<input form="options" name="cloud" list="clouds" required /></label>
+        <label>Chave da API Gemini<input form="options" name="gemini" type="password" autocomplete="new-password" /></label>
+        <datalist id="locals"></datalist><datalist id="visions"></datalist><datalist id="clouds"></datalist>
+        <div class="buttons full"><button type="button" id="checkLocal">Listar Ollama</button><button type="button" id="checkCloud">Listar Gemini</button></div>
+        <div id="list" class="full"></div>
+        <label>Idioma da resposta<select form="options" name="language"><option value="pt-BR">Português</option><option value="en-US">English</option><option value="es-ES">Español</option></select></label>
+        <label>Trocas lembradas por conversa<input form="options" name="memory_turns" type="number" min="0" max="10" required /></label>
+        <label class="full">Estilo de resposta<textarea form="options" name="persona" maxlength="500"></textarea></label>
+        <label class="check full"><input form="options" name="strict_local" type="checkbox" />Modo local estrito: bloqueia toda saída para a internet</label>
+        <label class="check full"><input form="options" name="allow_cloud" type="checkbox" />Permitir envio do quadro ao Gemini quando selecionado</label>
+        <label class="check full"><input form="options" name="allow_voice" type="checkbox" />Ativar a ponte de voz (Alexa e Assist)</label>
+        <label class="check full"><input form="options" name="allow_camera" type="checkbox" />Permitir consulta à câmera por voz</label>
+        <label class="check full"><input form="options" name="allow_anonymous" type="checkbox" />Aceitar perguntas gerais sem terminal identificado (Assist por texto)</label>
+        <label class="check full"><input form="options" name="allow_actions" type="checkbox" />Permitir ligar e desligar as entidades autorizadas</label>
+      </section>
+      <p>A skill da Alexa e o ditado do navegador passam pela internet mesmo no modo local estrito.</p>
+      <div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div>
+    </main>
+    <main class="screen" data-view="vision" hidden>
+      <div class="eyebrow">VISÃO</div>
+      <h1>Câmeras e comparação</h1>
+      <section>
+        <h2>Câmera principal, Hikvision</h2>
+        <div class="fields">
+          <label>Nome<input form="options" name="camera_name" required maxlength="60" /></label><label>Cômodo<input form="options" name="camera_room" maxlength="60" /></label>
+          <label>IP privado<input form="options" name="host" placeholder="192.168.1.100" /></label><label>Porta RTSP<input form="options" name="port" type="number" min="1" max="65535" required /></label>
+          <label>Canal<input form="options" name="channel" type="number" min="1" max="999" required /></label>
+          <label>Fluxo<select form="options" name="stream"><option value="2">Secundário</option><option value="1">Principal</option></select></label>
+          <label>Usuário<input form="options" name="username" autocomplete="off" /></label><label>Senha<input form="options" name="password" type="password" autocomplete="new-password" /></label>
+          <label class="full">Caminho RTSP, só se for diferente do padrão<input form="options" name="path" placeholder="/Streaming/Channels/102" /></label>
+          <label class="full">Segundos em que a mesma foto pode ser reutilizada<input form="options" name="frame_ttl" type="number" min="0" max="120" required /></label>
         </div>
-      </form>
-    </dialog>
+        <div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div>
+      </section>
+      <section>
+        <h2>Câmeras cadastradas</h2>
+        <div id="cameras" class="cards"></div>
+        <form id="cameraForm" class="fields">
+          <label>Nome<input name="name" required maxlength="60" /></label><label>Cômodo<input name="room" maxlength="60" /></label>
+          <label>Tipo<select name="kind"><option value="rtsp">Hikvision ou RTSP</option><option value="synthetic">Sintética, para teste</option></select></label>
+          <label>IP privado<input name="host" /></label>
+          <label>Usuário<input name="username" autocomplete="off" /></label><label>Senha<input name="password" type="password" autocomplete="new-password" /></label>
+          <div class="buttons full"><button class="accent" id="cameraSave">Adicionar câmera</button></div>
+        </form>
+      </section>
+      <section>
+        <h2>Comparar provedores</h2>
+        <p>Usa só uma imagem desenhada: mesa com uma caixa. O Gemini pode ter custo.</p>
+        <div class="buttons"><button id="compareLocal">Testar Ollama</button><button id="compareCloud">Testar Gemini</button></div>
+        <div class="compare"><img id="compareImage" hidden alt="Cena sintética: caixa sobre a mesa" /><div id="compareResult"></div></div>
+      </section>
+    </main>
+    <main class="screen" data-view="automation" hidden>
+      <div class="eyebrow">AUTOMAÇÃO</div>
+      <h1>Dispositivos permitidos</h1>
+      <p>Os Sonoff continuam na Alexa. Aqui entram só as entidades do Home Assistant que o Domus pode consultar.</p>
+      <section class="fields">
+        <label>Token do Home Assistant<input form="options" name="ha_token" type="password" autocomplete="new-password" /></label>
+        <label>Entidade do botão Estado no HA<input form="options" name="entity" placeholder="switch.luz_escritorio" /></label>
+        <div class="full"><div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div></div>
+      </section>
+      <div id="entities" class="cards"></div>
+      <section>
+        <h2>Autorizar entidade</h2>
+        <form id="entityForm" class="fields">
+          <label>Entidade<input name="entity_id" required placeholder="input_boolean.teste" /></label><label>Nome falado<input name="name" required maxlength="60" /></label>
+          <label>Cômodo<input name="room" maxlength="60" /></label>
+          <label class="check"><input type="checkbox" name="actions" />Permitir ligar e desligar por voz</label>
+          <div class="buttons full"><button class="accent" id="entitySave">Autorizar</button></div>
+        </form>
+      </section>
+    </main>
+    <main class="screen" data-view="diagnostics" hidden>
+      <div class="line"><div><div class="eyebrow">DIAGNÓSTICO</div><h1>Saúde por camada</h1></div>
+      <div class="buttons"><button id="diagRun" class="accent">Verificar agora</button><button id="diagExport">Exportar relatório</button></div></div>
+      <div id="layers" class="cards"></div>
+      <section><h2>Últimos pedidos</h2><p id="latency"></p><div id="events" class="scroll"></div></section>
+    </main>
     <div id="toast" hidden role="alert"></div>
     <script src="/assets/ui.js"></script>
   </body>

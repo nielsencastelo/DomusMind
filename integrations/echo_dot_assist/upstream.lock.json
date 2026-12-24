@@ -1,0 +1,94 @@
+{
+  "url": "https://github.com/Gamer92000/echo-dot-assist",
+  "commit": "b4016c4371298fbbaeee1867ddc8322161757c41",
+  "commit_date": "2026-12-24T13:07:24+01:00",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Julian Imhof",
+  "retrieved": "2026-12-24",
+  "files": [
+    {
+      "path": "tests/fake_ha_remote_followup.py",
+      "use": "adaptado",
+      "destination": "tests/compat/echo_dot_assist/followup.py",
+      "sha256": "d83b4123be6b99d57aa0fbc553812d0cb242896cad5af43dd2c5cf4d904ec67c"
+    },
+    {
+      "path": "tests/fake_ha_remote_retry.py",
+      "use": "adaptado",
+      "destination": "tests/compat/echo_dot_assist/followup.py",
+      "sha256": "64955e05968e547434f0bfb5f37cc27990d7fe1c0d2d7c1a3e6510fe1632a6f1"
+    },
+    {
+      "path": "LICENSE",
+      "use": "incorporado",
+      "destination": "tests/compat/echo_dot_assist/LICENSE.echo-dot-assist",
+      "sha256": "b5b29be2e76d7b59d9fba36d5c1f5285b239407dd5b0a0a3a210aca709d0cf87"
+    },
+    {
+      "path": "NOTICE",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "ed4a34dbab37d61f723ce8e912c19ea1d0cdd2261a7ec0e3aa3f7a3dfdb0be7f"
+    },
+    {
+      "path": "README.md",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "fc57366634b3d26022e6c43f3435a4c2a664c05cd5104434774039cce6c9ea8c"
+    },
+    {
+      "path": "DEVELOPMENT.md",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "1f9e4e68c8c2346dc1cce6f845901fb4d99225f0216bb774819b5bcb3c3c7227"
+    },
+    {
+      "path": "devices/brownie/README.md",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "fb30362438c22a17da7af1c379dfd5425ee8f0f8c369fc1442e0cd847cb5fe1c"
+    },
+    {
+      "path": "src/hassmic/proto_esphome.c",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "18685744af7830bbcf17773df0ffe4939e63a5164a5872863fcdc4b60a2a4f32"
+    },
+    {
+      "path": "src/hassmic/esphome_api.h",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "78b7baec23002a3f62137f33f7aeaa509bdbf4b3d8842b4db69761dcc73cdde2"
+    },
+    {
+      "path": "src/hassmic/proto_wyoming.c",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "32c3bb6de8a752bfa642a9ab106d6886969d2b24fe93a494f1f36e117113ff2a"
+    },
+    {
+      "path": "src/hassmic/wyoming.c",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "3522d87015b8df151bcfad12310eb1ff6ffada91da7a3f884b121bbd3ace66d6"
+    },
+    {
+      "path": "src/hassmic/wyoming.h",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "cd22ed3180cc53d6ecfd42d042419b9282dd81959ceb44c23e4ed83fa69ebd22"
+    },
+    {
+      "path": "tests/esphome_common.py",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "18074f60653e05e3deb69d9114853e4016168ed7d9b8929850a82a3edf8099af"
+    },
+    {
+      "path": "tests/fake_ha_esphome.py",
+      "use": "estudado",
+      "destination": null,
+      "sha256": "4e01571966d321fa4a0a50b2dcc1bf6bebd711b5438adcab6bc8be7540b7ec1d"
+    }
+  ]
+}

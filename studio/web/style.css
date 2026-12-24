@@ -358,3 +358,103 @@ label select {
     font-size: 12px;
   }
 }
+
+nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+}
+nav button {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  white-space: nowrap;
+}
+nav .on {
+  background: #22403f;
+  color: var(--mint);
+}
+#tools {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.screen > section,
+.cards {
+  margin-top: 20px;
+}
+.fields,
+.cards,
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.fields .check {
+  display: flex;
+}
+.fields .check input,
+#terminalCameras input {
+  margin: 0;
+  flex: none;
+}
+.card p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.card .buttons {
+  margin: 12px 0 0;
+}
+.tag {
+  font-size: 12px;
+  color: #f1c27a;
+}
+.good {
+  color: var(--mint);
+}
+.warn {
+  border-left: 3px solid #f1c27a;
+  padding: 10px 14px;
+  background: #2a2418;
+  color: #f4dcb4;
+}
+.compare img {
+  width: 100%;
+  border-radius: 10px;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+th,
+td {
+  text-align: left;
+  padding: 7px 10px;
+  border-top: 1px solid var(--stroke);
+  white-space: nowrap;
+}
+.screen .save {
+  position: static;
+  color: var(--dim);
+  font-size: 13px;
+}
+#cameraPick {
+  margin: 0 0 12px;
+}
+@media (max-width: 820px) {
+  header {
+    flex-wrap: wrap;
+  }
+  #tools {
+    width: 100%;
+  }
+  .fields,
+  .cards,
+  .compare {
+    grid-template-columns: 1fr;
+  }
+}
