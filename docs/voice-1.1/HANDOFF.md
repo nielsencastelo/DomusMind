@@ -9,8 +9,8 @@ O arquivo `VERSION` da raiz identifica o backend original. O health do Studio in
 Na raiz da cópia de desenvolvimento, use `bash tests/isolated_wsl.sh` no WSL.
 No PowerShell, execute `python -B tests/docker_studio.py` com Docker Desktop já ativo.
 Na cópia extraída, indique a base Git conforme [VALIDACAO.md](VALIDACAO.md).
-A suíte de 87 testes inclui os 11 testes originais, 13 do Home Assistant, 13 da KingHost e 9 do backend.
-O painel foi conferido em 1280 e 390 px. Não houve teste físico, publicação ou envio ao Gemini.
+A suíte de 89 testes inclui os 11 testes originais, 13 do Home Assistant, 13 da KingHost e 9 do backend.
+O painel foi conferido em 1280 e 390 px. Uma webcam USB real foi testada. Não houve publicação, envio ao Gemini ou teste com outros aparelhos.
 
 | Documento | Conteúdo |
 |---|---|
@@ -35,6 +35,7 @@ Revisão upstream lida: `b4016c4371298fbbaeee1867ddc8322161757c41`. Dois testes 
 | F5 | `studio/web/{index.html,ui.js,style.css}` | Central, Terminais, Assistente, Visão, Automação e Diagnóstico |
 | F6 | `studio/test_{policy,store,v2,lambda}.py`, `studio/testkit.py`, `tests/`, `backend/tests/` | testes e medições |
 | Alexa | `kinghost/`, `studio/relay_agent.py`, `studio/compose.kinghost.yaml`, `tests/kinghost/` | site próprio no lugar de Lambda e túnel; [guia](../kinghost/README.md) |
+| Ajuda | `studio/web/`, `studio/server.py`, `studio/relay_agent.py`, `INICIAR.ps1`, `iniciar.sh`, `docs/alexa/` | primeiro uso, tela Ajuda, estado do agente e [guia da Alexa](../alexa/README.md) |
 | Textos | `README.md`, `scripts/empacotar.py`, `LEIA_PRIMEIRO.md`, `studio/VOZ.md`, `docs/`, `integrations/echo_dot_assist/upstream.lock.json` | |
 
 `studio/test_studio.py` não foi alterado.
@@ -56,7 +57,7 @@ Revisão upstream lida: `b4016c4371298fbbaeee1867ddc8322161757c41`. Dois testes 
 
 ## O que depende do ambiente real
 
-Publicar o site na KingHost e testar com a Amazon real. Validar Whisper e Piper, reprodução no satélite, EMEET, Hikvision, skill no Echo autorizado,
+Publicar o site na KingHost e testar com a Amazon real. Validar Whisper e Piper, reprodução no satélite, Hikvision, skill no Echo autorizado,
 uma luz e uma rotina Sonoff. Gemini real depende de autorização de custo e privacidade.
 Não houve alteração de firmware. O painel deve usar um modelo instalado com suporte a visão.
 O bloqueio externo dos testes não configura o firewall da instalação.

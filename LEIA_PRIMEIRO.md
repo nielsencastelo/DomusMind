@@ -10,7 +10,7 @@ Versão de teste para Windows 11, Docker Desktop com WSL2 e Ollama. Base conferi
 | Já uso a 1.0 | [Atualizar da 1.0](#atualizar-da-10) |
 | Voltar para a 1.0 | [Reversão](docs/voice-1.1/ROLLBACK.md) |
 | Home Assistant e satélites | [Instalação no Home Assistant](docs/voice-1.1/INSTALACAO_HA.md) |
-| Alexa pelo seu site na KingHost | [Passo a passo](docs/kinghost/README.md) |
+| Configurar e usar a Alexa | [Guia da Alexa](docs/alexa/README.md), ou a tela Ajuda do painel |
 | Alexa por AWS Lambda, e Sonoff | [Alexa](docs/voice-1.1/ALEXA.md) |
 | O que foi testado e o que falta | [Validação](docs/voice-1.1/VALIDACAO.md) |
 
@@ -28,7 +28,7 @@ Versão de teste para Windows 11, Docker Desktop com WSL2 e Ollama. Base conferi
 1. Extraia o ZIP em uma pasta nova. Abra o Docker Desktop em Linux containers. Instale Python 3 para gerar as credenciais. Não é preciso habilitar a GPU no container do Studio. O Ollama roda no host, onde usa a GPU quando disponível.
 2. No PowerShell, dentro de DomusMind, execute `./INICIAR.ps1`. No WSL, execute `bash iniciar.sh`. Escolha apenas um método. Se a política do PowerShell bloquear o script, execute os comandos manuais abaixo. Se o protótipo anterior estiver escutando na porta 8011, pare apenas aquele serviço antes de iniciar o novo.
 3. Abra [localhost:8787](http://localhost:8787). No editor local, abra studio/.env e copie apenas o valor ADMIN_TOKEN para o login. Não envie o arquivo ou fotos dele. Cada visita exige novo login. O navegador mantém o token em memória.
-4. Abra Assistente, clique em Listar Ollama e escolha um modelo instalado que aceite imagem. Salve. O valor inicial, `gemma3:4b`, só funciona se estiver instalado. Em Central, teste primeiro uma pergunta geral. Para a câmera, comece pela webcam USB.
+4. Se o modelo inicial, `gemma3:4b`, não estiver instalado, a Central mostra os instalados que aceitam imagem. Escolha um e clique em Usar este modelo. Para trocar depois, use Assistente. Em Central, teste primeiro uma pergunta geral. Para a câmera, comece pela webcam USB.
 5. Após validar o painel, siga [Voz e automação](studio/VOZ.md) para o Echo e os Sonoff. Não é necessário modificar ou restaurar o Echo.
 
 ### Comandos manuais no PowerShell

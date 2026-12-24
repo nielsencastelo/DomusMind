@@ -1,6 +1,6 @@
 # DomusMind Studio 1.1 · Voz e automação
 
-**Alexa sem AWS nem Cloudflare:** [site na KingHost](../docs/kinghost/README.md), no lugar das etapas 5 e 6.
+**Alexa sem AWS nem Cloudflare:** [guia da Alexa](../docs/alexa/README.md), no lugar das etapas 5 e 6.
 
 Guias curtos: [Home Assistant](../docs/voice-1.1/INSTALACAO_HA.md) · [Alexa](../docs/voice-1.1/ALEXA.md) ·
 [contrato da ponte](../docs/voice-1.1/CONTRATO_V2.md). Este arquivo detalha as etapas externas.

@@ -21,4 +21,5 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | O componente usa o `device_id` real e nunca o de outro aparelho | Não emprestar permissão | `conversation.py:_origin` · `test_origin_comes_from_assist` |
 | O componente não chama `async_converse` | Evita recursão no próprio agente | `conversation.py` · `test_native_commands_without_recursion` |
 | Ollama recebe `think: false` quando o modelo tem raciocínio | Sem isso a resposta sai vazia | `generate` · `test_text_only_and_thinking_models` |
+| O aviso de primeiro uso muda só o modelo; o resto da configuração fica igual | Não perder câmera nem permissões | `ui.js:firstUse` · `check_panel.py` |
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |

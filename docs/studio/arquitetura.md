@@ -20,6 +20,8 @@
 4. `policy.decide` escolhe entre perguntar, consultar câmera, ler estado, acionar ou recusar.
 5. Só então `respond` captura, chama o modelo ou fala com o Home Assistant.
 
+`POST /relay`, na ponte, recebe o estado do agente da Alexa. `GET /alexa/setup`, no painel, junta as etapas para a tela Ajuda.
+
 Toda saída HTTP passa por `server.py:request`, que aplica o modo local estrito.
 
 ## Configuração

@@ -87,7 +87,7 @@ cd DomusMind
 | `./INICIAR.ps1` | `bash iniciar.sh` |
 
 1. Open <http://localhost:8787> and sign in with `ADMIN_TOKEN` from `studio/.env`.
-2. In **Assistente**, list the installed Ollama models, choose one that accepts images, and save.
+2. If the configured model is not installed, the panel offers the installed ones that accept images. Choose one.
 3. Ask a question in **Central**, then add a camera in **Visão**.
 
 The panel is in Portuguese. The complete walkthrough, including upgrades from 1.0, is in [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md).
@@ -99,11 +99,12 @@ The panel is in Portuguese. The complete walkthrough, including upgrades from 1.
 
 | Route | What you need | Guide |
 | --- | --- | --- |
-| Alexa through your own hosting | Any Python host with HTTPS. Written for KingHost | [docs/kinghost](docs/kinghost/README.md) |
+| Alexa through your own hosting | Any Python host with HTTPS. Written for KingHost | [docs/alexa](docs/alexa/README.md) |
 | Alexa through AWS Lambda | AWS account and a protected tunnel | [ALEXA.md](docs/voice-1.1/ALEXA.md) |
 | Home Assistant Assist | Home Assistant; tested with 2026.10.4 | [INSTALACAO_HA.md](docs/voice-1.1/INSTALACAO_HA.md) |
 
 On an unmodified Echo, start with *"Alexa, abrir Central Domus"*. Existing Alexa devices and routines keep working outside the skill.
+The **Ajuda** screen in the panel lists the phrases and shows which setup steps are done.
 
 <details>
 <summary><strong>Running the full platform</strong></summary>
@@ -160,8 +161,9 @@ models and devices. Environment setup and measured results are in [VALIDACAO.md]
 | --- | --- |
 | Studio 1.1, Docker image, upgrade and rollback | Tested with synthetic data |
 | Home Assistant component | Tested against the real Home Assistant core, without audio |
-| Alexa relay | Tested end to end with a simulated Alexa; not yet deployed |
-| Physical Echo, cameras and relays | Pending validation |
+| Alexa relay | Tested end to end with a simulated Alexa and a real local model; not yet deployed |
+| USB webcam | Tested with one physical camera and four local models |
+| Physical Echo, RTSP cameras and relays | Pending validation |
 
 ## Repository layout
 
@@ -179,6 +181,7 @@ docs/                 Guides, invariants and design decisions
 | Document | Content |
 | --- | --- |
 | [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md) | Installation and upgrade, in Portuguese |
+| [docs/alexa](docs/alexa/README.md) | Setting up and using Alexa, in Portuguese |
 | [docs/README.md](docs/README.md) | Documentation index |
 | [CONTRATO_V2.md](docs/voice-1.1/CONTRATO_V2.md) | Voice bridge API |
 | [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md) | Returning to 1.0 |

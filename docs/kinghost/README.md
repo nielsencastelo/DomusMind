@@ -1,9 +1,11 @@
 # Alexa pela KingHost
 
+> Quer só configurar e usar? Comece pelo [guia da Alexa](../alexa/README.md), que chama os passos desta página na hora certa.
+
 Um site pequeno em Django recebe a skill da Alexa e troca texto com o computador de casa. Substitui a AWS Lambda e o túnel da
 Cloudflare. Autoridade: testes > código > documentação.
 
-**Situação em 24/12/2026:** testado com uma Amazon simulada e com a instalação da KingHost refeita no WSL. **Ainda não foi
+**Situação em 24/12/2026:** testado com uma Amazon simulada, com o Ollama real e com a instalação da KingHost refeita no WSL. **Ainda não foi
 publicado**, e nenhum Echo foi usado.
 
 ```mermaid
@@ -95,14 +97,15 @@ RELAY_URL=https://nazaap.com/domus
 RELAY_TOKEN=o_valor_do_passo_4
 ```
 
-Na pasta `studio`:
+Execute `./INICIAR.ps1` ou `bash iniciar.sh`. Com `RELAY_URL` preenchido, eles ligam também o agente. Para conferir, na pasta
+`studio`:
 
 ```powershell
-docker compose -f compose.yaml -f compose.kinghost.yaml up -d --build
 docker compose -f compose.yaml -f compose.kinghost.yaml logs relay
 ```
 
-O log deve mostrar `Site: conectado`. Use sempre os dois arquivos; o `INICIAR.ps1` liga só o Studio.
+O log deve mostrar `Site: conectado`. O painel mostra o mesmo em **Ajuda** e em **Diagnóstico**. Se usar `docker compose` à mão,
+inclua sempre os dois arquivos.
 
 ## 7. Apontar a skill para o site
 

@@ -1,7 +1,7 @@
 # Validação da 1.1
 
-Executada em 24/12/2026 na própria Precision. **Nada aqui é validação física**: câmeras, casa, terminais e Gemini foram
-simulados. O Ollama foi real só nas medições.
+Executada em 24/12/2026 na própria Precision. Câmeras, casa, terminais e Gemini foram simulados,
+salvo na seção [Câmera e cadeia da Alexa com modelo real](#câmera-e-cadeia-da-alexa-com-modelo-real).
 
 | Sigla | Ambiente |
 |---|---|
@@ -12,10 +12,10 @@ simulados. O Ollama foi real só nas medições.
 
 | Comando | Ambiente | Resultado final |
 |---|---|---|
-| `bash tests/run_wsl.sh` | WSL | 87 de 87. Studio original 11, política 9, migração 3, v2 25, Lambda 4, Home Assistant 13, KingHost 13, backend 9 |
+| `bash tests/run_wsl.sh` | WSL | 89 de 89. Studio original 11, política 9, migração 3, v2 27, Lambda 4, Home Assistant 13, KingHost 13, backend 9 |
 | `bash tests/upgrade_rollback.sh` | WSL | 6 de 6 |
 | `bash tests/kinghost/implantacao.sh` | WSL | instalação da KingHost refeita em pasta temporária |
-| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 26 de 26, em 1280 e 390 px, sem erro no console |
+| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 31 de 31, em 1280 e 390 px, sem erro no console |
 | `python -B studio/test_studio.py` antes das mudanças | WSL | 11 de 11 |
 
 ### Revisão independente e repetição no ZIP
@@ -36,7 +36,7 @@ No PowerShell, com Docker Desktop ativo no contexto local `desktop-linux`, execu
 `python -B tests/docker_studio.py`. Ele cria um projeto temporário, confere os
 dois arquivos Compose, constrói a imagem e testa o serviço sem rede externa,
 sem portas publicadas e com `/data` temporário. Verifica o painel, health,
-gravação e autenticação na ponte. Executa 52 testes que também fazem parte dos 87.
+gravação e autenticação na ponte. Executa 54 testes que também fazem parte dos 89.
 Remove apenas o projeto de teste e a imagem local correspondente.
 
 ## T01–T16
@@ -51,7 +51,7 @@ Remove apenas o projeto de teste e a imagem local correspondente.
 | T06 Dois terminais | **aprovado** | `test_two_terminals_do_not_mix`, `test_origin_comes_from_assist` | câmeras sintéticas |
 | T07 Origem ausente ou revogada | **aprovado** | `test_untrusted_origin_never_captures`, `test_credentials_are_separate`, `test_wrong_link_is_refused` | capturas contadas: zero |
 | T08 Câmera inexistente ou desligada | **aprovado** | `test_missing_or_dead_camera`; `backend/tests/test_voice_routes.py` | falha simulada |
-| T09 EMEET e celular | **aprovado com webcam simulada** | `check_panel.py` | webcam falsa do Chrome e largura de 390 px. Sem EMEET nem celular |
+| T09 EMEET e celular | **EMEET aprovada; celular simulado** | `check_panel.py` e teste manual com a câmera | celular só por largura de 390 px |
 | T10 Privacidade local | **aprovado em rede isolada** | `test_strict_local_has_no_external_call`, `test_ollama_failure_does_not_fall_back` | transporte simulado no WSL com apenas loopback. Não certifica a rede doméstica |
 | T11 Gemini simulado | **aprovado** | `test_gemini_simulated` | nenhuma chamada real |
 | T12 Skill lenta, repetida e expirada | **aprovado** | `test_slow_repeated_and_expired`, `test_voice_timing`, `test_lambda.py` | tempo simulado |
@@ -66,8 +66,8 @@ Remove apenas o projeto de teste e a imagem local correspondente.
 |---|---|
 | Rede compartilhada com HA de produção | o arquivo opcional passou em `config -q`. Sem conexão com a casa |
 | Gemini real | chave e autorização de custo |
-| Hikvision e EMEET reais | IP, canal, credencial e autorização |
-| Skill em um Echo | contas da Amazon e da AWS, túnel e autorização |
+| Hikvision real | IP atual, canal e credencial; o endereço de exemplo não respondeu |
+| Skill em um Echo | site publicado, conta da Amazon e autorização |
 | Satélite, áudio, Whisper e Piper | aparelho e pipeline configurados |
 | Sonoff | teste assistido de uma luz e uma rotina |
 | YOLO | não avaliado |
@@ -93,6 +93,27 @@ Windows, Ollama real, ponte v2, cena desenhada, 30 consultas por cenário mais a
   Na skill, isso gera pendência; diga "resultado" em seguida.
 - Um desenho não mede precisão com câmera real. Os tempos não incluem voz nem a captura RTSP.
 - Custo observado: nenhum, pois só o modelo local foi usado.
+
+### Câmera e cadeia da Alexa com modelo real
+
+Windows, Studio no Docker, Ollama real, modo local estrito. Os scripts foram temporários e nenhuma imagem foi gravada.
+
+**EMEET PIXY pelo painel.** A câmera desligou logo após a captura nos dois testes.
+
+| Quadro | Modelo | Descrever, com carga | Demais perguntas |
+|---|---|---|---|
+| 640×480 | `qwen3.5:4b` | 7,9 s | ~1,1 s |
+| 640×480 | `gemma4:e4b` | 7,9 s | ~0,4 s |
+| 640×480 | `qwen3.5:9b` | 16,5 s | 0,8 a 2,3 s |
+| 640×480 | `gemma4:12b` | 29,9 s | ~0,8 s |
+| 1280×720 | `qwen3.5:4b` | 9,9 s | 1,2 a 1,7 s |
+
+No primeiro quadro, os quatro modelos descreveram o mesmo ambiente e nenhum afirmou ver céu; um discordou dos demais sobre haver
+uma caixa. São dois quadros, sem gabarito conferido: não medem precisão.
+
+**Cadeia da Alexa.** Alexa e câmera simuladas; site, agente, Studio no Docker e `qwen3.5:4b` reais, com o modelo já carregado.
+Oito pedidos respondidos sem precisar de "resultado": mediana de 1,1 s e máximo de 1,5 s. Não inclui internet, voz nem a Amazon.
+As cinco etapas da tela Ajuda ficaram prontas.
 
 ### 1.0 e 1.1, mesma máquina, modelo e imagem
 

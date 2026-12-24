@@ -1,6 +1,6 @@
 # Echo original: skill Central Domus
 
-**Caminho recomendado:** [site próprio na KingHost](../kinghost/README.md), sem AWS e sem túnel. Este documento descreve a
+**Caminho recomendado:** [site próprio](../alexa/README.md), sem AWS e sem túnel. Este documento descreve a
 alternativa com Lambda.
 
 O Echo continua sendo Alexa. A skill só leva perguntas ao Studio. Nenhum firmware, vínculo ou rotina é alterado.

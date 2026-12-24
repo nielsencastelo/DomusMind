@@ -1,5 +1,24 @@
 # Decisões
 
+## 24/12/2026 · Primeiro uso, Ajuda e estado da Alexa
+
+Origem: pedido de melhorias e de um guia da Alexa. No teste real, a instalação nova falhava porque `gemma3:4b` não estava
+instalado, e a mensagem não dizia isso.
+
+| Decisão | Por quê |
+|---|---|
+| A Central oferece os modelos instalados com visão, sem trocar sozinha | A escolha continua do usuário |
+| Erro próprio quando o modelo não está instalado | "Retornou 404" não orienta |
+| Tela Ajuda com frases, etapas conferidas e cópia do modelo da skill | O usuário não precisa abrir arquivos |
+| O agente avisa seu estado ao Studio | O painel não alcança o contêiner do agente |
+| "Site da Alexa" só aparece no Diagnóstico após o primeiro aviso | Quem não usa Alexa não vê uma falha falsa |
+| `INICIAR.ps1` e `iniciar.sh` ligam o agente se houver `RELAY_URL` | Evita esquecer o segundo arquivo do Compose |
+| Webcam pede 1280×720 | 640×480 perdia detalhes; a câmera pode entregar menos |
+
+**Verificado:** `test_missing_model_is_explained`, `test_relay_state_and_alexa_steps`, `check_panel.py` e
+[teste com câmera e modelo reais](../voice-1.1/VALIDACAO.md#câmera-e-cadeia-da-alexa-com-modelo-real). 🟡 Os scripts de início
+foram conferidos só por sintaxe.
+
 ## 24/12/2026 · Studio 1.1
 
 Origem: pedido de implementação da 1.1. Efeito verificado em [VALIDACAO.md](../voice-1.1/VALIDACAO.md).

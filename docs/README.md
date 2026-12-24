@@ -3,6 +3,7 @@
 | Módulo | Pasta | Código | Situação |
 |---|---|---|---|
 | Studio: painel, ponte de voz e componente do Home Assistant | [studio/](studio/README.md) | `studio/`, `custom_components/domusmind/`, `tests/` | 1.1 implementada, sem validação física |
+| **Alexa: configurar e usar** | [alexa/](alexa/README.md) | guia do usuário; resumo na tela Ajuda do painel | testado com Alexa simulada |
 | Alexa pela KingHost | [kinghost/](kinghost/README.md) | `kinghost/`, `studio/relay_agent.py` | testada com simulação; falta publicar |
 | Entrega da voz 1.1 | [voice-1.1/](voice-1.1/HANDOFF.md) | guias, validação e reversão | revisada; faltam os testes físicos |
 | Backend | [backend/](backend/VOZ_1_1.md) | `backend/` | consulta sem ações e seleção de câmera |
