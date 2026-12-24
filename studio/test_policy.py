@@ -28,13 +28,14 @@ class Policy(unittest.TestCase):
 
     def test_camera_questions(self):
         for q in ("O que você vê no escritório?", "Na câmera, há algum pacote?", "Tem alguém aí?",
-                  "Há uma caixa no escritório?", "Verifique a câmera"):
+                  "Há uma caixa no escritório?", "Verifique a câmera", "Tem alguém em casa?",
+                  "O que você vê na frente?", "Tem gente no local?", "Tem alguém na minha câmera?"):
             d = go(q)
             self.assertEqual((d.kind, d.camera and d.camera.id), ("camera", "esc"), q)
 
     def test_never_substitutes_camera(self):
         for q in ("O que você vê na garagem?", "Descreva a garagem na câmera", "Verifique a câmera da piscina",
-                  "Tem alguém na câmera do laboratório?"):
+                  "Tem alguém na câmera do laboratório?", "O que você vê no laboratório?"):
             d = go(q)
             self.assertEqual((d.kind, d.refused), ("say", True), q)
         self.assertTrue(go("O que você vê na cozinha?").refused)  # existe, mas não é deste terminal

@@ -8,3 +8,4 @@ test_voice_local.py
 
 !integrations
 !integrations/lambda_function.py
+!integrations/pt-BR.json

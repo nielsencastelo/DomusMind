@@ -10,7 +10,8 @@ Versão de teste para Windows 11, Docker Desktop com WSL2 e Ollama. Base conferi
 | Já uso a 1.0 | [Atualizar da 1.0](#atualizar-da-10) |
 | Voltar para a 1.0 | [Reversão](docs/voice-1.1/ROLLBACK.md) |
 | Home Assistant e satélites | [Instalação no Home Assistant](docs/voice-1.1/INSTALACAO_HA.md) |
-| Echo original e Sonoff | [Alexa](docs/voice-1.1/ALEXA.md) |
+| Alexa pelo seu site na KingHost | [Passo a passo](docs/kinghost/README.md) |
+| Alexa por AWS Lambda, e Sonoff | [Alexa](docs/voice-1.1/ALEXA.md) |
 | O que foi testado e o que falta | [Validação](docs/voice-1.1/VALIDACAO.md) |
 
 | Porta | Uso | Acesso padrão |
@@ -20,7 +21,7 @@ Versão de teste para Windows 11, Docker Desktop com WSL2 e Ollama. Base conferi
 | 11434 | Ollama, no Windows | já existente |
 | 8000 e 8123 | backend original e Home Assistant, opcionais | já existentes |
 
-![Interface da versão 1.0](studio/painel.png)
+![Studio 1.1 com câmera simulada](studio/painel.png)
 
 ## Primeiro teste em cinco etapas
 
@@ -50,7 +51,7 @@ No WSL, use python3 no lugar de py -3 e curl -fsS para health. Se não houver Py
 2. Extraia a 1.1 em uma pasta nova. Copie o `studio/.env` da 1.0 para a pasta `studio` nova. Não gere outro.
 3. Na pasta `studio` nova, execute `docker compose up -d --build`. O volume é o mesmo da 1.0.
 4. Entre com o mesmo `ADMIN_TOKEN`. Chaves, câmera e permissões continuam. A configuração anterior fica em `settings.v1.bak`.
-5. Cadastre o Echo em Terminais. Até lá, vale a regra da 1.0 e o painel avisa. O `.env` antigo não tem `ASSIST_TOKEN`; ele é opcional.
+5. Cadastre o Echo em Terminais. Antes do cadastro, só há perguntas locais na skill. Vincule uma câmera e autorize visão por terminal. O `.env` antigo não tem `ASSIST_TOKEN`; ele é opcional.
 
 Se o serviço não iniciar e o log citar `STORAGE_KEY`, o `.env` não é o original. Nada foi alterado: restaure o arquivo certo.
 
@@ -74,7 +75,7 @@ Copie de uma extração limpa, antes de gerar credenciais. Se studio já existir
 
 - **Ollama local**. Em Assistente, use Listar Ollama e escolha um modelo instalado; a lista indica os que aceitam imagem. Texto e visão podem usar modelos diferentes. O padrão é `gemma3:4b`; se quiser usá-lo, execute antes `ollama pull gemma3:4b`. As medições desta máquina estão em [VALIDACAO.md](docs/voice-1.1/VALIDACAO.md#medições). O Studio não baixa modelos automaticamente. Evite modelos marcados como cloud se quiser dados locais. Confirme uso real da GPU com ollama ps e nvidia-smi. Comece sem executar simultaneamente YOLO, Whisper, XTTS e outros LLMs.
 - **Gemini**. Crie ou reutilize uma [chave de API](https://aistudio.google.com/apikey) sem compartilhá-la. Cole em Assistente → Chave da API Gemini. Salve antes de clicar em Listar Gemini. Selecione o identificador de um modelo ativo que aceite texto e imagem. O valor inicial é apenas exemplo, sujeito a descontinuação. A lista retorna até 100 modelos generateContent e não prova suporte visual. Primeiro mude Texto para Gemini. Pergunte “Qual é a capital do Rio Grande do Norte?”. Se quiser analisar uma foto na nuvem, selecione Gemini em Visão e marque a permissão de imagem. Salve. Há custos e cotas conforme a conta.
-- **Híbrido recomendado**. Texto Gemini, Visão Ollama. Não há tentativa automática em outro provedor quando ocorre erro. O modo local estrito, em Assistente, bloqueia toda saída do Studio para a internet; a skill da Alexa e o ditado do navegador continuam usando a rede. A chave, credenciais e configuração ficam cifradas no volume studio_data. STORAGE_KEY fica em studio/.env. Guarde backups separados. O administrador do host pode acessar os dois. Não remova o .env para resolver falhas. Campos secretos vazios mantêm o valor. Digite __DELETE__ para excluir um segredo.
+- **Híbrido recomendado**. Texto Gemini, Visão Ollama. Não há tentativa automática em outro provedor quando ocorre erro. O modo local estrito restringe os destinos HTTP do Studio e recusa modelos remotos identificados pelo Ollama. Para garantir isolamento, controle também a saída de rede dos serviços locais. A skill da Alexa e o ditado do navegador continuam usando a rede. A chave, credenciais e configuração ficam cifradas no volume studio_data. STORAGE_KEY fica em studio/.env. Guarde backups separados. O administrador do host pode acessar os dois. Não remova o .env para resolver falhas. Campos secretos vazios mantêm o valor. Digite __DELETE__ para excluir um segredo.
 - **Estilo**. Ajuste a personalidade para “Você é Domus, meu assistente residencial. Responda em português, cite apenas o que consegue observar e peça confirmação quando faltar contexto.” A memória guarda até quatro trocas por conversa, em RAM; o número é ajustável. Fotos não entram nessa memória. Salvar a configuração, reiniciar ou limpar remove esse contexto. Resultados de voz têm expiração própria. Pessoas que compartilham um Echo compartilham também aquele contexto.
 
 ## Testar as duas câmeras

@@ -52,21 +52,29 @@ class DomusConversation(
         conversation.async_unset_agent(self.hass, self.entry)
         await super().async_will_remove_from_hass()
 
-    def _origin(self, user_input: conversation.ConversationInput) -> str:
+    def _origin(self, user_input: conversation.ConversationInput) -> str | None:
         """device_id informado pelo Assist. Sem ele, o do satélite; nunca o de outro."""
-        if user_input.device_id:
-            return user_input.device_id
         if user_input.satellite_id:
             found = er.async_get(self.hass).async_get(user_input.satellite_id)
             if found and found.device_id:
+                if user_input.device_id and user_input.device_id != found.device_id:
+                    return None
                 return found.device_id
-        return ""
+        return user_input.device_id or ""
 
     async def _async_handle_message(
         self,
         user_input: conversation.ConversationInput,
         chat_log: conversation.ChatLog,
     ) -> conversation.ConversationResult:
+        origin = self._origin(user_input)
+        if origin is None:
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_error(
+                intent.IntentResponseErrorCode.FAILED_TO_HANDLE,
+                "O dispositivo não corresponde ao satélite do Assist.",
+            )
+            return conversation.ConversationResult(response, chat_log.conversation_id)
         options = self.entry.options
         if options.get(CONF_NATIVE):
             # Só as intenções nativas do HA; não chama async_converse, logo não há recursão.
@@ -78,7 +86,6 @@ class DomusConversation(
                 self._remember(user_input, chat_log, speech)
                 return conversation.ConversationResult(native, chat_log.conversation_id)
 
-        origin = self._origin(user_input)
         body = {
             "request_id": uuid.uuid4().hex,
             "conversation_id": chat_log.conversation_id,

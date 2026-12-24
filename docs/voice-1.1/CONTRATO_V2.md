@@ -12,7 +12,11 @@ Porta 8011. Só texto entra e só texto sai. Autenticação: `Authorization: Bea
 `POST /voice` com `action` (`ask`, `camera` ou `result`), `device` (64 hexadecimais) e `question` (até 400
 caracteres). Devolve `speech`. Espera até 3,4 s; depois responde pendência, e `result` recupera a resposta por 50 s.
 
-Enquanto não houver terminal Alexa cadastrado, qualquer `device` é aceito, como na 1.0. Com o primeiro cadastro, só a lista vale.
+Antes do primeiro cadastro Alexa, um aparelho sem cadastro pode fazer perguntas locais.
+Câmera e Gemini exigem cadastro. Excluir o último Echo mantém a lista obrigatória.
+A Lambda envia também `request_id` opcional, o SHA-256 do código do pedido da Amazon.
+Repetições desse ID não abrem nova captura por cinco minutos. Sem ID, a v1 só evita
+duplicação durante o processamento.
 
 ## v2
 
@@ -66,7 +70,8 @@ A resposta real também traz, quando cabem, `route`, `model`, `capture_ms`, `inf
 
 - Repetir o mesmo `request_id` com o mesmo conteúdo consulta a tarefa. Não há nova captura nem nova ação.
 - `wait` e `locale` podem mudar entre repetições.
-- O `request_id` é lembrado por até 5 minutos, em RAM. Reiniciar o Studio ou exceder 128 tarefas apaga antes.
+- O `request_id` é lembrado por até 5 minutos, em RAM. Reiniciar o Studio apaga os IDs. Ao atingir 128 registros, novos pedidos recebem 429 até expirar uma vaga.
+- `cancel_id` opcional restringe o cancelamento à tarefa original. O componente HA envia esse campo.
 - `result` devolve a última tarefa da mesma conversa e informa `result_of` e `age`.
 - Execução limitada a 35 s; no máximo uma tarefa por terminal.
 - Estado em RAM e processo único: não use vários workers.

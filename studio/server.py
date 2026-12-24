@@ -141,7 +141,7 @@ def asset(f: str):
 @app.get("/settings", dependencies=[Depends(admin)])
 def settings():
     return dict(
-        config=cfg.model_dump(exclude={*private, *REGISTRY, "version"}),
+        config=cfg.model_dump(exclude={*private, *REGISTRY, "version", "alexa_registered"}),
         saved={f: bool(getattr(cfg, f)) for f in private},
     )
 
@@ -153,7 +153,7 @@ async def update(data: Config):
     for f in private:
         val = getattr(data, f)
         setattr(data, f, "" if val == "__DELETE__" else val or getattr(cfg, f))
-    for f in (*REGISTRY, "version"):
+    for f in (*REGISTRY, "version", "alexa_registered"):
         setattr(data, f, getattr(cfg, f))
     commit(data)
     memory.clear()
@@ -556,16 +556,14 @@ async def run(q, c, t=None):
                         return found.speech
                     cam = found.camera
                 else:
-                    if not c.host:
-                        fail("Configure a câmera no painel.")
-                    cam = cams[0]
+                    return "Cadastre este terminal e autorize a câmera no painel Domus."
                 image, _ = await capture(cam)
             answer = await generate(
                 c,
                 q.question or "Descreva a cena e diga se há pessoas visíveis.",
                 image,
                 q.device,
-                cloud=t.cloud if t else True,
+                cloud=t.cloud if t else False,
             )
             return " ".join(answer["answer"].split())[:480]
     except Exception:
@@ -601,7 +599,7 @@ def v1_terminal(device):
             if not t.active:
                 fail("Terminal revogado.", 403)
             return t
-    if any(t.kind == "alexa" for t in cfg.terminals):
+    if cfg.alexa_registered or any(t.kind == "alexa" for t in cfg.terminals):
         unknown(device, "alexa")
         fail(policy.NO_TERMINAL, 403)
     return None
@@ -826,6 +824,10 @@ async def respond(q, t, c, owner):
             status=403 if found.refused else 200,
             needs_input=bool(found.waiting),
         )
+    if t and t.kind == "simulated" and (
+        (found.camera and found.camera.kind != "synthetic") or found.entity
+    ):
+        return answer("Terminal simulado só aceita câmera sintética e conversa.", "refused", ok=False, status=403)
     if found.kind == "state":
         state = await ha_state(c, found.entity.entity_id)
         return answer(
@@ -1074,7 +1076,7 @@ def registry():
             for e in cfg.entities
         ],
         pending=[dict(origin=o, **v) for o, v in reversed(pending_origins.items())],
-        legacy=cfg.allow_voice and not any(t.kind == "alexa" for t in cfg.terminals),
+        legacy=cfg.allow_voice and not cfg.alexa_registered and not any(t.kind == "alexa" for t in cfg.terminals),
     )
 
 
@@ -1088,7 +1090,10 @@ def put(field, item):
     limit = {"cameras": 16, "terminals": 32, "entities": 64}[field]
     if len(new) >= limit:
         fail("Limite de cadastros atingido.")
-    commit(cfg.model_copy(update={field: new + [item]}))
+    update = {field: new + [item]}
+    if field == "terminals" and any(t.kind == "alexa" for t in [*items, item]):
+        update["alexa_registered"] = True
+    commit(cfg.model_copy(update=update))
 
 
 def halt(terminal_id=None):
@@ -1137,6 +1142,12 @@ async def save_terminal(t: Terminal):
         o.id != t.id and o.origin == t.origin for o in cfg.terminals
     ):
         fail("Essa origem já pertence a outro terminal.")
+    old = next((o for o in cfg.terminals if o.id == t.id), None)
+    if not old or (old.kind, old.origin, old.satellite) != (t.kind, t.origin, t.satellite):
+        seen.pop(t.id, None)
+        t.voice_tested = ""
+    else:
+        t.voice_tested = old.voice_tested
     halt(t.id)
     put("terminals", t)
     pending_origins.pop(t.origin, None)
@@ -1199,7 +1210,13 @@ async def remove(field: Literal["cameras", "terminals", "entities"], item_id: st
     if len(left) == len(items):
         fail("Cadastro não encontrado.", 404)
     halt(item_id if field == "terminals" else None)
+    if field == "terminals":
+        seen.pop(item_id, None)
+    elif field == "cameras":
+        camera_results.pop(item_id, None)
     update = {field: left}
+    if field == "terminals" and any(t.kind == "alexa" for t in items):
+        update["alexa_registered"] = True
     if field == "cameras":
         update["terminals"] = [
             t.model_copy(update={"cameras": [c for c in t.cameras if c != item_id]})

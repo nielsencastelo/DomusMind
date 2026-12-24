@@ -1,0 +1,6 @@
+# Só pacotes em Python puro: na KingHost os sistemas dividem o mesmo processo Apache,
+# e bibliotecas compiladas como "cryptography" podem falhar quando carregadas por dois deles.
+Django>=4.2,<6
+python-decouple>=3.8
+asn1crypto>=1.5
+certifi

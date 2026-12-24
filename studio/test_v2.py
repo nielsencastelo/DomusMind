@@ -259,6 +259,22 @@ class V2(unittest.TestCase):
         self.assertEqual(len(self.net.paths("/api/chat")), 1)
         self.assertEqual(self.v.get("/v2/ping", headers=H(s.VOICE)).status_code, 403)
 
+    def test_simulation_cannot_operate_physical_resources(self):
+        self.set(host="192.168.0.9", entities=[LUZ], allow_actions=True, ha_token="fake")
+        self.terminal(kind="simulated", origin="", actions=True, cameras=["principal"])
+        with patch.object(s, "camera") as cam:
+            for text in ("O que você vê?", "Ligue a luz virtual"):
+                self.assertEqual(self.say(text, terminal_id="t-esc", origin="").status_code, 403)
+            cam.assert_not_called()
+        self.assertFalse(self.net.calls)
+
+    def test_v1_legacy_never_opens_camera(self):
+        self.set(host="192.168.0.9", username="fake", password="fake")
+        with patch.object(s, "camera") as capture:
+            result = self.v.post("/voice", headers=H(s.VOICE), json=dict(action="camera", device="d" * 64))
+            self.assertIn("Cadastre", result.json()["speech"])
+            capture.assert_not_called()
+
     def test_v1_uses_registry(self):
         v1 = lambda dev, action="ask": self.v.post("/voice", headers=H(s.VOICE), json=dict(action=action, device=dev, question="oi"))
         self.assertEqual(v1("d" * 64).status_code, 200)  # legado: nenhum terminal Alexa
@@ -267,6 +283,9 @@ class V2(unittest.TestCase):
         self.assertEqual(v1("d" * 64).status_code, 403)
         self.assertEqual(v1("e" * 64).status_code, 200)
         self.assertEqual(v1("e" * 64, "camera").status_code, 403)
+        self.assertFalse(self.ui.delete("/registry/terminals/echo").json()["legacy"])
+        self.ui.post("/settings", json=dict(allow_voice=True))
+        self.assertEqual(v1("e" * 64).status_code, 403)
 
     def test_registry_survives_settings_and_hides_secrets(self):
         r = self.ui.post("/cameras", json=dict(id="x", name="X", host="192.168.0.5", username="u", password="seg-cam"))

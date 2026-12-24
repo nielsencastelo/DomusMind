@@ -1,6 +1,7 @@
 """T04, T05, T06, T07, T15: integração no Home Assistant real, com o Studio real via HTTP."""
 
 import asyncio
+from unittest.mock import Mock
 
 from conftest import KITCHEN, OFFICE, TOKEN
 from followup import Terminal
@@ -46,6 +47,8 @@ async def test_config_flow(hass, studio, control):
     flow = await start()
     assert flow["type"] is FlowResultType.FORM
     step = lambda **k: hass.config_entries.flow.async_configure(flow["flow_id"], k)
+    for invalid in ("http://[", "http://studio:abc", "http://:pass@studio"):
+        assert (await step(url=invalid, token=TOKEN))["errors"] == {"base": "invalid_url"}
     assert (await step(url=studio + "/x", token=TOKEN))["errors"] == {"base": "invalid_url"}
     assert (await step(url=studio, token="errado" * 8))["errors"] == {"base": "invalid_auth"}
     assert (await step(url="http://127.0.0.1:9", token=TOKEN))["errors"] == {"base": "cannot_connect"}
@@ -165,7 +168,7 @@ async def pipeline(hass, terminal, text, conv, device=OFFICE, prefer_local=False
     return out
 
 
-async def run_text(hass, pipe, text, conv, device, on_event):
+async def run_text(hass, pipe, text, conv, device, on_event, *, audio=False):
     from homeassistant.components.assist_pipeline import pipeline as pl
     from homeassistant.helpers import chat_session
 
@@ -173,7 +176,7 @@ async def run_text(hass, pipe, text, conv, device, on_event):
         run = pl.PipelineInput(
             session=session, device_id=device, intent_input=text,
             run=pl.PipelineRun(hass, context=Context(), pipeline=pipe,
-                               start_stage=pl.PipelineStage.INTENT, end_stage=pl.PipelineStage.INTENT,
+                               start_stage=pl.PipelineStage.INTENT, end_stage=pl.PipelineStage.TTS if audio else pl.PipelineStage.INTENT,
                                event_callback=on_event))
         await run.validate()
         await run.execute()
@@ -215,3 +218,66 @@ async def test_sentence_trigger_is_not_processed_twice(hass, studio, control):
     echo = Terminal()
     await pipeline(hass, echo, "verifique a câmera", None)
     assert echo.last_reply == "pela automação" and control("calls")["chat"] == 0
+
+
+async def test_conflicting_satellite_is_refused(hass, studio, control):
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    entry = await load(hass, studio)
+    other = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "other")}
+    )
+    satellite = er.async_get(hass).async_get_or_create(
+        "assist_satellite", "test", "satellite", device_id=other.id
+    )
+    result = await conversation.async_converse(
+        hass, "O que você vê?", None, Context(), language="pt-BR", agent_id=AGENT,
+        device_id=OFFICE, satellite_id=satellite.entity_id,
+    )
+    assert result.response.error_code == "failed_to_handle"
+    assert control("calls")["chat"] == 0
+
+
+async def test_tts_return_channels(hass, studio, control, monkeypatch):
+    """Pipeline real até TTS_END. Apenas o gerador de mídia é sintético."""
+    from homeassistant.components import tts
+
+    await load(hass, studio)
+    assert await async_setup_component(hass, "assist_pipeline", {})
+    pipe = next(iter(assist_pipeline.async_get_pipelines(hass)))
+    await assist_pipeline.async_update_pipeline(
+        hass, pipe, conversation_engine=AGENT, conversation_language="pt-BR",
+        language="pt-BR", prefer_local_intents=False, stt_engine=None,
+        tts_engine="tts.synthetic", tts_language="pt-BR",
+    )
+    pipe = next(iter(assist_pipeline.async_get_pipelines(hass)))
+    streams = {}
+
+    def create_stream(*args, **kwargs):
+        token = f"test{len(streams)}"
+        streams[token] = Mock(
+            engine="tts.synthetic", supports_streaming_input=False, token=token,
+            url=f"/audio/{token}", media_source_id=token, content_type="audio/wav",
+        )
+        return streams[token]
+
+    monkeypatch.setattr(tts, "async_create_stream", create_stream)
+
+    async def turn(device, text):
+        output = {}
+        def on_event(event):
+            if event.type == Ev.TTS_START:
+                output["text"] = event.data["tts_input"]
+            if event.type == Ev.TTS_END:
+                output.update(event.data["tts_output"])
+
+        await run_text(hass, pipe, text, None, device, on_event, audio=True)
+        streams[output["token"]].async_set_message.assert_called_once_with(output["text"])
+        return output
+
+    office, kitchen = await asyncio.gather(
+        turn(OFFICE, "O que você vê no escritório?"), turn(KITCHEN, "E agora?")
+    )
+    assert office["text"] == "Vejo uma caixa."
+    assert "Não há consulta" in kitchen["text"]
+    assert office["url"] != kitchen["url"]

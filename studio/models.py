@@ -95,6 +95,7 @@ class Config(Base):
     strict_local: bool = False
     allow_anonymous: bool = False
     allow_actions: bool = False
+    alexa_registered: bool = False
     # Cadastros: só mudam pelas rotas próprias, nunca pelo POST /settings.
     cameras: list[Camera] = Field(default_factory=list, max_length=16)
     terminals: list[Terminal] = Field(default_factory=list, max_length=32)

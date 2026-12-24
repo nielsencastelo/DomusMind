@@ -1,5 +1,8 @@
 # Echo original: skill Central Domus
 
+**Caminho recomendado:** [site próprio na KingHost](../kinghost/README.md), sem AWS e sem túnel. Este documento descreve a
+alternativa com Lambda.
+
 O Echo continua sendo Alexa. A skill só leva perguntas ao Studio. Nenhum firmware, vínculo ou rotina é alterado.
 O passo a passo de Cloudflare, Lambda e console da Amazon está nas etapas 5 e 6 de [VOZ.md](../../studio/VOZ.md).
 
@@ -18,7 +21,7 @@ Echo → Amazon → Lambda → túnel protegido → `POST /voice` (porta 8011) �
 | Token da ponte | `VOICE_TOKEN` |
 | Só HTTPS, só `/voice`, sem redirecionamento | Lambda |
 
-Publique somente a porta 8011. Nunca o painel (8787), o backend, o banco, a câmera ou o Ollama.
+Se decidir usar o túnel, permita apenas `POST /voice` na porta 8011 e bloqueie os demais caminhos. Nunca o painel (8787), o backend, o banco, a câmera ou o Ollama.
 
 ## Atualizar da 1.0
 
@@ -28,8 +31,9 @@ Publique somente a porta 8011. Nunca o painel (8787), o backend, o banco, a câm
 3. No painel, cadastre o Echo em **Terminais**, tipo "Echo original (skill)", com o mesmo hash de 64 caracteres da Lambda.
    Escolha as câmeras e permissões dele.
 
-⚠️ Sem nenhum Echo cadastrado, a ponte aceita todo aparelho liberado na Lambda, como na 1.0. O primeiro cadastro ativa a
-lista: a partir daí, os outros aparelhos e o `test_voice_local.py` são recusados até o cadastro deles.
+Antes do primeiro cadastro, a v1 aceita perguntas locais dos aparelhos permitidos na Lambda.
+Visão e Gemini exigem cadastro no Studio. Após o primeiro Echo, a lista continua obrigatória
+mesmo se o último aparelho for excluído.
 
 ## Autorizar um Echo
 

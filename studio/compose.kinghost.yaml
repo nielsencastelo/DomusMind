@@ -1,0 +1,19 @@
+# Opcional: liga o Studio à ponte da Alexa publicada na KingHost. Só conexões de saída.
+# Em .env: RELAY_URL e RELAY_TOKEN. Uso, na pasta studio:
+#   docker compose -f compose.yaml -f compose.kinghost.yaml up -d --build
+services:
+  relay:
+    build: .
+    command: ["python", "-B", "relay_agent.py"]
+    environment:
+      RELAY_URL: ${RELAY_URL:?Informe RELAY_URL em .env}
+      RELAY_TOKEN: ${RELAY_TOKEN:?Informe RELAY_TOKEN em .env}
+      VOICE_TOKEN: ${VOICE_TOKEN:?Falta VOICE_TOKEN em .env}
+      BRIDGE_URL: http://studio:8011
+    depends_on:
+      - studio
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

@@ -451,6 +451,20 @@ td {
   }
   #tools {
     width: 100%;
+    align-items: center;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: 1;
+    min-width: 0;
+  }
+  nav button {
+    padding: 9px 1px;
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  #exit {
+    padding: 10px;
   }
   .fields,
   .cards,

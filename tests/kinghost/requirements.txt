@@ -1,0 +1,4 @@
+# Só para os testes. "cryptography" cria os certificados falsos; não vai para a KingHost.
+-r ../../kinghost/domus/requirements.txt
+cryptography>=42
+httpx>=0.27

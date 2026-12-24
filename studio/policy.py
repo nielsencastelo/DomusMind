@@ -36,6 +36,12 @@ ROOMS = (
 )
 PLACE = re.compile(rf"\b(?:na|no|da|do|em|pela|pelo|a|o) ({ROOMS})\b")
 NAMED_CAMERA = re.compile(r"\bcamera (?:da|do|de|das|dos) ([a-z0-9]+)")
+# Depois de "na/no/em", não são cômodos: a pergunta vale para a câmera do terminal.
+NOT_PLACE = set(
+    "camera cameras imagem foto cena quadro video tela momento casa local ambiente comodo lugar"
+    " area frente fundo lado canto meio centro cima baixo volta mesa cadeira chao parede porta"
+    " janela minha meu sua seu nossa nosso essa esse esta este aquela aquele uma um algum alguma".split()
+)
 RESULT = re.compile(r"^(?:qual (?:e )?o |consulte o |ver o )?resultado$")
 CANCEL = re.compile(r"^(?:cancelar?|cancele|pare|deixa pra la|esquece)$")
 CLOUD = re.compile(
@@ -109,7 +115,20 @@ def resolve_camera(q, terminal, cameras, camera_id="", question=""):
             "say", "Este terminal não tem câmera autorizada.", refused=True
         )
     cited = pick(cameras, q)
-    if camera_id and (unknown_place(cameras, q) or (cited and camera_id not in {c.id for c in cited})):
+    missing = unknown_place(cameras, q)
+    if not missing and not cited:
+        named = NAMED_CAMERA.search(q) or re.search(
+            r"\b(?:ve|enxerga|vendo|alguem|gente|pessoas) (?:no|na|em) ([a-z0-9]+)", q
+        )
+        if named and named.group(1) not in NOT_PLACE:
+            missing = named.group(1)
+    if missing:
+        return Decision(
+            "say",
+            f"Não há câmera cadastrada para {missing}. Não consultei outra câmera.",
+            refused=True,
+        )
+    if camera_id and cited and camera_id not in {c.id for c in cited}:
         return Decision("say", "A câmera indicada não corresponde ao local pedido.", refused=True)
     if camera_id:
         match = [c for c in allowed if c.id == camera_id]
@@ -118,15 +137,6 @@ def resolve_camera(q, terminal, cameras, camera_id="", question=""):
                 "say", "Essa câmera não está disponível neste terminal.", refused=True
             )
         return Decision("camera", question=question, camera=match[0])
-    missing = unknown_place(cameras, q)
-    if not missing and not cited and (m := NAMED_CAMERA.search(q)):
-        missing = m.group(1)
-    if missing:
-        return Decision(
-            "say",
-            f"Não há câmera cadastrada para {missing}. Não consultei outra câmera.",
-            refused=True,
-        )
     if cited:
         options = [c for c in cited if c in allowed]
         if not options:

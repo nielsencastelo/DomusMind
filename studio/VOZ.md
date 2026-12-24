@@ -1,5 +1,7 @@
 # DomusMind Studio 1.1 · Voz e automação
 
+**Alexa sem AWS nem Cloudflare:** [site na KingHost](../docs/kinghost/README.md), no lugar das etapas 5 e 6.
+
 Guias curtos: [Home Assistant](../docs/voice-1.1/INSTALACAO_HA.md) · [Alexa](../docs/voice-1.1/ALEXA.md) ·
 [contrato da ponte](../docs/voice-1.1/CONTRATO_V2.md). Este arquivo detalha as etapas externas.
 
@@ -15,7 +17,7 @@ python3 test_voice_local.py camera "Há alguma caixa na imagem?"
 python3 test_voice_local.py result
 ```
 
-Esse teste funciona enquanto nenhum Echo estiver cadastrado em Terminais; depois do primeiro cadastro, a resposta será 403. O script usa VOICE_TOKEN de studio/.env, separado de ADMIN_TOKEN. O Echo recebe só texto, nenhuma foto. Uma consulta usa até 3,4 segundos antes de devolver uma mensagem de espera. A tarefa tem limite lógico de 35 segundos. Diga “resultado” antes de completar 50 segundos desde a consulta. Se a sessão expirar, abra de novo. Use o mesmo Echo. Cada terminal mantém apenas seu resultado mais recente. Não habilite múltiplos workers.
+Antes do primeiro Echo, o teste sem cadastro aceita texto local. A opção camera pede autorização e não captura nada. Para testar visão, cadastre o hash SHA-256 de `local-dm-test` como Echo de teste e vincule uma câmera sintética. Após o primeiro cadastro, dispositivos fora da lista recebem 403, inclusive após excluir o último Echo. O script usa VOICE_TOKEN de studio/.env, separado de ADMIN_TOKEN. O Echo recebe só texto, nenhuma foto. Uma consulta usa até 3,4 segundos antes de devolver uma mensagem de espera. A tarefa tem limite lógico de 35 segundos. Diga “resultado” antes de completar 50 segundos desde a consulta. Se a sessão expirar, abra de novo. Use o mesmo Echo. Cada terminal mantém apenas seu resultado mais recente. Não habilite múltiplos workers.
 
 ## 2 · Escolha de terminal
 

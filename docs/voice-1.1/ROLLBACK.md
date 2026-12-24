@@ -41,8 +41,9 @@ Guarde o `.env` e o arquivo do volume separados: juntos, eles revelam as credenc
 
 ## Atualizar de novo depois de reverter
 
-`settings.v1.bak` nunca é sobrescrito. Se você mudou a configuração na 1.0, renomeie o backup antigo antes de
-atualizar. Sem isso, uma nova reversão traria a configuração antiga.
+Cada nova migração guarda o original cifrado mais recente em `settings.v1.bak`. Se o conteúdo anterior
+for diferente, o Studio primeiro o preserva em `settings.v1.<sha256>.bak`. Guarde cópias externas
+antes de cada atualização e de cada reversão, inclusive do arquivo `settings.v2.bin` se já existir.
 
 ## Outras partes
 

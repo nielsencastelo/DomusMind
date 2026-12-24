@@ -51,6 +51,8 @@ with sync_playwright() as p:
         page.fill("#token", s.ADMIN)
         page.click("#auth button")
         page.wait_for_selector("#desk:not([hidden])")
+        check(page.evaluate("document.querySelector('nav').scrollWidth <= document.querySelector('nav').clientWidth"),
+              f"{name}: menu sem rolagem lateral")
         page.select_option("#cameraPick", "esc")
         page.click("#capture")
         page.wait_for_selector("#still:not([hidden])")

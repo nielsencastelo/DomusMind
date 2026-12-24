@@ -7,6 +7,8 @@
 | Licença | MIT, Copyright (c) 2026 Julian Imhof |
 | Integridade | SHA-256 de cada arquivo em [upstream.lock.json](../../integrations/echo_dot_assist/upstream.lock.json) |
 
+Na revisão independente, os 14 hashes foram reconferidos por HTTPS na mesma revisão.
+
 Leitura por `git show`, sem checkout. Nada do projeto foi executado ou compilado.
 
 ## Classificação

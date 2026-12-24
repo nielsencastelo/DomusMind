@@ -46,8 +46,13 @@ SCHEMA = vol.Schema(
 
 def clean_url(value: str) -> str | None:
     """Só esquema, host e porta. Nada de caminho, consulta ou credencial na URL."""
-    parts = urlsplit(value.strip().rstrip("/"))
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username:
+    try:
+        parts = urlsplit(value.strip().rstrip("/"))
+        if parts.port == 0 or parts.username is not None:
+            return None
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
         return None
     if parts.path or parts.query or parts.fragment:
         return None

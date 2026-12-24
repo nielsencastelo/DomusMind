@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY *.py ./
-COPY integrations/lambda_function.py integrations/lambda_function.py
+COPY integrations/lambda_function.py integrations/pt-BR.json integrations/
 COPY web web
 USER studio
 CMD ["python","server.py"]

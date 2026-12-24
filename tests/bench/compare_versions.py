@@ -11,6 +11,9 @@ import time
 import urllib.error
 import urllib.request
 
+if os.getenv("DM_DISPOSABLE_BENCH") != "1":
+    raise SystemExit("Use um Studio descartável. Este teste substitui configurações. Defina DM_DISPOSABLE_BENCH=1.")
+
 label, model, picture = sys.argv[1:4]
 n = int(sys.argv[4]) if len(sys.argv) > 4 else 30
 limit = float(sys.argv[5]) if len(sys.argv) > 5 else 20

@@ -6,43 +6,65 @@ simulados. O Ollama foi real só nas medições.
 | Sigla | Ambiente |
 |---|---|
 | WSL | Ubuntu 24.04; Python 3.12.3 (Studio e backend) e 3.14.11 (Home Assistant 2026.10.4) |
-| Windows | Windows 11, Chrome instalado, Python 3.12, RTX A2000 12 GB |
+| Windows | Windows 11, Chrome instalado, Python 3.11 no painel da revisão, RTX A2000 12 GB |
 
 ## Comandos
 
 | Comando | Ambiente | Resultado final |
 |---|---|---|
-| `bash tests/run_wsl.sh` | WSL | 65 de 65, em 15 s: Studio original 11, política 8, migração 2, v2 20, Lambda 4, Home Assistant 11, backend 9 |
+| `bash tests/run_wsl.sh` | WSL | 87 de 87. Studio original 11, política 9, migração 3, v2 25, Lambda 4, Home Assistant 13, KingHost 13, backend 9 |
 | `bash tests/upgrade_rollback.sh` | WSL | 6 de 6 |
-| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 22 de 22, em 1280 e 390 px, sem erro no console |
+| `bash tests/kinghost/implantacao.sh` | WSL | instalação da KingHost refeita em pasta temporária |
+| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 26 de 26, em 1280 e 390 px, sem erro no console |
 | `python -B studio/test_studio.py` antes das mudanças | WSL | 11 de 11 |
+
+### Revisão independente e repetição no ZIP
+
+No WSL, dentro da pasta `DomusMind` extraída, use os ambientes do Precision e indique o
+repositório local que contém a base 1.0. O ZIP não contém histórico Git. O teste de
+reversão lê a base com `git archive` e usa uma pasta temporária. A rede de teste
+tem somente loopback e exige suporte a `unshare -Urn` e `ip`.
+
+```bash
+export DM_BASE_REPO=/mnt/d/Projetos/DomusMind
+export DM_VENVS="$HOME/dm11"
+bash tests/isolated_wsl.sh
+unshare -Urn bash -ec 'ip link set lo up; ~/dm11/studio/bin/python -B tests/bench/skill_pending.py'
+```
+
+No PowerShell, com Docker Desktop ativo no contexto local `desktop-linux`, execute
+`python -B tests/docker_studio.py`. Ele cria um projeto temporário, confere os
+dois arquivos Compose, constrói a imagem e testa o serviço sem rede externa,
+sem portas publicadas e com `/data` temporário. Verifica o painel, health,
+gravação e autenticação na ponte. Executa 52 testes que também fazem parte dos 87.
+Remove apenas o projeto de teste e a imagem local correspondente.
 
 ## T01–T16
 
 | ID | Situação | Evidência | Natureza e limite |
 |---|---|---|---|
-| T01 Instalação limpa | **aprovado sem Docker; Docker não executado** | `upgrade_rollback.sh`: segredos gerados uma vez e health | servidor real no WSL. **A imagem Docker não foi construída** |
+| T01 Instalação limpa | **aprovado** | `upgrade_rollback.sh` e `docker_studio.py` | WSL e Docker Engine 29.6.2 no Docker Desktop, credenciais sintéticas |
 | T02 Atualização da 1.0 | **aprovado** | `upgrade_rollback.sh`, `test_store.py` | servidores 1.0 e 1.1 reais, dados sintéticos |
 | T03 Suíte original | **aprovado** | `test_studio.py`, sem alteração | simulado |
 | T04 HA real de teste | **aprovado** | `test_config_flow`, `test_load_ask_unload` | núcleo real do HA em pytest, Studio real por HTTP. Não é o processo `hass` completo |
-| T05 Terminal simulado | **aprovado** | `test_load_ask_unload`, `test_follow_up_as_echo_dot_assist` | texto, sem áudio |
+| T05 Terminal simulado | **aprovado** | `test_load_ask_unload`, `test_follow_up_as_echo_dot_assist`, `test_tts_return_channels` | pipeline real até TTS_END com gerador de mídia simulado e canais distintos. Sem áudio físico |
 | T06 Dois terminais | **aprovado** | `test_two_terminals_do_not_mix`, `test_origin_comes_from_assist` | câmeras sintéticas |
 | T07 Origem ausente ou revogada | **aprovado** | `test_untrusted_origin_never_captures`, `test_credentials_are_separate`, `test_wrong_link_is_refused` | capturas contadas: zero |
 | T08 Câmera inexistente ou desligada | **aprovado** | `test_missing_or_dead_camera`; `backend/tests/test_voice_routes.py` | falha simulada |
 | T09 EMEET e celular | **aprovado com webcam simulada** | `check_panel.py` | webcam falsa do Chrome e largura de 390 px. Sem EMEET nem celular |
-| T10 Privacidade local | **aprovado por spy HTTP; bloqueio de rede não executado** | `test_strict_local_has_no_external_call`, `test_ollama_failure_does_not_fall_back` | observa o transporte HTTP do Studio, não a rede do sistema |
+| T10 Privacidade local | **aprovado em rede isolada** | `test_strict_local_has_no_external_call`, `test_ollama_failure_does_not_fall_back` | transporte simulado no WSL com apenas loopback. Não certifica a rede doméstica |
 | T11 Gemini simulado | **aprovado** | `test_gemini_simulated` | nenhuma chamada real |
 | T12 Skill lenta, repetida e expirada | **aprovado** | `test_slow_repeated_and_expired`, `test_voice_timing`, `test_lambda.py` | tempo simulado |
 | T13 Conteúdo adverso em imagem | **aprovado** | `test_text_in_image_runs_nothing` | resposta do modelo simulada |
 | T14 HA e Sonoff | **entidade virtual aprovada; Sonoff não executado** | `test_virtual_entity`, `test_panel_only_tests_virtual_entities` | API do HA simulada |
 | T15 Referência Gamer92000 | **caso adaptado aprovado; hardware não executado** | `test_follow_up_as_echo_dot_assist`, `test_failed_bridge_does_not_storm` | sem protocolo ESPHome nem áudio. Veja [REUSO.md](REUSO.md) |
-| T16 Pacote final | **não executado** | — | o ZIP cabe ao Prompt B |
+| T16 Pacote final | **aprovado em ambiente de teste** | CRC, raiz única, inventário, inspeção de credenciais e nova execução após extração | scripts de inicialização conferidos por sintaxe. Compose exercitado com sobreposição isolada |
 
 ## Não executado
 
 | Item | O que falta |
 |---|---|
-| Imagem Docker e Compose em execução | ligar o Docker Desktop, que pode reiniciar contêineres existentes. O `compose.ha.yaml` passou só em `config -q` |
+| Rede compartilhada com HA de produção | o arquivo opcional passou em `config -q`. Sem conexão com a casa |
 | Gemini real | chave e autorização de custo |
 | Hikvision e EMEET reais | IP, canal, credencial e autorização |
 | Skill em um Echo | contas da Amazon e da AWS, túnel e autorização |
@@ -51,6 +73,10 @@ simulados. O Ollama foi real só nas medições.
 | YOLO | não avaliado |
 
 ## Medições
+
+Os dois scripts que usam Ollama real substituem configurações. Execute apenas contra
+uma instância descartável, com credenciais de teste e `DM_DISPOSABLE_BENCH=1`.
+As medições de Ollama abaixo são da entrega inicial.
 
 Windows, Ollama real, ponte v2, cena desenhada, 30 consultas por cenário mais a primeira. Reproduzir:
 `tests/bench/bench_bridge.py <modelo>`.
@@ -85,9 +111,9 @@ mais rápida com modelos sem raciocínio: isso não foi medido.
 | Meta | Situação |
 |---|---|
 | Zero troca de câmera ou terminal | atingida nos testes |
-| Zero saída externa com bloqueio | atingida no spy HTTP |
+| Zero saída externa com bloqueio | atingida no teste HTTP em rede isolada |
 | Zero ação duplicada | atingida com entidade virtual |
-| Resposta inicial da ponte em até 4 s | espera interna de 3,4 s, coberta em teste. O p95 da rota da skill não foi medido |
+| Resposta inicial da ponte em até 4 s | `skill_pending.py` em ASGI local, 30/30 pendências recuperadas em três lotes de dez terminais. p50 de 3446 ms e p95 de 3467 ms para a resposta inicial com captura atrasada artificialmente em 3,6 s. Exclui rede, Lambda, síntese e Alexa |
 
 ## Ambientes de teste
 
@@ -97,6 +123,7 @@ mais rápida com modelos sem raciocínio: isso não foi medido.
 E=~/dm11
 uv venv -p 3.12 $E/studio && uv pip install -p $E/studio/bin/python -r studio/requirements.txt
 uv venv -p 3.12 $E/backend && uv pip install -p $E/backend/bin/python -r backend/tests/requirements.txt
+uv venv -p 3.9 $E/kh3.9 && uv pip install -p $E/kh3.9/bin/python virtualenv -r tests/kinghost/requirements.txt
 uv venv -p 3.14 $E/ha && uv pip install -p $E/ha/bin/python -r tests/ha/requirements.txt
 bash tests/run_wsl.sh
 ```
@@ -107,7 +134,7 @@ adaptador. A receita acima, em ambiente novo e com `g++`, não foi executada por
 O painel roda no Windows porque o navegador no WSL exige uma biblioteca que depende de `sudo`:
 
 ```powershell
-py -3.12 -m venv $env:TEMP\dm-painel
+python -m venv $env:TEMP\dm-painel
 & $env:TEMP\dm-painel\Scripts\python -m pip install -r studio/requirements.txt playwright
 & $env:TEMP\dm-painel\Scripts\python -B tests/panel/check_panel.py $env:TEMP\dm-telas
 ```
