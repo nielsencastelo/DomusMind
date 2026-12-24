@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!server.py
+!web
+!web/**
+
+!integrations
+!integrations/lambda_function.py
+!test_studio.py

@@ -1,0 +1,7 @@
+fastapi==0.115.12
+uvicorn==0.34.3
+pydantic==2.11.7
+httpx==0.28.1
+numpy==2.2.6
+opencv-python-headless==4.11.0.86
+cryptography>=46.0.5,<49

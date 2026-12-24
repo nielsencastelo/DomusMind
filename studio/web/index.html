@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>DomusMind · Studio</title
+  ><link rel="stylesheet" href="/assets/style.css" />
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          width="38"
+          height="38"
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linejoin="round"
+        >
+          <path d="M4 18L20 4L36 18V35H4Z" />
+          <path d="M12 26v-5m5 9V16m6 16V13m5 14v-8" /></svg
+        >DomusMind <small>STUDIO</small>
+      </div>
+      <div id="tools" hidden>
+        <button id="open">Configurar</button> <button id="exit">Sair</button>
+      </div>
+    </header>
+    <main id="login">
+      <div class="eyebrow">ACESSO LOCAL</div>
+      <h1>Seu assistente residencial</h1>
+      <p>
+        Entre com o ADMIN_TOKEN gerado no arquivo studio/.env do seu servidor.
+      </p>
+      <form id="auth">
+        <input
+          type="password"
+          required
+          placeholder="Token do painel"
+          aria-label="Token do painel"
+          id="token"
+        /><button class="accent">Entrar</button>
+      </form>
+    </main>
+    <main id="desk" hidden>
+      <div class="line">
+        <div>
+          <div class="eyebrow">CENTRAL RESIDENCIAL</div>
+          <h1>Visão e conversa</h1>
+        </div>
+        <span id="voice"></span>
+      </div>
+      <div class="grid">
+        <section>
+          <div class="line">
+            <h2>Câmera</h2>
+            <span class="meta" id="when">Sem captura</span>
+          </div>
+          <div class="tabs">
+            <button id="ip" class="on">Hikvision · IP</button
+            ><button id="usb">Webcam · USB</button>
+          </div>
+          <select id="devices" hidden aria-label="Escolha a webcam"></select>
+          <div class="view">
+            <div id="idle">
+              <svg
+                width="106"
+                height="90"
+                viewBox="0 0 106 90"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M9 26V9H26M80 9H97V26M97 64V81H80M26 81H9V64" />
+                <circle cx="53" cy="45" r="25" />
+                <circle cx="53" cy="45" r="16" />
+                <circle cx="60" cy="39" r="4" fill="currentColor" />
+              </svg>
+              <h3 id="ready">Configure a Hikvision</h3>
+              <p id="hint">Informe o IP e as credenciais em Configurar.</p>
+            </div>
+            <img id="still" hidden alt="Quadro da câmera" /><video
+              hidden
+              id="video"
+              muted
+              playsinline
+              autoplay
+            ></video>
+          </div>
+          <div class="buttons">
+            <button class="accent" id="capture">Capturar quadro</button
+            ><button id="stop">Fechar imagem</button>
+          </div>
+          <div class="line row">
+            <span>Modelo visual</span><strong id="visionLabel"></strong>
+          </div>
+          <div class="line row">
+            <span>Imagens na nuvem</span><strong id="privacy"></strong>
+          </div>
+        </section>
+        <section class="chat">
+          <div class="line">
+            <h2>Assistente</h2>
+            <button id="clear">Limpar</button>
+          </div>
+          <div id="feed" aria-live="polite"></div>
+          <div class="buttons">
+            <button id="describe">Descrever cena</button
+            ><button id="presence">Há alguém?</button
+            ><button id="state">Estado no HA</button>
+          </div>
+          <select id="mode" aria-label="Modo">
+            <option value="text">Pergunta geral</option>
+            <option value="image">Pergunta sobre o quadro exibido</option>
+            <option value="core">DomusMind · agentes e ações</option>
+          </select>
+          <form id="ask">
+            <textarea
+              id="question"
+              maxlength="1400"
+              rows="3"
+              placeholder="Faça uma pergunta…"
+              required
+            ></textarea>
+            <div class="line">
+              <label class="check"
+                ><input id="talk" type="checkbox" />Ler resposta</label
+              >
+              <div>
+                <button type="button" id="mic">Ditar</button>
+                <button class="accent" id="send">Enviar</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+      <footer>
+        DomusMind Studio · 1.0 &nbsp; / &nbsp; Fotos sob demanda &nbsp; / &nbsp;
+        Sem gravação contínua
+      </footer>
+    </main>
+    <dialog id="prefs">
+      <div class="line">
+        <h2>Configurar o Studio</h2>
+        <button id="close">Fechar</button>
+      </div>
+      <p>
+        Campos secretos vazios preservam o valor salvo. Digite __DELETE__ para
+        removê-lo.
+      </p>
+      <form id="options">
+        <fieldset>
+          <legend>01 &nbsp; Hikvision RTSP</legend>
+          <label
+            >IP privado<input name="host" placeholder="192.168.1.100" /></label
+          ><label
+            >Porta<input
+              name="port"
+              type="number"
+              min="1"
+              max="65535"
+              required /></label
+          ><label
+            >Canal<input
+              name="channel"
+              type="number"
+              min="1"
+              max="999"
+              required /></label
+          ><label
+            >Fluxo<select name="stream">
+              <option value="2">Secundário</option>
+              <option value="1">Principal</option>
+            </select></label
+          ><label>Usuário<input name="username" autocomplete="off" /></label
+          ><label
+            >Senha<input
+              name="password"
+              type="password"
+              autocomplete="new-password"
+          /></label>
+        </fieldset>
+        <fieldset>
+          <legend>02 &nbsp; Inteligência artificial</legend>
+          <label
+            >Texto<select name="text">
+              <option value="ollama">Ollama</option>
+              <option value="gemini">Gemini</option>
+            </select></label
+          ><label
+            >Visão<select name="vision">
+              <option value="ollama">Ollama</option>
+              <option value="gemini">Gemini</option>
+            </select></label
+          >
+          <label
+            >Modelo Ollama<input name="local" list="locals" required /></label
+          ><label
+            >Modelo Gemini<input name="cloud" list="clouds" required /></label
+          ><datalist id="locals"></datalist><datalist id="clouds"></datalist>
+          <label class="full"
+            >Chave da API Gemini<input
+              name="gemini"
+              type="password"
+              autocomplete="new-password"
+          /></label>
+          <div class="buttons full">
+            <button type="button" id="checkLocal">Listar Ollama</button
+            ><button type="button" id="checkCloud">Listar Gemini</button>
+          </div>
+          <div id="list" class="full"></div>
+          <label class="full"
+            >Estilo de resposta<textarea
+              name="persona"
+              maxlength="500"
+            ></textarea></label
+          ><label class="check full"
+            ><input name="allow_cloud" type="checkbox" />Permitir envio do
+            quadro ao Gemini quando selecionado</label
+          >
+        </fieldset>
+        <fieldset>
+          <legend>03 &nbsp; Voz e automação</legend>
+          <label class="check full"
+            ><input name="allow_voice" type="checkbox" />Ativar ponte Alexa e
+            Assist</label
+          ><label class="check full"
+            ><input name="allow_camera" type="checkbox" />Permitir consulta à
+            Hikvision por voz</label
+          >
+          <label
+            >Entidade Home Assistant<input
+              name="entity"
+              placeholder="switch.luz_escritorio" /></label
+          ><label
+            >Token do HA<input
+              name="ha_token"
+              type="password"
+              autocomplete="new-password"
+          /></label>
+          <button type="button" id="checkCore" class="full">
+            Testar backend DomusMind
+          </button>
+        </fieldset>
+        <div class="save">
+          <span id="note"></span
+          ><button class="accent">Salvar configuração</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" hidden role="alert"></div>
+    <script src="/assets/ui.js"></script>
+  </body>
+</html>

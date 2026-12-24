@@ -1,0 +1,22 @@
+name: domus-studio
+services:
+  studio:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8011:8011"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - studio_data:/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8787/health')"]
+      interval: 25s
+      timeout: 5s
+      retries: 4
+volumes:
+  studio_data:

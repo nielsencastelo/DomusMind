@@ -1,0 +1,10 @@
+rest_command:
+  domus_voice:
+    url: "http://studio:8011/voice"
+    method: POST
+    timeout: 7
+    headers:
+      authorization: !secret domus_header
+    content_type: "application/json"
+    payload: >-
+      {{ dict(action=modo, device=terminal, question=texto) | to_json }}

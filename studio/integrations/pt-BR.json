@@ -1,0 +1,72 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "central domus",
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "EntradaIntent",
+          "samples": [
+            "entrada",
+            "verificar a entrada",
+            "olhe a câmera da entrada",
+            "tem alguém na entrada",
+            "descreva a entrada",
+            "verifique a entrada",
+            "verifique a câmera",
+            "descreva o escritório",
+            "olhe a câmera do escritório"
+          ]
+        },
+        {
+          "name": "ResultadoIntent",
+          "samples": [
+            "resultado",
+            "qual o resultado",
+            "consulte o resultado"
+          ]
+        },
+        {
+          "name": "PerguntaIntent",
+          "slots": [
+            {
+              "name": "pergunta",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "pergunte {pergunta}",
+            "me explique {pergunta}",
+            "minha pergunta é {pergunta}"
+          ]
+        },
+        {
+          "name": "CameraPerguntaIntent",
+          "slots": [
+            {
+              "name": "pergunta",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "na câmera {pergunta}",
+            "olhe a câmera e diga {pergunta}",
+            "veja no escritório {pergunta}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

@@ -151,6 +151,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+          <a href="http://localhost:8787" target="_blank" rel="noopener noreferrer"
+             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-cyan-300">
+            <Camera size={17} /> Studio
+          </a>
         </nav>
 
         {/* Bottom badges */}
