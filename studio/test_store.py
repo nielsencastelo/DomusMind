@@ -39,6 +39,14 @@ class Store(unittest.TestCase):
         self.assertEqual(json.loads(self.vault.decrypt(backup.read_bytes())), V1)
         self.assertFalse(list(Path(self.dir.name).glob("*.tmp")))
 
+    def test_second_migration_preserves_both_backups(self):
+        store.load(self.file, self.vault)
+        newer = self.vault.encrypt(json.dumps(dict(V1, persona="Nova")).encode())
+        self.file.write_bytes(newer)
+        self.assertEqual(store.load(self.file, self.vault).persona, "Nova")
+        self.assertEqual(store.backup_path(self.file).read_bytes(), newer)
+        self.assertEqual([f.read_bytes() for f in self.file.parent.glob("settings.v1.*.bak")], [self.sealed])
+
     def test_wrong_key_and_bad_data_change_nothing(self):
         with self.assertRaisesRegex(RuntimeError, "STORAGE_KEY"):
             store.load(self.file, Fernet(Fernet.generate_key()))

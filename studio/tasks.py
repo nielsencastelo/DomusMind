@@ -76,10 +76,9 @@ class Jobs:
         running = [j for j in self.items.values() if j.state == "pending"]
         if len(running) >= MAX_RUNNING or any(j.owner == owner for j in running):
             raise Busy
-        while len(self.items) >= MAX_JOBS:
-            # Só chega aqui com itens já encerrados: há no máximo MAX_RUNNING pendentes.
-            oldest = next(k for k, j in self.items.items() if j.state != "pending")
-            del self.items[oldest]
+        if len(self.items) >= MAX_JOBS:
+            # Descartar um ID recente permitiria repetir uma ação já executada.
+            raise Busy
         job = Job(owner, request_id, conversation, digest, trace)
         self.items[(owner, request_id)] = job
 
@@ -101,5 +100,4 @@ class Jobs:
             if owner is None or job.owner == owner:
                 job.cancel()
                 job.cancelled, job.result = True, None
-                if owner is None:
-                    del self.items[key]
+

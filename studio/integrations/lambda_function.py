@@ -54,9 +54,10 @@ def handler(event, context):
         if action in ("camera", "ask")
         else ""
     )
-    body = json.dumps(
-        dict(action=action, device=device, question=question[:400])
-    ).encode()
+    payload = dict(action=action, device=device, question=question[:400])
+    if req.get("requestId"):
+        payload["request_id"] = hashlib.sha256(req["requestId"].encode()).hexdigest()
+    body = json.dumps(payload).encode()
     try:
         url = os.environ["VOICE_URL"]
         if urlsplit(url).scheme != "https" or urlsplit(url).path != "/voice":
@@ -69,7 +70,10 @@ def handler(event, context):
         }
         call = urllib.request.Request(url, data=body, headers=headers)
         with urllib.request.build_opener(NoRedirect()).open(call, timeout=5) as resp:
-            return say(str(json.loads(resp.read(8192))["speech"])[:600])
+            speech = json.loads(resp.read(8192))["speech"]
+            if not isinstance(speech, str) or not speech.strip():
+                raise ValueError()
+            return say(speech[:600])
     except urllib.error.HTTPError as exc:
         # Só o código: corpo, URL e cabeçalhos podem conter credencial ou dado da casa.
         print("Ponte recusou", exc.code)

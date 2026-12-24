@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 import policy, store, tasks
+from ipaddress import ip_address
 from models import (
     PRIMARY,
     REGISTRY,
@@ -58,6 +59,7 @@ private = ("password", "gemini", "ha_token")
 app = FastAPI(openapi_url=None)
 voice = FastAPI(openapi_url=None)
 jobs = {}
+v1_requests = {}
 memory = OrderedDict()
 contexts = OrderedDict()
 work = tasks.Jobs()
@@ -277,14 +279,16 @@ LOCAL_NAMES = ("localhost", "host.docker.internal")
 
 
 def local_url(url):
-    host = urlsplit(url).hostname or ""
-    return (
-        host in LOCAL_NAMES
-        or host.startswith("127.")
-        or private_ip(host)
-        or "." not in host
-        or host.endswith((".local", ".lan", ".internal", ".home.arpa"))
-    )
+    parsed = urlsplit(url)
+    host = parsed.hostname or ""
+    if parsed.scheme not in ("http", "https") or parsed.username is not None:
+        return False
+    if host in LOCAL_NAMES or host in ("studio", "ollama", "homeassistant", "backend"):
+        return True
+    try:
+        return ip_address(host).is_loopback or private_ip(host)
+    except ValueError:
+        return False
 
 
 async def request(url, body=None, headers=None, timeout=45):
@@ -347,14 +351,14 @@ async def catalog():
 
 
 def is_remote(name, info):
-    return bool(info.get("remote_host") or info.get("remote_model")) or name.endswith(
+    return bool(info.get("remote_host") or info.get("remote_model")) or name.lower().endswith(
         ("-cloud", ":cloud")
     )
 
 
 async def model_info(model):
     hit = infos.get(model)
-    if hit and time.monotonic() - hit[0] < 600:
+    if not cfg.strict_local and hit and time.monotonic() - hit[0] < 600:
         return hit[1]
     try:
         d = await request(OLLAMA + "/api/show", {"model": model}, timeout=8)
@@ -440,7 +444,9 @@ async def generate(c, question, image=None, device="panel", cloud=True):
             )
         else:
             info = await model_info(model)
-            if c.strict_local and (not info or is_remote(model, info)):
+            if is_remote(model, info) and (not cloud or (image and not c.allow_cloud)):
+                fail("Modelo remoto não autorizado para esta consulta.", 403)
+            if c.strict_local and (not info.get("capabilities") or is_remote(model, info)):
                 fail("Modo local estrito: não confirmei que o modelo é local.", 403)
             can = info.get("capabilities") or []
             if image and can and "vision" not in can:
@@ -527,6 +533,7 @@ async def clear():
 
 
 class Query(BaseModel):
+    request_id: str = Field(default="", pattern=r"^[a-f0-9]{64}$")
     action: Literal["camera", "ask", "result"]
     device: str = Field(pattern="^[a-f0-9]{64}$")
     question: str = Field(default="", max_length=400)
@@ -625,6 +632,22 @@ async def listen(q: Query):
         fail("Perguntas desativadas neste terminal.", 403)
     if q.action == "ask" and not q.question.strip():
         return {"speech": "Diga pergunte, seguido da sua pergunta."}
+    now = time.monotonic()
+    key = (q.device, q.request_id)
+    if q.request_id:
+        for k, (started, _) in list(v1_requests.items()):
+            if now - started >= tasks.TOMBSTONE:
+                del v1_requests[k]
+        digest = hashlib.sha256(q.model_dump_json().encode()).digest()
+        if key in v1_requests:
+            started, previous = v1_requests[key]
+            if previous != digest:
+                fail("Identificador de pedido repetido.", 409)
+            if not old or old[0] != started or now - started >= 50 or old[1].cancelled():
+                return {"speech": "Sem resultado recente."}
+            return {"speech": old[1].result() if old[1].done() else pending}
+        if len(v1_requests) >= tasks.MAX_JOBS:
+            fail("Ocupado", 429)
     if old and not old[1].done():
         return {"speech": pending}
     if len(jobs) >= 12 and not old:
@@ -632,6 +655,8 @@ async def listen(q: Query):
     start = time.monotonic()
     task = asyncio.create_task(run(q, cfg, t))
     jobs[q.device] = (start, task)
+    if q.request_id:
+        v1_requests[key] = (start, digest)
     keep(expire(q.device, task))
     if t:
         touch(t, q.action)
@@ -677,6 +702,7 @@ class Request2(BaseModel):
     terminal_id: str = Field(default="", pattern=r"^[a-z0-9_-]{0,48}$")
     origin: str = Field(default="", pattern=r"^[a-f0-9]{0,64}$")
     action: Literal["auto", "ask", "camera", "result", "cancel"] = "auto"
+    cancel_id: str = Field(default="", pattern=r"^[A-Za-z0-9_.:-]{0,80}$")
     camera_id: str = Field(default="", pattern=r"^[a-z0-9_-]{0,48}$")
     question: str = Field(default="", max_length=1000)
     locale: str = Field(default="pt-BR", max_length=20)
@@ -700,6 +726,8 @@ def find_terminal(q, kind):
     # Terminal simulado não tem origem física; os demais precisam da origem cadastrada.
     if t is None or (t.kind != "simulated" and (not t.origin or t.origin != q.origin)):
         unknown(q.origin, "assist" if len(q.origin) == 32 else "alexa")
+        fail(policy.NO_TERMINAL, 403)
+    if t.kind == "simulated" and q.origin:
         fail(policy.NO_TERMINAL, 403)
     if not t.active:
         fail("Terminal revogado.", 403)
@@ -907,6 +935,8 @@ def denied(q, exc):
 @voice.get("/v2/ping")
 async def ping(kind: str = Depends(adapter)):
     """Teste autenticado do adaptador: sem câmera, modelo ou Home Assistant."""
+    if kind == "voice":
+        fail("Use a credencial do Assist.", 403)
     return {
         "ok": True,
         "version": VERSION,
@@ -943,6 +973,8 @@ async def listen2(q: Request2, kind: str = Depends(adapter)):
                 simulated=False,
             )
         if action == "cancel":
+            if q.cancel_id and q.cancel_id != job.request_id:
+                return denied(q, HTTPException(409, "A consulta já mudou."))
             job.cancel()
         elif job.state == "pending" and q.wait:
             await asyncio.wait([job.task], timeout=q.wait)

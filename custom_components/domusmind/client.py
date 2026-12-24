@@ -69,6 +69,10 @@ class DomusClient:
                 if status in (401, 403):
                     raise DomusAuthError
                 raise DomusError(f"HTTP {status}")
+            if data.get("request_id") != body["request_id"] or data["state"] not in (
+                "pending", "completed", "cancelled", "failed", "expired"
+            ):
+                raise DomusError("resposta incompatível")
             if data["state"] != "pending" or deadline - time.monotonic() < 1:
                 return data
             await asyncio.sleep(0.2)
@@ -79,7 +83,7 @@ class DomusClient:
             await self._call(
                 "POST",
                 "/v2/voice",
-                {**body, "action": "cancel", "request_id": body["request_id"] + "-x"},
+                {**body, "action": "cancel", "cancel_id": body["request_id"]},
                 5,
             )
         except DomusError:

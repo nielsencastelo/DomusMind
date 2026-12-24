@@ -1,5 +1,6 @@
 """settings.bin cifrado, com escrita atômica e migração do esquema 1.0."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -45,7 +46,14 @@ def load(path: Path, vault: Fernet) -> Config:
         return Config.model_validate(data)
     # 1.0 → 1.1: valida antes de gravar; o original cifrado fica ao lado para a reversão.
     config = Config.model_validate({**data, "version": SCHEMA})
-    if not backup_path(path).exists():
-        write(backup_path(path), sealed)
+    backup = backup_path(path)
+    if backup.exists():
+        previous = backup.read_bytes()
+        if previous != sealed:
+            # Preserva também a primeira migração se a 1.0 foi usada após reverter.
+            archive = backup.with_name(f"settings.v1.{hashlib.sha256(previous).hexdigest()}.bak")
+            if not archive.exists():
+                write(archive, previous)
+    write(backup, sealed)
     save(path, vault, config)
     return config

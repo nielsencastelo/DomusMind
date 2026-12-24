@@ -91,4 +91,5 @@ def reset(cfg):
     for store in (s.jobs, s.memory, s.contexts, s.infos, s.seen, s.pending_origins, s.camera_results, s.events):
         store.clear()
     s.work.items.clear()
+    s.v1_requests.clear()
     s.cfg = cfg

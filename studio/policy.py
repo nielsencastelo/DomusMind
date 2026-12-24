@@ -108,6 +108,9 @@ def resolve_camera(q, terminal, cameras, camera_id="", question=""):
         return Decision(
             "say", "Este terminal não tem câmera autorizada.", refused=True
         )
+    cited = pick(cameras, q)
+    if camera_id and (unknown_place(cameras, q) or (cited and camera_id not in {c.id for c in cited})):
+        return Decision("say", "A câmera indicada não corresponde ao local pedido.", refused=True)
     if camera_id:
         match = [c for c in allowed if c.id == camera_id]
         if not match:
@@ -115,7 +118,6 @@ def resolve_camera(q, terminal, cameras, camera_id="", question=""):
                 "say", "Essa câmera não está disponível neste terminal.", refused=True
             )
         return Decision("camera", question=question, camera=match[0])
-    cited = pick(cameras, q)
     missing = unknown_place(cameras, q)
     if not missing and not cited and (m := NAMED_CAMERA.search(q)):
         missing = m.group(1)
@@ -157,13 +159,21 @@ def resolve_action(q, terminal, entities, enabled, on, question):
             "Não controlo dispositivos por este terminal. Use a Alexa ou o Home Assistant.",
             refused=True,
         )
-    if re.search(r"\b(?:tudo|todos|todas)\b", q):
-        return Decision("say", "Só aciono um dispositivo por vez.", refused=True)
-    missing = unknown_place(allowed, q)
-    options = pick(allowed, q)
-    if not options and re.search(r"\b(?:luz|luzes|lampada)\b", q):
-        options = allowed
-    if missing or not options:
+    # Aceita apenas um alvo completo. Citar o cômodo de uma luz não autoriza
+    # ligar um aparelho diferente, nem executar parte de um comando composto.
+    target = SWITCH.match(q).group(2).strip().removesuffix(" por favor")
+    target = re.sub(r"^(?:a|o) ", "", target)
+    options = []
+    for item in allowed:
+        name, room = norm(item.name), norm(item.room)
+        names = {name}
+        if item.entity_id.startswith("light.") or "luz" in name.split():
+            names.update(("luz", "lampada"))
+        if room:
+            names.update(f"{n} {prep} {room}" for n in tuple(names) for prep in ("da", "do", "na", "no"))
+        if target and target in names:
+            options.append(item)
+    if not options or re.search(r"\b(?:tudo|todos|todas)\b", q):
         return Decision(
             "say", "Não encontrei esse dispositivo entre os permitidos.", refused=True
         )
@@ -183,9 +193,15 @@ def answer_waiting(q, waiting, terminal, cameras, entities, enabled):
         found = pick([c for c in cameras if c.id in ids], q)
         if len(found) == 1:
             return resolve_camera(q, terminal, cameras, found[0].id, extra)
-    else:
-        found = pick([e for e in entities if e.entity_id in ids], q)
-        if len(found) == 1 and enabled and terminal and terminal.actions:
+    elif enabled and terminal and terminal.actions:
+        # Só uma resposta curta identifica o alvo. Uma nova ordem volta ao roteador.
+        target = re.sub(r"^(?:(?:a|o|da|do|na|no) )+", "", q)
+        found = [
+            e for e in entities
+            if e.entity_id in ids and e.actions and e.entity_id.split(".")[0] in SWITCHABLE
+            and target and target in (norm(e.name), norm(e.room))
+        ]
+        if len(found) == 1:
             return Decision("action", question=q, entity=found[0], on=extra)
     return None
 

@@ -69,6 +69,16 @@ class Policy(unittest.TestCase):
         self.assertTrue(go("Ligue a luz da cozinha", term(actions=False)).refused)
         self.assertTrue(go("Ligue a luz da cozinha", actions=False).refused)
 
+    def test_clarification_is_not_an_open_command(self):
+        waiting = go("Ligue a luz").waiting
+        for text in ("Não ligue a luz da cozinha", "O que você vê na cozinha?", "Abra a porta da cozinha"):
+            self.assertNotEqual(go(text, ctx=dict(waiting=waiting)).kind, "action")
+        self.assertFalse(go("Desligue a luz da cozinha", ctx=dict(waiting=waiting)).on)
+        for text in ("Ligue a TV da cozinha", "Ligue a luz da cozinha e a do escritório",
+                     "Ligue a luz da oficina"):
+            self.assertTrue(go(text, ents=[L2]).refused)
+        self.assertTrue(go("Veja a cozinha", action="camera", camera_id="esc").refused)
+
     def test_cloud_request_is_refused(self):
         self.assertTrue(go("Envie essa foto ao Gemini").refused)
 

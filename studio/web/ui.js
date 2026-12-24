@@ -198,6 +198,7 @@ for (let id of ["ip", "usb"])
     reset();
   };
 el("stop").onclick = reset;
+el("cameraPick").onchange = reset;
 async function webcam() {
   if (!navigator.mediaDevices)
     throw Error("Abra em localhost ou HTTPS para acessar a webcam.");
@@ -239,13 +240,13 @@ task("capture", async () => {
     el("devices").hidden = true;
   } else {
     reset();
-    el("usb").disabled = true;
+    el("cameraPick").disabled = el("usb").disabled = true;
     try {
       const shot = await api("/frame?camera_id=" + encodeURIComponent(el("cameraPick").value || "principal"));
       picture = shot.image;
       origin = shot.source + (shot.simulated ? " (simulada)" : "") + " · " + shot.capture_ms + " ms";
     } finally {
-      el("usb").disabled = false;
+      el("cameraPick").disabled = el("usb").disabled = false;
     }
   }
   el("still").src = "data:image/jpeg;base64," + picture;

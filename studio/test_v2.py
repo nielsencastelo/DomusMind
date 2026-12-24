@@ -226,6 +226,39 @@ class V2(unittest.TestCase):
         self.assertIs(self.net.paths("/api/chat")[-1][2]["think"], False)
 
     # v1 com cadastro
+    def test_v1_retry_never_repeats_capture(self):
+        body = dict(action="camera", device=s.v1_id(OFFICE), request_id="a" * 64, question="Oi")
+        def send():
+            return self.v.post("/voice", headers=H(s.VOICE), json=body)
+        with patch.object(s, "camera", side_effect=s.camera) as capture:
+            first = send()
+            self.assertEqual(first.status_code, 200)
+            self.assertEqual(send().json(), first.json())
+            body["question"] = "Outra"
+            self.assertEqual(send().status_code, 409)
+            capture.assert_called_once()
+
+    def test_late_cancel_and_queue_limit(self):
+        self.say("oi", request_id="old")
+        self.say("outra", request_id="current")
+        self.assertEqual(self.say(action="cancel", cancel_id="old").status_code, 409)
+        with patch.object(s.tasks, "MAX_JOBS", 2):
+            self.assertEqual(self.say("terceira").status_code, 429)
+            self.assertEqual(self.say("oi", request_id="old").status_code, 200)
+        self.assertEqual(len(self.net.paths("/api/chat")), 2)
+
+    def test_local_policy_revalidates_remote_models(self):
+        self.set(strict_local=True)
+        for host in ("127.example.org", "example.org", "external", "2130706434"):
+            with patch.object(s, "OLLAMA", "http://" + host):
+                self.assertEqual(self.say("oi").status_code, 403)
+        self.assertFalse(self.net.calls)
+        self.assertEqual(self.say("oi").status_code, 200)
+        self.net.capabilities = []
+        self.assertEqual(self.say("oi").status_code, 403)
+        self.assertEqual(len(self.net.paths("/api/chat")), 1)
+        self.assertEqual(self.v.get("/v2/ping", headers=H(s.VOICE)).status_code, 403)
+
     def test_v1_uses_registry(self):
         v1 = lambda dev, action="ask": self.v.post("/voice", headers=H(s.VOICE), json=dict(action=action, device=dev, question="oi"))
         self.assertEqual(v1("d" * 64).status_code, 200)  # legado: nenhum terminal Alexa

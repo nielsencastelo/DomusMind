@@ -21,7 +21,7 @@ ENV = dict(SKILL_ID="skill", ALLOWED_DEVICES=hashlib.sha256(b"echo").hexdigest()
 def event(name, value=None, device="echo"):
     slots = {"pergunta": {"value": value}} if value else {}
     return {"context": {"System": {"device": {"deviceId": device}, "application": {"applicationId": "skill"}}},
-            "request": {"type": "IntentRequest", "intent": {"name": name, "slots": slots}}}
+            "request": {"type": "IntentRequest", "requestId": "mock-id", "intent": {"name": name, "slots": slots}}}
 
 
 class Bridge(BaseHTTPRequestHandler):
@@ -67,13 +67,14 @@ class Skill(unittest.TestCase):
         self.assertEqual(self.run_skill("CameraPerguntaIntent", "há uma cadeira")["outputSpeech"]["text"], "OK")
         self.run_skill("ResultadoIntent")
         self.run_skill("PerguntaIntent", "quanto é sete vezes oito")
+        self.assertEqual(Bridge.seen[0][1]["request_id"], hashlib.sha256(b"mock-id").hexdigest())
         self.assertEqual([b["action"] for _, b in Bridge.seen], ["camera", "result", "ask"])
         self.assertTrue(self.run_skill("AMAZON.StopIntent")["shouldEndSession"])
         self.assertIn("não foi autorizado", self.run_skill("ResultadoIntent", None, "outro")["outputSpeech"]["text"])
         self.assertEqual(len(Bridge.seen), 3)
 
     def test_bad_answers(self):
-        for status, body in ((500, b"x"), (200, b"<html>"), (200, b"[]"), (200, b"{}")):
+        for status, body in ((500, b"x"), (200, b"<html>"), (200, b"[]"), (200, b"{}"), (200, b'{"speech":null}')):
             self.assertIn("Não obtive", self.run_skill("ResultadoIntent", status=status, body=body)["outputSpeech"]["text"])
         self.assertIn("não autorizou", self.run_skill("ResultadoIntent", status=403)["outputSpeech"]["text"])
 
