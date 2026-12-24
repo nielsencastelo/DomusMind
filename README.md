@@ -22,7 +22,7 @@
 
 DomusMind lets you ask questions about your home and get answers from an AI model you control. Ask by typing in a local panel, by
 voice through an Echo, or through Home Assistant. Images are captured on demand, analysed by a local model by default, and never
-stored.
+written to disk.
 
 The repository holds two applications that run independently:
 
