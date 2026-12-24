@@ -23,7 +23,7 @@
       </div>
       <div id="tools" hidden>
         <nav aria-label="Seções">
-          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="diagnostics">Diagnóstico</button>
+          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="diagnostics">Diagnóstico</button><button data-go="help">Ajuda</button>
         </nav>
         <button id="exit">Sair</button>
       </div>
@@ -45,6 +45,10 @@
       </form>
     </main>
     <main id="desk" class="screen" data-view="desk" hidden>
+      <div id="firstUse" class="warn" hidden>
+        <p id="firstText"></p>
+        <div class="buttons"><select id="firstModel" aria-label="Modelo de IA"></select><button id="firstSave" class="accent">Usar este modelo</button></div>
+      </div>
       <div class="line">
         <div>
           <div class="eyebrow">CENTRAL RESIDENCIAL</div>
@@ -252,6 +256,49 @@
           <label class="check"><input type="checkbox" name="actions" />Permitir ligar e desligar por voz</label>
           <div class="buttons full"><button class="accent" id="entitySave">Autorizar</button></div>
         </form>
+      </section>
+    </main>
+    <main class="screen" data-view="help" hidden>
+      <div class="eyebrow">AJUDA</div><h1>Como usar o Domus</h1>
+      <section>
+        <h2>Falar pela Alexa</h2>
+        <p>Diga <b>“Alexa, abrir Central Domus”</b>, espere a resposta e faça o pedido.</p>
+        <div class="scroll"><table class="say">
+          <tr><th>Diga</th><th>O que acontece</th></tr>
+          <tr><td>“pergunte quanto é sete vezes oito”</td><td>Responde uma pergunta geral</td></tr>
+          <tr><td>“verifique a câmera”</td><td>Tira uma foto nova e descreve</td></tr>
+          <tr><td>“na câmera, há uma pessoa”</td><td>Responde sobre a foto nova</td></tr>
+          <tr><td>“resultado”</td><td>Repete a última resposta, por até 50 segundos</td></tr>
+          <tr><td>“sair”</td><td>Volta à Alexa normal</td></tr>
+        </table></div>
+        <p>Luzes e rotinas continuam na Alexa, fora da Central Domus: “Alexa, acenda a luz”.</p>
+      </section>
+      <section>
+        <div class="line"><h2>Configurar a Alexa</h2><button id="setupCheck">Verificar etapas</button></div>
+        <div id="setupSteps"></div>
+        <ol class="guide">
+          <li>Em <b>Assistente</b>, escolha o modelo e ative a ponte de voz.</li>
+          <li>Em developer.amazon.com/alexa/console/ask, com a conta do seu Echo, crie uma skill <b>Custom</b> em português do Brasil, com “Provision your own”.</li>
+          <li>Em <b>JSON Editor</b>, cole o modelo abaixo, salve e use <b>Build</b>.<div class="buttons"><button id="copySkill">Copiar modelo da skill</button></div></li>
+          <li>Publique o site da ponte na sua hospedagem e copie a linha RELAY_TOKEN que ele gera. Os comandos estão em docs/alexa/README.md.</li>
+          <li>Em studio/.env, preencha RELAY_URL e RELAY_TOKEN. Execute INICIAR.ps1 de novo.</li>
+          <li>Na skill, em <b>Endpoint</b>, escolha HTTPS e informe o endereço do site terminado em <b>/alexa/</b>. Em <b>Test</b>, escolha <b>Development</b>.</li>
+          <li>Diga “Alexa, abrir Central Domus”. Autorize o código do aparelho no site e cadastre o mesmo código em <b>Terminais</b>.</li>
+        </ol>
+      </section>
+      <section>
+        <h2>Quando algo não funciona</h2>
+        <dl class="guide">
+          <dt>“Este aparelho ainda não foi autorizado”</dt><dd>Falta autorizar o código do Echo no site.</dd>
+          <dt>“O Domus não autorizou este pedido”</dt><dd>Falta o cadastro em Terminais, a permissão pedida ou a ponte de voz.</dd>
+          <dt>“O computador do Domus está desligado”</dt><dd>Ligue o computador e o Docker. Depois veja Diagnóstico.</dd>
+          <dt>“Ainda estou processando”</dt><dd>Espere alguns segundos e diga “resultado”.</dd>
+          <dt>A Alexa não encontra a Central Domus</dt><dd>A skill precisa estar em Development, na mesma conta e no mesmo idioma do Echo.</dd>
+        </dl>
+      </section>
+      <section>
+        <h2>Privacidade</h2>
+        <p>As fotos são analisadas neste computador quando a visão usa o Ollama, e não são gravadas em disco. A Alexa sempre usa a internet: a pergunta e a resposta passam pela Amazon e pelo seu site, em texto.</p>
       </section>
     </main>
     <main class="screen" data-view="diagnostics" hidden>

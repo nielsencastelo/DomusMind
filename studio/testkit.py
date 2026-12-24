@@ -31,6 +31,7 @@ class Net:
 
     def __init__(self, text="Vejo uma caixa.", capabilities=("completion", "vision")):
         self.calls, self.text, self.capabilities = [], text, list(capabilities)
+        self.missing = ()
         self.states, self.stuck, self.ollama_down = {}, False, False
         self.gemini = lambda body: httpx.Response(
             200, json={"candidates": [{"content": {"parts": [{"text": self.text}]}}]}
@@ -44,6 +45,11 @@ class Net:
             return self.gemini(body)
         if self.ollama_down and req.url.port == 11434:
             raise httpx.ConnectError("offline", request=req)
+        if path == "/api/tags":
+            names = {"gemma3:4b": ["completion", "vision"], "so-texto:1b": ["completion"], "qwen3.5:4b": ["completion", "vision"]}
+            return httpx.Response(200, json={"models": [
+                dict(name=n, size=3e9, capabilities=c) for n, c in names.items() if n not in self.missing
+            ]})
         if path == "/api/show":
             return httpx.Response(200, json={"capabilities": self.capabilities})
         if path == "/api/chat":

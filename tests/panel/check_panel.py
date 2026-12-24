@@ -47,12 +47,22 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.on("dialog", lambda d: d.accept())
+        net.missing = ("gemma3:4b",) if name == "desktop" else ()
         page.goto(f"http://localhost:{PORT}/")
         page.fill("#token", s.ADMIN)
         page.click("#auth button")
         page.wait_for_selector("#desk:not([hidden])")
         check(page.evaluate("document.querySelector('nav').scrollWidth <= document.querySelector('nav').clientWidth"),
               f"{name}: menu sem rolagem lateral")
+        if name == "desktop":
+            page.wait_for_selector("#firstUse:not([hidden])")
+            check(page.locator("#firstModel option").all_inner_texts() == ["qwen3.5:4b"], "primeiro uso oferece só modelo com visão")
+            page.click("#firstSave")
+            page.wait_for_selector("#firstUse", state="hidden")
+            check(s.cfg.local == "qwen3.5:4b" and s.cfg.host == "192.168.0.9" and s.cfg.password == "p" and s.cfg.allow_voice,
+                  "escolher o modelo mantém o resto da configuração")
+        else:
+            check(page.is_hidden("#firstUse"), "aviso de modelo não aparece quando está instalado")
         page.select_option("#cameraPick", "esc")
         page.click("#capture")
         page.wait_for_selector("#still:not([hidden])")
@@ -70,7 +80,7 @@ with sync_playwright() as p:
         page.click("#describe")
         wait(page, "document.querySelector('#feed').innerText.includes('Vejo uma caixa.')")
         check(True, f"{name}: análise da webcam respondida")
-        for view in ("desk", "terminals", "assistant", "vision", "automation", "diagnostics"):
+        for view in ("desk", "terminals", "assistant", "vision", "automation", "diagnostics", "help"):
             page.click(f"[data-go={view}]")
             if view == "vision":
                 page.click("#compareLocal")
@@ -78,6 +88,8 @@ with sync_playwright() as p:
             if view == "diagnostics":
                 page.click("#diagRun")
                 wait(page, "document.querySelector('#layers').children.length === 4")
+            if view == "help":
+                wait(page, "document.querySelector('#setupSteps').children.length === 5")
             wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             check(wide <= 0, f"{name}: {view} sem rolagem lateral ({wide}px)")
             page.screenshot(path=str(out / f"{name}-{view}.png"), full_page=True)

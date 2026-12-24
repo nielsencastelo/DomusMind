@@ -67,6 +67,7 @@ infos = {}
 seen = {}
 pending_origins = OrderedDict()
 camera_results = {}
+relay = {}
 events = deque(maxlen=200)
 background = set()
 slots = asyncio.Semaphore(2)
@@ -463,7 +464,12 @@ async def generate(c, question, image=None, device="panel", cloud=True):
             if "thinking" in can:
                 # Sem isto o raciocínio consome num_predict e a resposta volta vazia.
                 body["think"] = False
-            d = await request(OLLAMA + "/api/chat", body)
+            try:
+                d = await request(OLLAMA + "/api/chat", body)
+            except HTTPException as exc:
+                if "retornou 404" in exc.detail:
+                    fail(f"O modelo {model} não está instalado no Ollama. Escolha outro em Assistente.", 502)
+                raise
             text = d.get("message", {}).get("content", "")
         ms = round((time.monotonic() - start) * 1000)
     if not text.strip():
@@ -667,6 +673,18 @@ async def listen(q: Query):
         total_ms=round((time.monotonic() - start) * 1000),
     )
     return {"speech": task.result() if done and not task.cancelled() else pending}
+
+
+class Relay(BaseModel):
+    state: Literal["ok", "refused", "offline"]
+
+
+@voice.post("/relay")
+async def relay_state(r: Relay, authorization: str = Header(default="")):
+    """O agente avisa se alcança o site da Alexa. Só o estado, sem endereço nem conteúdo."""
+    auth(authorization, VOICE)
+    relay.update(state=r.state, at=time.time())
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- ponte v2
@@ -1329,6 +1347,41 @@ async def probe_voice():
     return time.strftime("Ponte ativa. Último pedido válido às %H:%M.", time.localtime(last))
 
 
+async def probe_relay():
+    if time.time() - relay["at"] > 90:
+        fail("O agente parou de responder.")
+    if relay["state"] == "refused":
+        fail("O site recusou o RELAY_TOKEN.")
+    if relay["state"] == "offline":
+        fail("O agente está ativo, mas não alcança o site.")
+    return "Agente conectado ao site."
+
+
+@app.get("/alexa/setup", dependencies=[Depends(admin)])
+async def alexa_setup():
+    """Situação de cada etapa da Alexa e o modelo da skill para copiar."""
+
+    async def ok(probe):
+        try:
+            return bool(await probe)
+        except HTTPException:
+            return False
+
+    echos = [t for t in cfg.terminals if t.kind == "alexa" and t.active and t.origin]
+    model = cfg.text != "ollama" and cfg.vision != "ollama" or await ok(probe_ollama())
+    steps = [
+        ("Modelo de IA escolhido", model),
+        ("Ponte de voz ativada", cfg.allow_voice),
+        ("Agente conectado ao site", bool(relay) and await ok(probe_relay())),
+        ("Echo cadastrado em Terminais", bool(echos)),
+        ("Echo já fez uma pergunta", any(t.id in seen for t in echos)),
+    ]
+    return dict(
+        steps=[dict(name=n, ok=v) for n, v in steps],
+        skill=(ROOT / "integrations/pt-BR.json").read_text(encoding="utf8"),
+    )
+
+
 @app.get("/diagnostics", dependencies=[Depends(admin)])
 async def diagnostics():
     layers = await asyncio.gather(
@@ -1336,6 +1389,11 @@ async def diagnostics():
         layer("Ponte de voz", "Ative a ponte em Assistente e cadastre um terminal.", probe_voice()),
         layer("Home Assistant", "Confira HA_URL e o token salvo em Automação.", probe_ha()),
         layer("Backend DomusMind", "Opcional. Suba o backend original ou ignore esta linha.", probe_domus()),
+        *(
+            [layer("Site da Alexa", "Confira RELAY_URL e RELAY_TOKEN em studio/.env e o site no ar.", probe_relay())]
+            if relay
+            else []
+        ),
     )
     done = sorted(e["total_ms"] for e in events if e["state"] == "completed" and "total_ms" in e)
     return dict(

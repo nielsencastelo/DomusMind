@@ -4,7 +4,10 @@ try {
     if (Get-Command py -ErrorAction SilentlyContinue) { py -3 setup_studio.py }
     else { python setup_studio.py }
     if ($LASTEXITCODE -ne 0) { throw "Verifique o Python 3." }
-    docker compose up -d --build
+    # Com RELAY_URL preenchido em .env, liga também o agente da Alexa.
+    $files = @("-f", "compose.yaml")
+    if (Select-String -Path ".env" -Pattern "^RELAY_URL=\S+" -Quiet) { $files += @("-f", "compose.kinghost.yaml") }
+    docker compose @files up -d --build
     if ($LASTEXITCODE -ne 0) { throw "Verifique o Docker Desktop e a porta 8011." }
     for ($i=0; $i -lt 60; $i++) {
         try {

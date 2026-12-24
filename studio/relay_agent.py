@@ -6,6 +6,7 @@ Só abre conexões de saída: nenhuma porta de casa fica exposta. Trafega texto,
 import asyncio
 import logging
 import os
+import time
 from urllib.parse import urlsplit
 
 import httpx
@@ -46,12 +47,22 @@ async def handle(client, job, url, token, bridge, voice):
             log.warning("Resposta ao site: %s", type(exc).__name__)
 
 
+async def tell(client, state, bridge, voice):
+    """Avisa o Studio, para o painel mostrar. Falha aqui não interrompe nada."""
+    try:
+        await client.post(
+            bridge + "/relay", json={"state": state}, headers={"Authorization": "Bearer " + voice}, timeout=3
+        )
+    except httpx.HTTPError:
+        pass
+
+
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     url, token = site(os.environ["RELAY_URL"]), os.environ["RELAY_TOKEN"]
     bridge, voice = os.getenv("BRIDGE_URL", "http://studio:8011").rstrip("/"), os.environ["VOICE_TOKEN"]
-    tasks, wait, last = set(), 1.0, None
+    tasks, wait, last, told = set(), 1.0, None, 0.0
     async with httpx.AsyncClient(follow_redirects=False) as client:
         while True:
             try:
@@ -61,11 +72,17 @@ async def main():
                 r.raise_for_status()
                 data = r.json()
                 jobs, wait = data["pedidos"], min(max(float(data["espera"]), 0.2), 30)
-                state = "conectado"
+                state, short = "conectado", "ok"
             except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
                 code = getattr(getattr(exc, "response", None), "status_code", None)
                 state = "RELAY_TOKEN recusado" if code == 403 else f"sem contato ({code or type(exc).__name__})"
+                short = "refused" if code == 403 else "offline"
                 jobs, wait = [], min(max(wait, 1) * 2, 60)
+            if state != last or time.monotonic() - told > 30:
+                notice = asyncio.create_task(tell(client, short, bridge, voice))
+                tasks.add(notice)
+                notice.add_done_callback(tasks.discard)
+                told = time.monotonic()
             if state != last:
                 log.info("Site: %s", state)
                 last = state

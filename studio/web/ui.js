@@ -118,9 +118,43 @@ task(
     el("desk").hidden = el("tools").hidden = false;
     welcome();
     render(await api("/registry"));
+    firstUse();
   },
   "onsubmit",
 );
+// O modelo padrão pode não estar instalado: oferece um que esteja, em vez de falhar na primeira pergunta.
+async function firstUse() {
+  const box = el("firstUse"),
+    wanted = [config.text === "ollama" && config.local, config.vision === "ollama" && (config.local_vision || config.local)].filter(Boolean);
+  box.hidden = true;
+  if (!wanted.length) return;
+  let found;
+  try {
+    found = await api("/catalog");
+  } catch {
+    el("firstText").textContent = "Não encontrei o Ollama. Abra o Ollama no computador e entre de novo.";
+    el("firstModel").hidden = el("firstSave").hidden = true;
+    box.hidden = false;
+    return;
+  }
+  if (wanted.every((w) => found.some((m) => m.name === w))) return;
+  // Ollama antigo não informa a capacidade (null): nesse caso, mostra todos. Menores primeiro.
+  const local = found.filter((m) => !m.remote).sort((a, b) => a.gb - b.gb),
+    sure = local.filter((m) => m.vision === true),
+    able = (sure.length ? sure : local.filter((m) => m.vision === null)).map((m) => m.name);
+  el("firstModel").replaceChildren(...able.map((n) => new Option(n, n)));
+  if (able.includes("qwen3.5:4b")) el("firstModel").value = "qwen3.5:4b";
+  el("firstModel").hidden = el("firstSave").hidden = !able.length;
+  el("firstText").textContent = able.length
+    ? "Falta escolher o modelo de IA. Estes estão instalados e entendem texto e imagem:"
+    : "Nenhum modelo instalado entende imagens. No terminal, execute “ollama pull qwen3.5:4b” e entre de novo.";
+  box.hidden = false;
+}
+task("firstSave", async () => {
+  apply(await api("/settings", { ...config, local: el("firstModel").value, local_vision: "" }));
+  el("firstUse").hidden = true;
+  notice("Modelo escolhido. Faça uma pergunta.");
+});
 el("exit").onclick = () => location.reload();
 task(
   "options",
@@ -138,6 +172,7 @@ task(
     apply(await api("/settings", data));
     reset();
     render(await api("/registry"));
+    firstUse();
     notice("Configuração salva.");
   },
   "onsubmit",
@@ -205,7 +240,7 @@ async function webcam() {
   const id = el("devices").value;
   reset();
   stream = await navigator.mediaDevices.getUserMedia({
-    video: id ? { deviceId: { exact: id } } : true,
+    video: { width: { ideal: 1280 }, height: { ideal: 720 }, ...(id && { deviceId: { exact: id } }) },
     audio: false,
   });
   const v = el("video");
@@ -512,6 +547,20 @@ task("diagExport", async () => {
   a.click();
   URL.revokeObjectURL(a.href);
 });
+let skill = "";
+async function setup() {
+  const d = await api("/alexa/setup");
+  skill = d.skill;
+  el("setupSteps").replaceChildren(
+    ...d.steps.map((s) => node("p", (s.ok ? "✓ " : "○ ") + s.name + (s.ok ? "" : " · pendente"), s.ok ? "good" : "tag")),
+  );
+}
+task("setupCheck", setup);
+task("copySkill", async () => {
+  if (!skill) await setup();
+  await navigator.clipboard.writeText(skill);
+  notice("Modelo copiado. Cole no JSON Editor da skill.");
+});
 for (const b of document.querySelectorAll("[data-go]"))
   b.onclick = async () => {
     for (const x of document.querySelectorAll("[data-go]")) x.classList.toggle("on", x === b);
@@ -519,6 +568,7 @@ for (const b of document.querySelectorAll("[data-go]"))
     if (b.dataset.go !== "desk") closeStream(), refresh();
     try {
       if (b.dataset.go === "terminals" || b.dataset.go === "vision") render(await api("/registry"));
+      if (b.dataset.go === "help") await setup();
     } catch (err) {
       notice(err.message);
     }

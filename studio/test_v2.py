@@ -275,6 +275,27 @@ class V2(unittest.TestCase):
             self.assertIn("Cadastre", result.json()["speech"])
             capture.assert_not_called()
 
+    def test_missing_model_is_explained(self):
+        self.net.handler, old = (lambda r: s.httpx.Response(404, json={}) if r.url.path == "/api/chat" else old(r)), self.net.handler
+        r = self.ui.post("/ask", json=dict(question="oi"))
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("não está instalado", r.json()["detail"])
+
+    def test_relay_state_and_alexa_steps(self):
+        s.relay.clear()
+        steps = lambda: {x["name"]: x["ok"] for x in self.ui.get("/alexa/setup").json()["steps"]}
+        self.assertFalse(steps()["Agente conectado ao site"])
+        self.assertEqual(self.v.post("/relay", json=dict(state="ok")).status_code, 403)
+        for state, good in (("refused", False), ("offline", False), ("ok", True)):
+            self.assertEqual(self.v.post("/relay", headers=H(s.VOICE), json=dict(state=state)).status_code, 200)
+            self.assertEqual(steps()["Agente conectado ao site"], good)
+        names = [x["name"] for x in self.ui.get("/diagnostics").json()["layers"]]
+        self.assertIn("Site da Alexa", names)
+        s.relay["at"] -= 200
+        self.assertFalse(steps()["Agente conectado ao site"])
+        self.assertIn("central domus", self.ui.get("/alexa/setup").json()["skill"])
+        s.relay.clear()
+
     def test_v1_uses_registry(self):
         v1 = lambda dev, action="ask": self.v.post("/voice", headers=H(s.VOICE), json=dict(action=action, device=dev, question="oi"))
         self.assertEqual(v1("d" * 64).status_code, 200)  # legado: nenhum terminal Alexa

@@ -472,3 +472,27 @@ td {
     grid-template-columns: 1fr;
   }
 }
+.guide li,
+.guide dd {
+  margin: 0 0 12px;
+  line-height: 1.55;
+}
+.guide dt {
+  font-weight: 700;
+}
+.guide dd {
+  color: var(--dim);
+}
+#setupSteps p {
+  margin: 4px 0;
+}
+.say td {
+  white-space: normal;
+}
+#firstUse {
+  margin-bottom: 20px;
+}
+#firstUse select {
+  width: auto;
+  flex: 1;
+}
