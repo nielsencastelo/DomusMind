@@ -1,0 +1,22 @@
+# Home Assistant deste computador, com a Sonoff embutida. Uso, nesta pasta: docker compose up -d --build
+name: domus-casa
+services:
+  sonoff:
+    build: .
+    network_mode: none
+    volumes:
+      - config:/config
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.3
+    depends_on:
+      sonoff:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8123:8123"
+    volumes:
+      - config:/config
+    environment:
+      TZ: America/Sao_Paulo
+    restart: unless-stopped
+volumes:
+  config:

@@ -12,10 +12,10 @@ salvo na seção [Câmera e cadeia da Alexa com modelo real](#câmera-e-cadeia-d
 
 | Comando | Ambiente | Resultado final |
 |---|---|---|
-| `bash tests/run_wsl.sh` | WSL | 89 de 89. Studio original 11, política 9, migração 3, v2 27, Lambda 4, Home Assistant 13, KingHost 13, backend 9 |
+| `bash tests/run_wsl.sh` | WSL | 92 de 92. Studio original 11, política 9, migração 3, v2 29, Lambda 4, Home Assistant 13, KingHost 14, backend 9 |
 | `bash tests/upgrade_rollback.sh` | WSL | 6 de 6 |
 | `bash tests/kinghost/implantacao.sh` | WSL | instalação da KingHost refeita em pasta temporária |
-| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 31 de 31, em 1280 e 390 px, sem erro no console |
+| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 39 de 39, em 1280 e 390 px, sem erro no console |
 | `python -B studio/test_studio.py` antes das mudanças | WSL | 11 de 11 |
 
 ### Revisão independente e repetição no ZIP
@@ -36,7 +36,7 @@ No PowerShell, com Docker Desktop ativo no contexto local `desktop-linux`, execu
 `python -B tests/docker_studio.py`. Ele cria um projeto temporário, confere os
 dois arquivos Compose, constrói a imagem e testa o serviço sem rede externa,
 sem portas publicadas e com `/data` temporário. Verifica o painel, health,
-gravação e autenticação na ponte. Executa 54 testes que também fazem parte dos 89.
+gravação e autenticação na ponte. Executa 56 testes que também fazem parte dos 92.
 Remove apenas o projeto de teste e a imagem local correspondente.
 
 ## T01–T16
@@ -65,7 +65,7 @@ Remove apenas o projeto de teste e a imagem local correspondente.
 | Item | O que falta |
 |---|---|
 | Rede compartilhada com HA de produção | o arquivo opcional passou em `config -q`. Sem conexão com a casa |
-| Gemini real | chave e autorização de custo |
+| Gemini com câmera e microfone reais | uso pelo próprio usuário; com dados sintéticos, funcionou em 25/12/2026 |
 | Hikvision real | IP atual, canal e credencial; o endereço de exemplo não respondeu |
 | Skill em um Echo | site publicado, conta da Amazon e autorização |
 | Satélite, áudio, Whisper e Piper | aparelho e pipeline configurados |

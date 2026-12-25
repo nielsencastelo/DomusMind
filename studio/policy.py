@@ -51,7 +51,9 @@ AGAIN = re.compile(r"^(?:e )?agora$|^(?:olhe|veja|verifique) de novo$|^de novo$"
 SAME = re.compile(
     r"\b(?:mesma|ultima|essa|nessa|dessa|nesta|desta|naquela) (?:foto|imagem)\b|\b(?:foto|imagem) anterior\b"
 )
-POLITE = r"^(?:por favor |domus |voce pode |pode |quero que voce )*"
+POLITE = (
+    r"^(?:por favor |oi |ola |ei |domus |voce |pode |consegue |poderia |eu |quero que |gostaria que |agora )*"
+)
 SWITCH = re.compile(
     POLITE + r"(ligue|liga|ligar|acenda|acende|acender|ative|ativar"
     r"|desligue|desliga|desligar|apague|apaga|apagar|desative|desativar)\b(.*)"
@@ -171,7 +173,8 @@ def resolve_action(q, terminal, entities, enabled, on, question):
         )
     # Aceita apenas um alvo completo. Citar o cômodo de uma luz não autoriza
     # ligar um aparelho diferente, nem executar parte de um comando composto.
-    target = SWITCH.match(q).group(2).strip().removesuffix(" por favor")
+    target = SWITCH.match(q).group(2).strip()
+    target = re.sub(r"(?: (?:por favor|pra mim|para mim|agora|ai|domus))+$", "", target)
     target = re.sub(r"^(?:a|o) ", "", target)
     options = []
     for item in allowed:
@@ -180,7 +183,7 @@ def resolve_action(q, terminal, entities, enabled, on, question):
         if item.entity_id.startswith("light.") or "luz" in name.split():
             names.update(("luz", "lampada"))
         if room:
-            names.update(f"{n} {prep} {room}" for n in tuple(names) for prep in ("da", "do", "na", "no"))
+            names.update(f"{n}{prep}{room}" for n in tuple(names) for prep in (" ", " da ", " do ", " na ", " no "))
         if target and target in names:
             options.append(item)
     if not options or re.search(r"\b(?:tudo|todos|todas)\b", q):
@@ -213,6 +216,33 @@ def answer_waiting(q, waiting, terminal, cameras, entities, enabled):
         ]
         if len(found) == 1:
             return Decision("action", question=q, entity=found[0], on=extra)
+    return None
+
+
+PANEL = Terminal(id="painel", name="Painel", entities=True, actions=True)
+
+
+def panel(question, entities, enabled, waiting):
+    """Ordem ou consulta de aparelho feita no painel. None: é uma pergunta comum, vai para o modelo."""
+    q = norm(question)
+    if waiting and (found := answer_waiting(q, waiting, PANEL, [], entities, enabled)):
+        return found
+    if FORBIDDEN.match(q):
+        return Decision("say", "Portas, portões, fechaduras e alarmes estão fora do meu alcance.", refused=True)
+    if m := SWITCH.match(q):
+        usable = [e for e in entities if e.actions]
+        if not usable:
+            return Decision("say", "Ainda não estou ligado a nenhum aparelho da casa. Cadastre um em Automação.", refused=True)
+        if not enabled:
+            return Decision("say", "Ligar e desligar está desativado. Ative a permissão em Assistente.", refused=True)
+        found = resolve_action(q, PANEL, entities, enabled, not m.group(1).startswith(OFF), question)
+        if found.refused:
+            found.speech = f"Não encontrei esse aparelho. Posso controlar: {choices(usable).replace(' ou ', ' e ')}."
+        return found
+    if STATE.search(q) and (found := pick(entities, q)):
+        if len(found) > 1:
+            return Decision("say", f"Qual deles: {choices(found)}? Repita com o nome.")
+        return Decision("state", entity=found[0])
     return None
 
 

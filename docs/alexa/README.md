@@ -46,7 +46,10 @@ Os nomes dos botões podem mudar um pouco, pois são da Amazon.
 
 ## 3. Publicar o site
 
-Siga os **passos 2 a 5** de [Publicar na KingHost](../kinghost/README.md#2-criar-a-aplicação-na-kinghost). Você vai precisar do
+**Na VPS**, siga [Ponte em Docker](../kinghost/docker.md#na-vps) e, no resto deste guia, troque `https://nazaap.com/domus` pelo
+endereço dela.
+
+**Na KingHost**, siga os **passos 2 a 5** de [Publicar na KingHost](../kinghost/README.md#2-criar-a-aplicação-na-kinghost). Você vai precisar do
 Skill ID. No fim, guarde a linha `RELAY_TOKEN=...`, que é uma senha.
 
 ✅ *Confira:* `https://nazaap.com/domus/` mostra "Domus no ar.".
@@ -83,8 +86,8 @@ Skill ID. No fim, guarde a linha `RELAY_TOKEN=...`, que é uma senha.
    python manage.py aparelhos --autorizar CODIGO_DE_64_CARACTERES
    ```
 
-3. No painel, em **Terminais**, cadastre o mesmo código com o tipo **Echo original (skill)**. Marque **Perguntas gerais** e, se
-   quiser, **Consultar câmera** e a câmera permitida.
+3. No painel, em **Terminais**, cadastre o mesmo código com o tipo **Echo original (skill)**. Marque **Perguntas gerais**. Se a IA for o
+   Gemini, marque **Permitir que este terminal use o Gemini**. Se quiser, marque também **Consultar câmera** e a câmera permitida.
 
 ✅ *Confira:* "Alexa, abrir Central Domus" responde "Domus pronto". Depois da primeira pergunta, todas as etapas em **Ajuda** ficam
 com ✓.

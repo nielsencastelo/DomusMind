@@ -14,5 +14,7 @@ Verificação: `bash tests/run_wsl.sh` e `bash tests/kinghost/implantacao.sh`, n
 | Senha em `X-Domus-Token`, não em `Authorization` | O Apache costuma descartar o segundo | `views.py:_casa` · `test_home_password` |
 | A decisão final sobre câmera e terminal é do Studio | O site não conhece as permissões | `test_completo.py` |
 | Logs sem pergunta, resposta ou código do aparelho | Privacidade | `views.py`, `relay_agent.py` |
+| `/alexa/` nunca aceita pedido sem assinatura, nem em teste; `simular` é só linha de comando | O endereço é público | `simular.py` · `test_forged_requests`, `test_simulated_question` |
+| `.env` fora da imagem Docker | Não vazar senhas | `kinghost/.dockerignore` |
 | O agente informa ao Studio só o estado (`ok`, `refused`, `offline`), com `VOICE_TOKEN` | O painel mostra a conexão sem expor endereço nem conteúdo | `relay_agent.py:tell`, `server.py:relay_state` · `test_relay_state_and_alexa_steps` |
 | Resposta em menos de 8 s | Limite da Alexa | `ESPERA` · `test_completo.py` |

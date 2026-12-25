@@ -1,5 +1,21 @@
 # Decisões
 
+## 25/12/2026 · Ponte também em Docker
+
+Origem: pedido do usuário, que tem KingHost (sem contêiner) e uma VPS.
+
+| Decisão | Por quê |
+|---|---|
+| Mesmo código Django nos três lugares; muda só a entrada (`domus.wsgi` ou `wsgi_docker.py`) | Um só lugar para corrigir |
+| Caddy na VPS | Obtém e renova o certificado sozinho |
+| Um processo com 16 threads | Cada fala ocupa uma thread por até 5,5 s |
+| Comando `simular`, só pelo terminal do servidor | Testa o caminho sem Alexa e sem abrir exceção na assinatura |
+| Agente aceita `http://host.docker.internal` | É a própria máquina; qualquer outro endereço segue exigindo HTTPS |
+
+**Verificado:** `test_simulated_question`; contêiner atrás do Caddy com HTTPS local; cadeia ponte, agente, Studio e Gemini reais,
+em Docker, com respostas em cerca de 1,8 s. **Pendente** 🔴: `vps.sh` só foi conferido por sintaxe; falta executá-lo na VPS, com
+domínio e certificado reais.
+
 ## 24/12/2026 · Site próprio no lugar de Lambda e túnel
 
 Origem: pedido do usuário, que já hospeda sistemas Django na KingHost. O padrão de pastas veio desses sistemas.

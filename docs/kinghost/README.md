@@ -1,5 +1,7 @@
 # Alexa pela KingHost
 
+> Prefere Docker, na VPS ou neste computador? Veja [docker.md](docker.md).
+>
 > Quer só configurar e usar? Comece pelo [guia da Alexa](../alexa/README.md), que chama os passos desta página na hora certa.
 
 Um site pequeno em Django recebe a skill da Alexa e troca texto com o computador de casa. Substitui a AWS Lambda e o túnel da
@@ -21,6 +23,7 @@ texto. Fotos, senha da câmera e chaves de IA não saem de casa.
 | Documento | Conteúdo |
 |---|---|
 | [nao-quebrar.md](nao-quebrar.md) | Invariantes; ler antes de mexer |
+| [docker.md](docker.md) | Ponte em contêiner: neste computador ou na VPS |
 | [decisoes.md](decisoes.md) | Por que é assim |
 
 | Código | Papel |

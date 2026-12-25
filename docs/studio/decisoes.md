@@ -1,5 +1,23 @@
 # Decisões
 
+## 25/12/2026 · Conversa por voz com o Gemini
+
+Origem: pedido do usuário para uma apresentação, com webcam, microfone da câmera e voz natural.
+
+| Decisão | Por quê |
+|---|---|
+| Turnos: ouvir, transcrever, perguntar e falar | Usa as mesmas rotas e permissões; mostra na tela o que foi entendido |
+| Silêncio detectado no navegador | Nada vai ao Google enquanto ninguém fala |
+| Microfone fechado para gravação enquanto o Domus fala | Ele não responde a si mesmo |
+| Voz transmitida em pedaços | Primeiro som em cerca de 0,6 s; a resposta inteira levava mais de 4 s |
+| `gemini-3.5-flash-lite` para transcrever; o modelo de conversa é escolhido no painel | O Lite transcreve em cerca de 1,5 s. A instalação do usuário usa `gemini-3.6-flash`, a pedido |
+| Raciocínio mínimo nos modelos Flash 3, só na conversa | Com o `gemini-3.6-flash`, caiu de 2–4,5 s para cerca de 1 s; `test_talk_thinks_less` |
+| Prefere o microfone da webcam em uso | É o que o usuário espera; a lista permite trocar |
+| Falha da voz do Gemini cai na do navegador, com aviso | A resposta não se perde |
+
+**Verificado:** `test_talk_speech_and_hearing`, `check_panel.py` e conversa com o Gemini real, usando fala e câmera sintéticas:
+cerca de 5 s entre o fim da pergunta e a resposta falada.
+
 ## 24/12/2026 · Primeiro uso, Ajuda e estado da Alexa
 
 Origem: pedido de melhorias e de um guia da Alexa. No teste real, a instalação nova falhava porque `gemma3:4b` não estava

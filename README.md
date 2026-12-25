@@ -36,7 +36,8 @@ The repository holds two applications that run independently:
 - **Local AI first.** Text and vision through Ollama. Gemini is optional, and sending images to it requires explicit permission.
 - **Strict local mode.** Blocks the Studio's own outbound internet requests.
 - **On-demand vision.** Hikvision and other RTSP cameras, plus the browser webcam. One frame per question.
-- **Voice, three ways.** Alexa skill, Home Assistant Assist agent, or dictation in the panel.
+- **Hands-free conversation.** Talk to the panel: it listens, looks through the webcam and answers with a natural voice (Gemini API).
+- **Voice elsewhere.** Alexa skill or Home Assistant Assist agent.
 - **Per-terminal permissions.** Each voice device has its own cameras, rights and instant revocation.
 - **Predictable actions.** Cameras and devices are chosen by fixed rules, not by the model. Text inside an image cannot trigger anything.
 - **Encrypted settings.** Credentials are encrypted at rest; upgrades keep an encrypted backup for rollback.
@@ -99,7 +100,8 @@ The panel is in Portuguese. The complete walkthrough, including upgrades from 1.
 
 | Route | What you need | Guide |
 | --- | --- | --- |
-| Alexa through your own hosting | Any Python host with HTTPS. Written for KingHost | [docs/alexa](docs/alexa/README.md) |
+| In the panel | A Gemini API key and a microphone | [conversa.md](docs/studio/conversa.md) |
+| Alexa through your own server | A VPS with Docker, or a Python host such as KingHost | [docs/alexa](docs/alexa/README.md) |
 | Alexa through AWS Lambda | AWS account and a protected tunnel | [ALEXA.md](docs/voice-1.1/ALEXA.md) |
 | Home Assistant Assist | Home Assistant; tested with 2026.10.4 | [INSTALACAO_HA.md](docs/voice-1.1/INSTALACAO_HA.md) |
 

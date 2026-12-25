@@ -1,0 +1,41 @@
+# Conversar por voz no painel
+
+O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa a API do Gemini.
+
+## Antes, uma única vez
+
+1. Docker Desktop aberto. Execute `./INICIAR.ps1` e entre com o `ADMIN_TOKEN` de `studio/.env`.
+2. Em **Assistente**: escolha Gemini em Texto, em Visão e em Voz do painel; preencha a chave; marque **Permitir envio do quadro
+   ao Gemini**; deixe o **Modo local estrito** desmarcado. Salve.
+
+## Roteiro de apresentação
+
+1. Feche Teams, Zoom e OBS, que podem prender a câmera. Use Chrome ou Edge em <http://localhost:8787>.
+2. Em **Central**, clique em **Conversar por voz** e permita câmera e microfone.
+3. Confira a webcam e o microfone nas duas listas. A barra ao lado do botão mexe quando você fala.
+4. Espere "Ouvindo… pode falar". Fale e faça uma pausa: um segundo de silêncio encerra a sua vez.
+
+| Diga | Mostra |
+|---|---|
+| "O que você está vendo?" | visão |
+| Mostre um objeto: "O que eu tenho na mão?" | foto nova a cada pergunta |
+| "E de que cor é?" | memória da conversa |
+| "Por que o céu é azul?" | pergunta geral, sem falar da imagem |
+| "Encerrar conversa" | sai e desliga o microfone |
+
+## Problemas
+
+| Sintoma | O que fazer |
+|---|---|
+| Não sai de "Ouvindo" | outro microfone na lista; permissão no cadeado do navegador |
+| Entende errado ou responde sozinho | aproxime o microfone; abaixe o volume das caixas; reduza o ruído da sala |
+| Voz robótica | a voz do Gemini falhou e entrou a do navegador; o aviso diz o motivo |
+| "Modo local estrito" | desmarque em **Assistente** |
+| Erro 429 | cota da chave Gemini; espere ou use outra chave |
+| Sem internet | não funciona; em **Assistente**, volte Texto e Visão para Ollama e use o teclado |
+
+## Privacidade e custo
+
+- A cada pergunta, a gravação vai ao Google. Se a webcam estiver marcada, vai também uma foto. O painel não grava nada em disco.
+- Avise quem estiver na sala. O uso é cobrado ou descontado da cota da chave.
+- Nada é enviado enquanto ninguém fala.

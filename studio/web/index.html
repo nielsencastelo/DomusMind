@@ -251,7 +251,7 @@
     <main class="screen" data-view="automation" hidden>
       <div class="eyebrow">AUTOMAÇÃO</div>
       <h1>Dispositivos permitidos</h1>
-      <p>Os Sonoff continuam na Alexa. Aqui entram só as entidades do Home Assistant que o Domus pode consultar.</p>
+      <p>O Domus controla os aparelhos pelo Home Assistant, inclusive Sonoff. Só alcança os que você autorizar aqui. Eles continuam funcionando na Alexa. O passo a passo está em docs/studio/aparelhos.md.</p>
       <section class="fields">
         <label>Token do Home Assistant<input form="options" name="ha_token" type="password" autocomplete="new-password" /></label>
         <label>Entidade do botão Estado no HA<input form="options" name="entity" placeholder="switch.luz_escritorio" /></label>
@@ -259,7 +259,8 @@
       </section>
       <div id="entities" class="cards"></div>
       <section>
-        <h2>Autorizar entidade</h2>
+        <div class="line"><h2>Autorizar aparelho</h2><button id="findDevices" type="button">Buscar no Home Assistant</button></div>
+        <div id="foundDevices" class="cards"></div>
         <form id="entityForm" class="fields">
           <label>Entidade<input name="entity_id" required placeholder="input_boolean.teste" /></label><label>Nome falado<input name="name" required maxlength="60" /></label>
           <label>Cômodo<input name="room" maxlength="60" /></label>
@@ -271,6 +272,8 @@
     <main class="screen" data-view="help" hidden>
       <div class="eyebrow">AJUDA</div><h1>Como usar o Domus</h1>
       <section>
+        <h2>Conversar aqui no painel</h2>
+        <p>Em <b>Central</b>, clique em <b>Conversar por voz</b>, espere “Ouvindo” e fale. O Domus responde quando você para de falar. Para sair, diga “encerrar conversa”. Precisa da voz do Gemini, em <b>Assistente</b>: o áudio, e a foto se a webcam estiver marcada, vão ao Google.</p>
         <h2>Falar pela Alexa</h2>
         <p>Diga <b>“Alexa, abrir Central Domus”</b>, espere a resposta e faça o pedido.</p>
         <div class="scroll"><table class="say">

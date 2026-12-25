@@ -439,9 +439,13 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
                 parts.append(
                     {"inline_data": {"mime_type": "image/jpeg", "data": image}}
                 )
+            body = {"contents": [{"parts": parts}]}
+            if talk and re.match(r"gemini-3[.\d]*-flash", model):
+                # Na conversa falada, o raciocínio padrão do Flash 3 somava até 3 s de silêncio.
+                body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": "minimal"}}
             d = await request(
                 GOOGLE + "/" + model + ":generateContent",
-                {"contents": [{"parts": parts}]},
+                body,
                 {"x-goog-api-key": c.gemini},
             )
             answers = d.get("candidates") or [{}]
@@ -505,6 +509,23 @@ class Question(BaseModel):
     talk: bool = False
 
 
+async def panel_device(q):
+    """Liga, desliga ou consulta um aparelho cadastrado. Regras fixas: o modelo e a imagem não participam."""
+    ctx = context("painel", q.session)
+    found = policy.panel(q.question, cfg.entities, cfg.allow_actions, ctx.pop("waiting", None))
+    if not found:
+        return None
+    if found.waiting:
+        ctx["waiting"] = found.waiting
+    speech = found.speech
+    if found.kind == "action":
+        _, speech = await switch(cfg, found.entity, found.on)
+    elif found.kind == "state":
+        state = await ha_state(cfg, found.entity.entity_id)
+        speech = f"{found.entity.name}: {STATES.get(state, state)}."
+    return {"answer": speech, "model": "aparelhos", "provider": "casa"}
+
+
 @app.post("/ask", dependencies=[Depends(admin)])
 async def ask(q: Question):
     start = time.monotonic()
@@ -523,6 +544,8 @@ async def ask(q: Question):
             "model": d.get("provider_used", "DomusMind"),
             "provider": "LangGraph",
         }
+    elif device := await panel_device(q):
+        result = device
     else:
         image = None
         if q.image:
@@ -1345,6 +1368,24 @@ def get_entity(entity_id):
         if e.entity_id == entity_id:
             return e
     fail("Entidade não cadastrada.", 404)
+
+
+@app.get("/entities/found", dependencies=[Depends(admin)])
+async def entities_found():
+    """Luzes e interruptores do Home Assistant ainda não cadastrados, para escolher sem digitar."""
+    if not cfg.ha_token:
+        fail("Salve antes o token do Home Assistant.")
+    known = {e.entity_id for e in cfg.entities}
+    states = await request(HA + "/api/states", headers={"Authorization": "Bearer " + cfg.ha_token}, timeout=10)
+    return [
+        dict(
+            entity_id=x["entity_id"],
+            name=str(x.get("attributes", {}).get("friendly_name") or x["entity_id"])[:60],
+            state=STATES.get(x.get("state"), str(x.get("state"))[:30]),
+        )
+        for x in states
+        if x["entity_id"].split(".")[0] in policy.SWITCHABLE and x["entity_id"] not in known
+    ][:100]
 
 
 @app.get("/entities/{entity_id}/state", dependencies=[Depends(admin)])

@@ -297,7 +297,7 @@ class V2(unittest.TestCase):
         s.relay.clear()
 
     def test_talk_speech_and_hearing(self):
-        import base64
+        import base64, json
         wav = base64.b64encode(b"RIFF" + b"\0" * 100).decode()
         part = lambda p: self.set_gemini(httpx.Response(200, json={"candidates": [{"content": {"parts": [p]}}]}))
         self.set(gemini="k")
@@ -325,6 +325,37 @@ class V2(unittest.TestCase):
         for q, image in (("primeira", s.synthetic()), ("segunda", "")):
             self.assertEqual(self.ui.post("/ask", json=dict(question=q, image=image, talk=True)).status_code, 200)
         self.assertIn("primeira", self.net.calls[-1][2]["contents"][0]["parts"][0]["text"])  # lembra da pergunta com imagem
+
+    def test_panel_controls_registered_devices(self):
+        ask = lambda q, **k: self.ui.post("/ask", json=dict(question=q, talk=True, **k)).json()["answer"]
+        services = lambda: self.net.paths("/api/services/")
+        self.set(ha_token="h")
+        self.assertIn("nenhum aparelho", ask("Ligue a luz"))
+        self.assertEqual([x["entity_id"] for x in self.ui.get("/entities/found").json()], ["light.luz"])
+        luz = dict(entity_id="switch.sonoff_1", name="Luz", room="Escritório", actions=True)
+        so_ver = dict(entity_id="switch.freezer", name="Freezer", actions=False)
+        self.set(ha_token="h", entities=[luz, so_ver])
+        self.assertIn("desativado", ask("Ligue a luz"))
+        self.set(ha_token="h", entities=[luz, so_ver], allow_actions=True)
+        for q in ("Domus, você pode ligar a luz do escritório pra mim, por favor?", "Acende a luz.", "liga a luz escritório"):
+            self.net.states.clear()
+            self.assertIn("Luz: ligado", ask(q, image=s.synthetic()), q)
+        self.assertIn("Luz: desligado", ask("Apaga a luz"))
+        self.assertEqual(len(services()), 4)
+        self.assertIn("Posso controlar: Luz", ask("Desligue o freezer"))
+        self.assertIn("Não encontrei", ask("Ligue a luz da cozinha"))
+        self.assertIn("fora do meu alcance", ask("Abra o portão"))
+        self.assertIn("desligado", ask("A luz está ligada?"))
+        self.assertEqual(ask("Quem inventou a luz elétrica?"), self.net.text)
+        self.net.text = "Ligue a luz"  # o que o modelo diz nunca aciona
+        ask("O que está escrito na imagem?", image=s.synthetic())
+        self.assertEqual(len(services()), 4)
+
+    def test_talk_thinks_less(self):
+        for model, talk, less in (("gemini-3.6-flash", True, True), ("gemini-3.6-flash", False, False), ("gemini-2.5-flash", True, False)):
+            self.set(gemini="k", text="gemini", cloud=model)
+            self.assertEqual(self.ui.post("/ask", json=dict(question="oi", talk=talk)).status_code, 200)
+            self.assertEqual("generationConfig" in self.net.calls[-1][2], less)
 
     def set_gemini(self, response):
         self.net.gemini = lambda body: response

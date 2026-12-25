@@ -58,6 +58,11 @@ class Net:
             if not self.stuck:
                 self.states[body["entity_id"]] = path.rsplit("_", 1)[1]
             return httpx.Response(200, json=[])
+        if path == "/api/states":
+            return httpx.Response(200, json=[
+                dict(entity_id="light.luz", state="off", attributes=dict(friendly_name="Luz")),
+                dict(entity_id="sensor.temperatura", state="20"),
+            ])
         if path.startswith("/api/states/"):
             return httpx.Response(
                 200, json={"state": self.states.get(path.rsplit("/", 1)[1], "off")}

@@ -777,7 +777,27 @@ task("cameraForm", async () => {
 task("entityForm", async () => {
   render(await api("/entities", values(el("entityForm"))));
   el("entityForm").reset();
+  el("foundDevices").replaceChildren();
+  notice(config.allow_actions ? "Aparelho autorizado." : "Autorizado. Para ligar e desligar, ative também a permissão em Assistente.");
 }, "onsubmit");
+task("findDevices", async () => {
+  const found = await api("/entities/found");
+  el("foundDevices").replaceChildren(
+    ...found.map((d) =>
+      card(d.name, d.state, false, [d.entity_id], [
+        button("Escolher", () => {
+          const f = el("entityForm").elements;
+          f.entity_id.value = d.entity_id;
+          f.name.value = d.name;
+          f.actions.checked = true;
+          el("entityForm").scrollIntoView({ block: "center" });
+          f.name.focus();
+        }),
+      ]),
+    ),
+  );
+  if (!found.length) notice("Nenhuma luz ou tomada nova no Home Assistant.");
+});
 for (const [id, provider] of [["compareLocal", "ollama"], ["compareCloud", "gemini"]])
   task(id, async () => {
     if (provider === "gemini" && !confirm("A imagem desenhada será enviada ao Google e pode ter custo. Continuar?")) return;
