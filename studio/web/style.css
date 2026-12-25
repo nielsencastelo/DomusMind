@@ -534,3 +534,10 @@ td {
 #start {
   margin-bottom: 22px;
 }
+
+#faces { overflow-wrap: anywhere; }
+#faces .check { display: flex; align-items: center; gap: .6rem; margin-block: .8rem; }
+#faces input[type=checkbox] { width: auto; flex: none; }
+#faces .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .8rem; }
+#faceVideo { width: min(100%, 32rem); border-radius: .6rem; }
+#faceList article { padding-block: .6rem; border-top: 1px solid currentColor; }

@@ -230,6 +230,35 @@
     <main class="screen" data-view="vision" hidden>
       <div class="eyebrow">VISÃO</div>
       <h1>Câmeras e comparação</h1>
+      <section id="faces" aria-labelledby="faceTitle">
+        <h2 tabindex="-1" id="faceTitle">Rostos</h2>
+        <p>O reconhecimento pode errar e nunca libera acesso. O Studio guarda assinaturas cifradas neste computador. Quem tem o token pode gerenciar todos os cadastros.</p>
+        <div id="faceSettings" hidden>
+          <label class="check"><input type="checkbox" id="faceOn" />Reconhecer rostos localmente</label>
+          <label class="check"><input type="checkbox" id="faceCloud" />Permitir enviar o nome reconhecido ao Google nas consultas ao Gemini</label>
+          <p>O envio da imagem na conversa depende do provedor de visão escolhido.</p>
+          <div id="faceList"></div>
+          <div class="buttons">
+            <button id="faceAdd">Cadastrar pessoa</button>
+            <button id="faceWipe">Apagar todos os rostos</button>
+          </div>
+        </div>
+        <form id="faceForm" hidden autocomplete="off">
+          <label>Nome da pessoa<input id="faceName" maxlength="40" required /></label>
+          <p>Cadastre apenas quem autorizou. Não cadastre visitantes ou menores sem autorização do responsável. As fotos de cadastro são processadas localmente e descartadas.</p>
+          <label class="check"><input id="faceConsent" type="checkbox" required />Autorizo o cadastro do meu rosto para reconhecimento local.</label>
+          <video id="faceVideo" playsinline autoplay muted hidden aria-label="Prévia da webcam"></video>
+          <div aria-live="polite"><span id="faceCount"></span> <span id="facePose"></span></div>
+          <div class="buttons">
+            <button type="button" id="faceStart">Abrir webcam</button>
+            <button type="button" id="faceSnap">Tirar foto</button>
+            <button id="faceSave">Salvar cadastro</button>
+            <button type="button" id="faceCancel">Cancelar cadastro</button>
+          </div>
+        </form>
+        <div id="faceStatus" role="status"></div>
+        <button id="faceRetry" hidden>Recarregar rostos</button>
+      </section>
       <section>
         <h2>Câmera principal, Hikvision</h2>
         <div class="fields">
@@ -338,5 +367,6 @@
     <div id="toast" hidden role="alert"></div>
     <script src="/assets/i18n.js"></script>
     <script src="/assets/ui.js"></script>
+    <script src="/assets/faces.js"></script>
   </body>
 </html>

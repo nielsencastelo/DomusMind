@@ -17,6 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "studio"))
 import testkit as k
+import faces
+from test_faces import Fake, face, vec, ANA
 import httpx
 import uvicorn
 from playwright.sync_api import sync_playwright
@@ -28,6 +30,8 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 s, net = k.s, k.Net()
 k.reset(k.config(host="192.168.0.9", username="u", password="p"))
+engine = Fake()
+s.book = faces.Book(s.DATA / "faces.bin", s.vault, engine)
 net.patch().start()
 s.unknown("9" * 32, "assist")
 server = uvicorn.Server(uvicorn.Config(s.app, log_level="error"))
@@ -85,6 +89,76 @@ LEFTOVER = """() => [...document.querySelectorAll('.screen:not([hidden]) *, head
   .filter((x) => LANG !== 'es-ES' || /[ãõç]|\\b(não|você|em|uma|da|ainda)\\b/i.test(x))"""
 
 
+def check_faces(page, name):
+    def start():
+        check(not page.is_checked("#faceConsent") and page.is_disabled("#faceStart"), f"{name}: autorização em branco")
+        page.fill("#faceName", "Ana")
+        page.check("#faceConsent")
+        page.click("#faceStart")
+        wait(page, "faceVideo.videoWidth > 0")
+        page.evaluate("window.ftrack = faceVideo.srcObject.getVideoTracks()[0]")
+
+    def save():
+        for n in range(1, 4):
+            page.click("#faceSnap")
+            wait(page, f"faceCount.textContent.startsWith('{n} /')")
+        page.click("#faceSave")
+        wait(page, "faceList.textContent.includes('Ana')")
+        check(page.evaluate("ftrack.readyState === 'ended' && !faceName.value && !faceConsent.checked"),
+              f"{name}: cadastro libera câmera e formulário")
+
+    engine.queue = [[]] + [[face(vec(ANA))] for _ in range(25)]
+    page.click("[data-go=desk]")
+    page.uncheck("#talk")
+    page.fill("#question", "cadastre meu rosto")
+    page.click("#send")
+    page.wait_for_selector("#faceOn")
+    check(page.is_disabled("#faceAdd") and not page.is_checked("#faceCloud"), f"{name}: pedido só abre a tela")
+    page.check("#faceOn")
+    page.click("#faceAdd")
+    start()
+    page.click("#faceSnap")
+    wait(page, "faceStatus.textContent.includes('Não encontrei')")
+    check(page.is_disabled("#faceSave") and page.inner_text("#faceCount").startswith("0"), f"{name}: recusa explica e não conta")
+    save()
+    page.click("[data-go=desk]")
+    page.click("#usb")
+    page.click("#capture")
+    wait(page, "document.querySelector('#video').videoWidth > 0")
+    page.click("#capture")
+    page.wait_for_selector("#still:not([hidden])")
+    page.fill("#question", "quem sou eu?")
+    page.click("#send")
+    wait(page, "feed.textContent.includes('Parece ser Ana')")
+    check(page.evaluate("!JSON.stringify(localStorage).includes('Ana')"), f"{name}: reconhecimento sem nome persistido no navegador")
+    page.click("[data-go=vision]")
+    page.click("#faceList button:has-text('Renomear')")
+    wait(page, "faceList.textContent.includes('Aninha')")
+    page.click("#faceList button:has-text('Refazer')")
+    start()
+    save()
+    page.click("#faceAdd")
+    start()
+    page.click("#faceCancel")
+    check(page.evaluate("ftrack.readyState === 'ended'"), f"{name}: cancelar libera câmera")
+    page.click("#faceAdd")
+    start()
+    page.click("[data-go=desk]")
+    check(page.evaluate("ftrack.readyState === 'ended' && !faceList.textContent"), f"{name}: navegar libera câmera e lista")
+    page.click("[data-go=vision]")
+    page.uncheck("#faceOn")
+    wait(page, "faceOn.disabled === false && !faceOn.checked && faceAdd.disabled")
+    page.click("#faceList button:has-text('Apagar')")
+    wait(page, "faceList.textContent.includes('Nenhuma')")
+    page.check("#faceOn")
+    page.click("#faceAdd")
+    start()
+    save()
+    page.click("#faceWipe")
+    wait(page, "!faceOn.checked && faceList.textContent.includes('Nenhuma')")
+    check(not s.book.enabled, f"{name}: apagar todos desliga o recurso")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
                                                        f"--use-file-for-fake-audio-capture={mic}"])
@@ -93,7 +167,7 @@ with sync_playwright() as p:
         page, errors = ctx.new_page(), []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-        page.on("dialog", lambda d: d.accept())
+        page.on("dialog", lambda d: d.accept("Aninha") if d.type == "prompt" else d.accept())
         net.missing = ("gemma3:4b",) if name == "desktop" else ()
         if name == "desktop":  # como o INICIAR abre
             page.goto(f"http://127.0.0.1:{PORT}/#token={s.ADMIN}")
@@ -206,6 +280,7 @@ with sync_playwright() as p:
                     left.append(f"{view}: rolagem {wide}px")
                 page.screenshot(path=str(out / f"{name}-{view}-{language}.png"), full_page=True)
             check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
+        check_faces(page, name)
         check(not errors, f"{name}: sem erro no console {errors[:3]}")
         ctx.close()
     browser.close()

@@ -31,7 +31,7 @@ async function api(path, data, method) {
   if (method) opt.method = method;
   const res = await fetch(path, opt);
   const j = await res.json();
-  if (!res.ok) throw Error(t(j.detail || "Serviço indisponível"));
+  if (!res.ok) throw Object.assign(Error(t(typeof j.detail === "string" ? j.detail : "Serviço indisponível")), {status: res.status, code: j.code});
   return j;
 }
 function task(id, fn, event = "onclick") {
@@ -296,10 +296,13 @@ async function webcam() {
     throw Error("Abra em localhost ou HTTPS para acessar a webcam.");
   const id = el("devices").value;
   reset();
-  stream = await navigator.mediaDevices.getUserMedia({
+  const view = facePanel.revision();
+  const media = await navigator.mediaDevices.getUserMedia({
     video: { width: { ideal: 1280 }, height: { ideal: 720 }, ...(id && { deviceId: { exact: id } }) },
     audio: false,
   });
+  if (view !== facePanel.revision()) return media.getTracks().forEach(track => track.stop());
+  stream = media;
   const v = el("video");
   v.srcObject = stream;
   v.hidden = false;
@@ -308,6 +311,7 @@ async function webcam() {
   const cams = (await navigator.mediaDevices.enumerateDevices()).filter(
     (x) => x.kind === "videoinput",
   );
+  if (media !== stream) return;
   el("devices").replaceChildren(
     ...cams.map((c) => new Option(c.label, c.deviceId)),
   );
@@ -374,6 +378,7 @@ async function ask() {
   );
   const loading = bubble("Domus", t("Consultando…"));
   try {
+    const view = facePanel.revision();
     const r = await api("/ask", {
       question: q,
       image: mode === "image" ? picture : "",
@@ -381,9 +386,11 @@ async function ask() {
       readonly: mode === "query",
       session,
     });
-    bubble(r.provider + " · " + r.model + " · " + r.seconds + " s", r.answer);
+    if (view !== facePanel.revision()) return;
+    facePanel.reply(r);
     el("question").value = "";
-    if (el("talk").checked) say(r.answer);
+    if (el("talk").checked) await facePanel.speak(r);
+    if (view === facePanel.revision()) facePanel.open(r);
   } finally {
     loading.remove();
     busy = false;
@@ -546,11 +553,16 @@ async function record(alive, patience) {
   if (!spoke || !alive()) return "";
   return wav16(new Blob(parts, { type: rec.mimeType }), Math.max(0, (spoke - began) / 1000 - 0.5));
 }
-function browserVoice(text) {
+function browserVoice(text, localOnly = false) {
   return new Promise((done) => {
     if (!window.speechSynthesis) return done();
     const s = new SpeechSynthesisUtterance(text);
     s.lang = config.language || "pt-BR";
+    if (localOnly) {
+      const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.slice(0, 2) === s.lang.slice(0, 2));
+      if (!voice) return done();
+      s.voice = voice;
+    }
     s.onend = s.onerror = hush = done;
     speechSynthesis.cancel();
     speechSynthesis.speak(s);
@@ -648,9 +660,10 @@ async function talkLoop(id) {
       state("Pensando…");
       const r = await api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, session });
       if (!on()) return;
-      bubble(r.provider + " · " + r.model + " · " + r.seconds + " s", r.answer);
+      facePanel.reply(r);
       state("Falando…");
-      await say(r.answer);
+      await facePanel.speak(r);
+      if (on()) facePanel.open(r);
       errors = 0;
     } catch (err) {
       if (!on()) return;
@@ -904,7 +917,9 @@ for (const b of document.querySelectorAll("[data-go]"))
   b.onclick = async () => {
     for (const x of document.querySelectorAll("[data-go]")) x.classList.toggle("on", x === b);
     for (const m of document.querySelectorAll(".screen")) m.hidden = m.dataset.view !== b.dataset.go;
-    if (b.dataset.go !== "desk") talkEnd(), closeStream(), refresh();
+    facePanel.leave();
+    if (b.dataset.go !== "desk") talkEnd(), reset(), refresh();
+    if (b.dataset.go === "vision") facePanel.enter();
     try {
       if (b.dataset.go === "terminals" || b.dataset.go === "vision") render(await api("/registry"));
       if (b.dataset.go === "help") await setup();
