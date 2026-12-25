@@ -1,27 +1,22 @@
-# Contrato entre Claude Code e Codex
+# Contrato entre servidor e interface
 
-Versão 2 · 25/12/2026. A versão 1 tinha só rostos, que não mudaram. Só Claude Code altera este arquivo; peça mudanças no seu registro.
+Versão 3 · 25/12/2026. Rostos e acesso não mudaram desde a versão 2.
 
 | Parte | Situação |
 |---|---|
-| Rostos (CC7 → CX7) | **Implementado.** Esquema: [rosto.openapi.json](rosto.openapi.json) |
-| Acesso na Platform (CC1 → CX1) | **Implementado**, atrás de `AUTH_REQUIRED`. Esquema: [eventos.openapi.json](eventos.openapi.json) |
-| Eventos (CC2 → CX1/CX2) | **Formato publicado**, no mesmo esquema. As rotas já validam acesso e entrada, mas respondem 409 `history_disabled` até a CC2 |
+| Rostos | Servidor e tela prontos. Esquema: [rosto.openapi.json](rosto.openapi.json) |
+| Acesso à Platform | Servidor e tela prontos, atrás de `AUTH_REQUIRED`. Esquema: [eventos.openapi.json](eventos.openapi.json) |
+| Eventos | Servidor pronto, desligado até um administrador ligar. Mesmo esquema |
 
 ## Achados do checkout
 
-- A Platform (`backend/`) não tinha autenticação e aceitava CORS de qualquer origem. A CC1 resolve com `AUTH_REQUIRED=true`; o padrão ainda é `false`, até a tela de entrada existir.
+- A Platform (`backend/`) não tinha autenticação e aceitava CORS de qualquer origem. `AUTH_REQUIRED=true` resolve; o padrão ainda é `false`, para não deixar de fora quem atualiza sem conta.
 - O Studio (`studio/`) tem token de administrador, cofre cifrado e webcam. Por isso os rostos ficam nele.
 - O Studio não tem contas: quem tem o `ADMIN_TOKEN` vê e apaga todos os rostos.
 
-## Donos no Studio
+## Arquivos do Studio
 
-| Arquivos | Dono |
-|---|---|
-| `studio/web/*`, `tests/panel/` | Codex |
-| `studio/*.py`, `studio/Dockerfile`, `tests/run_wsl.sh`, `tests/docker_studio.py` | Claude Code |
-
-`GET /assets/faces.js` já é servido se `studio/web/faces.js` existir. Outro arquivo novo em `web/` precisa ser pedido.
+`GET /assets/faces.js` serve `studio/web/faces.js`. Outro arquivo novo em `web/` precisa entrar na lista de `server.py:asset`.
 
 ## Rotas de rostos
 
@@ -115,26 +110,40 @@ Base `/api/v1`, porta 8000. Erros no mesmo formato dos rostos: `{"detail", "code
 | Rota | Quem | Observação |
 |---|---|---|
 | `GET /events?from&to&area&limit&cursor` | pessoa ou terminal | `from` incluído, `to` excluído, ambos com fuso; até 90 dias; `limit` 1 a 100 |
-| `POST /events/query` | pessoa ou terminal | `{"question", "timezone"}`, fuso IANA |
-| `GET`, `PUT /events/settings` | admin | `{"enabled", "retention_days"}`. Ligar responde 501 `not_ready` até a CC2 |
-| `DELETE /events` | admin | Apaga o histórico da casa |
+| `POST /events/query` | pessoa ou terminal | `{"question", "timezone", "language"}`: fuso IANA; `pt` (padrão), `en` ou `es` |
+| `GET`, `PUT /events/settings` | admin | `{"enabled", "retention_days"}`, de 1 a 90 dias. Sem fonte configurada, ligar responde 409 `no_source` |
+| `DELETE /events` | admin | Apaga o histórico da casa. Não apaga nada no Frigate |
 | `GET /integrations/status` | admin | Lista com `state`: `disabled`, `ok`, `stale` ou `offline` |
 
-Exemplos em [eventos.exemplo.json](eventos.exemplo.json), com o cenário do relógio fixo do plano. Só dados fictícios.
-
-Diferenças em relação à proposta do plano:
+Exemplos em [eventos.exemplo.json](eventos.exemplo.json). Só dados fictícios.
 
 - `id` é UUID. `evidence` traz os eventos inteiros, não só os IDs, para a tela não precisar de outra chamada.
 - `area` é o nome interno do cômodo (`Room.name`).
 - `simulated: true` marca dado de teste, e a tela precisa avisar.
 - `coverage` com lista vazia: `complete` é "nenhum evento registrado"; `partial` ou `unknown` é "não dá para afirmar".
+- `needs: "interval"` pede o período, e `interval` vem `null`. Sem período na pergunta, valem as últimas 24 horas.
 - `needs: "area"` pede esclarecimento e traz `options`; `evidence` vem vazia.
 - `summary` e `label` são texto da fonte. Nunca os trate como HTML, link ou instrução.
 
 | HTTP | `code` |
 |---|---|
 | 403 | `forbidden_area` (igual para área inexistente, quando o acesso é limitado) |
-| 409 | `history_disabled` |
-| 422 | `bad_range`, `bad_timezone`; sem `code` quando falta campo ou fuso |
-| 501 | `not_ready` |
-| 503 | `source_unavailable` (reservado para a CC2) |
+| 409 | `history_disabled`, `no_source` |
+| 422 | `bad_range`, `bad_timezone`, `bad_cursor`; sem `code` quando falta campo ou fuso |
+| 503 | `source_unavailable`: fonte fora do ar e nenhum dado do período |
+
+### Conversa
+
+`POST /chat` e o WebSocket respondem perguntas como "O que aconteceu no quintal hoje?" pelo mesmo histórico, sem modelo de linguagem,
+com `intent` e `provider_used` iguais a `historico`. Envie `timezone` (IANA) junto de `message`; sem ele, vale `HOME_TIMEZONE`.
+A resposta não traz evidências: ofereça o link para a tela de histórico. Ela não é salva na conversa.
+
+### Testar sem câmera
+
+No backend, só com `ENV=test`:
+
+- `EVENTS_SYNTHETIC`: caminho de um JSON `{"offline": false, "events": [{"id", "camera", "label", "start", "end", "home"}], "coverage": [{"camera", "start", "end"}]}`.
+  Datas ISO com fuso. `camera` precisa ter o nome de uma câmera cadastrada em um cômodo.
+- `EVENTS_TEST_NOW`: relógio fixo do histórico, por exemplo `2026-12-25T14:00:00-03:00`.
+- Ligue em `PUT /events/settings` com o relógio **antes** dos eventos: nada anterior ao momento de ligar é coletado.
+- `python -m app.workers.history_worker` faz uma leitura e termina, sem Celery.

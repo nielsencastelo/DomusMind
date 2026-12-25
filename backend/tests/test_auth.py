@@ -1,4 +1,4 @@
-"""CC1: contas, sessões, terminais e permissão de cada rota."""
+"""Acesso: contas, sessões, terminais e permissão de cada rota."""
 
 import json
 import re
@@ -20,7 +20,7 @@ from app.api.v1 import auth, chat
 from app.core import database
 from app.core.settings import settings
 from app.main import create_app
-from app.models.db_models import AuthToken, Camera, Room, User
+from app.models.db_models import AuthToken, Camera, EventCoverage, EventRow, EventSourceState, HistorySetting, Room, User
 
 PASSWORD = "uma senha longa"
 SITE = "http://localhost:3000"
@@ -39,7 +39,7 @@ class Auth(unittest.IsolatedAsyncioTestCase):
         engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
         self.addAsyncCleanup(engine.dispose)
         async with engine.begin() as conn:
-            for t in (Room, Camera, User, AuthToken):
+            for t in (Room, Camera, User, AuthToken, HistorySetting, EventRow, EventCoverage, EventSourceState):
                 await conn.run_sync(t.__table__.create)
             await conn.exec_driver_sql(
                 "create table devices (id char(32), room_id char(32), name text, entity_id text, domain text, "
@@ -271,7 +271,8 @@ class Auth(unittest.IsolatedAsyncioTestCase):
         q = dict(question="O que aconteceu no quintal?", timezone="America/Fortaleza")
         self.assertEqual((await c.post("events/query", json=q)).json()["code"], "history_disabled")
         self.assertEqual((await c.post("events/query", json=dict(q, timezone="Marte"))).json()["code"], "bad_timezone")
-        self.assertEqual((await c.put("events/settings", json=dict(enabled=True, retention_days=7))).json()["code"], "not_ready")
+        r = await c.put("events/settings", json=dict(enabled=True, retention_days=7))
+        self.assertEqual((r.status_code, r.json()["code"]), (409, "no_source"))
         self.assertFalse((await c.get("events/settings")).json()["enabled"])
 
     async def test_examples_follow_the_contract(self):

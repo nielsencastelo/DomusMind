@@ -159,8 +159,38 @@ async def chat_query(payload: ChatRequest, request: Request):
     return await _chat_response(payload, query_graph, request)
 
 
+async def _history_answer(conn, message: str, tz: str | None) -> str | None:
+    """“O que aconteceu no quintal?” responde pelo histórico, por regras. Não vai ao modelo nem fica na conversa salva."""
+    from zoneinfo import ZoneInfo
+
+    from app.core.auth import identify
+    from app.core.database import AsyncSessionLocal
+    from app.core.errors import ApiError
+    from app.services import history
+    from app.services.history_query import history_language
+
+    lang = history_language(message)
+    if not lang:
+        return None
+    try:
+        who = conn.state.principal if settings.auth_required else await identify(conn)
+        if who is None:
+            return None
+        async with AsyncSessionLocal() as db:
+            found = await history.ask(db, who, message, ZoneInfo(tz or settings.home_timezone), lang, chat=True)
+        return found and found["answer"]
+    except ApiError as exc:
+        return exc.message if exc.code == "source_unavailable" else None
+    except Exception:
+        return None
+
+
 async def _chat_response(payload: ChatRequest, graph, request: Request) -> ChatResponse:
     session_id = own_session(request, payload.session_id)
+    if answer := await _history_answer(request, payload.message, payload.timezone):
+        return ChatResponse(
+            session_id=payload.session_id, intent="historico", response=answer, provider_used="historico", history=[]
+        )
     initial_state: AgentState = {
         "session_id": session_id,
         "user_input": payload.message,
@@ -282,6 +312,11 @@ async def chat_ws(websocket: WebSocket, session_id: str):
             data = await websocket.receive_json()
             message = data.get("message", "").strip()
             if not message:
+                continue
+
+            if answer := await _history_answer(websocket, message, data.get("timezone")):
+                await websocket.send_json({"type": "token", "data": answer})
+                await websocket.send_json({"type": "done", "data": {"intent": "historico", "provider": "historico"}})
                 continue
 
             # Run classification + context gathering (non-streaming part)

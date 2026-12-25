@@ -16,7 +16,7 @@ $env:NEXT_PUBLIC_WS_URL="ws://127.0.0.1:17891"
 npm.cmd run build
 Set-Location ..
 python -B tests/cx/check_browser.py
-python -B tests/panel/check_panel.py "$env:TEMP\dm-cx7-painel"
+python -B tests/panel/check_panel.py "$env:TEMP\dm-painel"
 ```
 
 No Ubuntu WSL, a partir do checkout, use a pasta do repositório principal como origem para a versão antiga caso esteja numa worktree Windows.

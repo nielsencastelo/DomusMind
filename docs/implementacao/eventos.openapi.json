@@ -866,16 +866,6 @@
       },
       "description": "Unprocessable Entity"
      },
-     "501": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorOut"
-        }
-       }
-      },
-      "description": "Not Implemented"
-     },
      "503": {
       "content": {
        "application/json": {
@@ -893,7 +883,7 @@
      "events"
     ],
     "summary": "Erase Events",
-    "description": "Apaga todo o histórico da casa. Funciona com o recurso desligado.",
+    "description": "Apaga todo o histórico da casa no DomusMind. Funciona com o recurso desligado e não apaga nada no Frigate.",
     "operationId": "erase_events_api_v1_events_delete",
     "responses": {
      "200": {
@@ -945,16 +935,6 @@
        }
       },
       "description": "Unprocessable Entity"
-     },
-     "501": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorOut"
-        }
-       }
-      },
-      "description": "Not Implemented"
      },
      "503": {
       "content": {
@@ -1037,16 +1017,6 @@
        }
       }
      },
-     "501": {
-      "description": "Not Implemented",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorOut"
-        }
-       }
-      }
-     },
      "503": {
       "description": "Service Unavailable",
       "content": {
@@ -1110,16 +1080,6 @@
      },
      "422": {
       "description": "Unprocessable Entity",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorOut"
-        }
-       }
-      }
-     },
-     "501": {
-      "description": "Not Implemented",
       "content": {
        "application/json": {
         "schema": {
@@ -1207,16 +1167,6 @@
        }
       }
      },
-     "501": {
-      "description": "Not Implemented",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorOut"
-        }
-       }
-      }
-     },
      "503": {
       "description": "Service Unavailable",
       "content": {
@@ -1284,16 +1234,6 @@
      },
      "422": {
       "description": "Unprocessable Entity",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorOut"
-        }
-       }
-      }
-     },
-     "501": {
-      "description": "Not Implemented",
       "content": {
        "application/json": {
         "schema": {
@@ -1585,6 +1525,17 @@
       "maxLength": 60,
       "title": "Timezone",
       "description": "IANA, por exemplo America/Fortaleza"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "pt",
+       "en",
+       "es"
+      ],
+      "title": "Language",
+      "description": "Idioma da resposta",
+      "default": "pt"
      }
     },
     "type": "object",

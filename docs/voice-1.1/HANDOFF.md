@@ -30,7 +30,7 @@ Revisão upstream lida: `b4016c4371298fbbaeee1867ddc8322161757c41`. Dois testes 
 | F1 | `studio/server.py`; novos `models.py`, `store.py`, `policy.py`, `tasks.py` | v2, cadastros, migração com backup, modo local estrito |
 | F1 | `studio/Dockerfile`, `.dockerignore`, `setup_studio.py` | incluem os módulos novos; `ASSIST_TOKEN` só em `.env` novo |
 | F2 | `custom_components/domusmind/`, `studio/compose.ha.yaml` | agente do Assist, configuração pela interface, rede opcional |
-| F3 | `studio/server.py`; `backend/app/{agents/orchestrator,api/v1/chat,api/v1/vision,repositories/room_repo,services/vision_service}.py` | consulta sem ações; câmera inexistente dá erro. **O backend foi feito pelo Codex** |
+| F3 | `studio/server.py`; `backend/app/{agents/orchestrator,api/v1/chat,api/v1/vision,repositories/room_repo,services/vision_service}.py` | consulta sem ações; câmera inexistente dá erro. |
 | F4 | `studio/integrations/{lambda_function.py,pt-BR.json,ha-automation.yaml}` | sem redirecionamento, erros sem segredo, frases sem cômodo, terminal vindo do `device_id` |
 | F5 | `studio/web/{index.html,ui.js,style.css}` | Central, Terminais, Assistente, Visão, Automação e Diagnóstico |
 | F6 | `studio/test_{policy,store,v2,lambda}.py`, `studio/testkit.py`, `tests/`, `backend/tests/` | testes e medições |

@@ -1,6 +1,6 @@
 # Decisões
 
-## 25/12/2026 · Reconhecimento facial no Studio (CC7)
+## 25/12/2026 · Reconhecimento facial no Studio
 
 Origem: pedido do usuário para o Domus cadastrar a face e identificar o usuário.
 
@@ -34,5 +34,5 @@ escolhas sem medição própria.
 ## Pendências
 
 - 🔴 Construir a imagem Docker: o Docker Desktop estava fechado. O passo `python faces.py` foi testado à parte, em pasta limpa.
-- 🔴 Tela de rostos (CX7) e teste com pessoas reais na webcam.
+- 🔴 Teste com pessoas reais na webcam.
 - 🔴 O Studio não tem contas: quem tem o token do painel vê e apaga todos os rostos.

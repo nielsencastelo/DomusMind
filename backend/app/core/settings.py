@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     def origins(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
 
+    # ── Event history (off until an admin turns it on) ─────────────────────
+    frigate_url: str = ""
+    events_home: str = "casa"
+    home_timezone: str = "America/Sao_Paulo"
+    events_sync_seconds: float = 30.0
+    # Only honoured with ENV=test
+    events_synthetic: str = ""
+    events_test_now: str = ""
+
     # ── Database ──────────────────────────────────────────────────────────
     database_url: str = (
         "postgresql+asyncpg://domusmind:domusmind@localhost:5432/domusmind"

@@ -21,6 +21,7 @@ class HistoryItem(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
+    timezone: str | None = Field(default=None, max_length=60, description="IANA; usado em perguntas sobre o histórico")
     session_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
 
 

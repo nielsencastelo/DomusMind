@@ -16,7 +16,7 @@ suite() { # nome pasta comando...
 for t in studio policy store v2 lambda faces; do suite "studio:$t" studio "$STUDIO_PYTHON" -B "test_$t.py"; done
 suite ha . "$envs/ha/bin/python" -m pytest tests/ha -q -p no:cacheprovider -o asyncio_mode=auto --tb=short --show-capture=no
 for t in ponte completo; do suite "kinghost:$t" tests/kinghost "$envs/kh3.9/bin/python" -B "test_$t.py"; done
-for t in voice_routes auth migration; do suite "backend:$t" backend "$envs/backend/bin/python" -B -m unittest "tests.test_$t"; done
+for t in voice_routes auth migration history; do suite "backend:$t" backend "$envs/backend/bin/python" -B -m unittest "tests.test_$t"; done
 suite cx . "$envs/backend/bin/python" -B -m unittest discover -s tests/cx
 wait
 bad=0

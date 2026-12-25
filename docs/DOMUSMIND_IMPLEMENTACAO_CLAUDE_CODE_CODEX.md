@@ -44,8 +44,9 @@ Comece o histórico na **Platform**. Preserve o Studio independente e mantenha s
 - **Claude Code** mantém backend, migrações, workers, serviços de IA, contratos compartilhados, configuração de raiz, Compose, dependências do servidor, testes unitários do backend e integração Git final.
 - **Codex** mantém frontend, cliente gerado a partir do contrato, testes de navegador, testes externos da API, simuladores de dispositivos, documentação de uso e ferramentas de teste. No Studio, edite apenas recursos de interface separados e confirmados em CC0.
 - **Arquivos mistos** pertencem ao Claude Code. Se a interface estiver embutida em Python, Codex entrega um componente separado e documenta o ponto de montagem. Claude Code faz a ligação. Codex não altera o mesmo arquivo.
+- Nenhum outro documento cita quem implementa nem os códigos CC e CX, por decisão do usuário. Este arquivo é removido quando todas as ondas terminarem.
 - Tudo é entregue na `main` local, por decisão do usuário em 25/12/2026. Claude Code trabalha direto nela. Codex usa a worktree que já abriu (`feat/domus-ui`), porque o Git não permite a `main` em duas pastas, e faz merge na `main` ao fim de cada entrega testada. Preserve alterações locais, inclusive arquivos não rastreados. Nunca use reset destrutivo, limpeza forçada ou remoção de volumes.
-- Cada agente registra o próprio progresso em `docs/implementacao/claude.md` ou `docs/implementacao/codex.md`. Inclua ID, SHA, arquivos, comandos, resultado, pendências e próximo passo. Se o repositório usar outra convenção, registre o mapeamento inicial.
+- Cada agente registra o próprio progresso em `docs/implementacao/servidor.md` ou `docs/implementacao/interface.md`. Inclua ID, SHA, arquivos, comandos, resultado, pendências e próximo passo. Se o repositório usar outra convenção, registre o mapeamento inicial.
 - Claude Code faz um commit isolado por contrato antes da implementação de cada onda. Codex incorpora esse commit por merge da referência local disponível. Se não houver comunicação direta, consulte o histórico da outra branch e os registros. Não presuma que dois chats compartilham mensagens.
 - Antes de integrar, compare os caminhos alterados nas duas branches. Resolva divergências com o dono do arquivo. A integração acontece na `main` local, com os commits preservados e o SHA informado. Na onda seguinte, ambos partem desse SHA. Se faltar uma entrega, prossiga com testes independentes e identifique o bloqueio exato.
 
@@ -104,16 +105,16 @@ Use `complete`, `partial` ou `unknown` para cobertura da fonte. Cobertura comple
 - [x] Verifique se a Platform ainda carece de autenticação. Se necessário, implemente primeiro acesso autenticado com sessão revogável e proteção adequada ao mecanismo escolhido. Reutilize a identidade já configurada quando disponível. Não crie senha padrão.
 - [x] Restrinja cada operação por residência, usuário, terminal e câmera conforme o modelo existente. Para voz sem usuário autenticado, aplique o escopo mínimo do terminal. Negue memória privada.
 - [ ] Preserve o modo local estrito em chamadas de IA, ferramentas, telemetria e tarefas assíncronas. Permita apenas destinos locais configurados nesse modo. Sem fallback automático para APIs externas.
-- [ ] Crie uma configuração opcional para o histórico. Desligado por padrão, sem coleta nem gravação. Quando ativado, informe retenção, permita exclusão e mantenha imagens, áudio e URLs de câmeras fora dos registros do DomusMind.
-- [ ] Documente a retenção independente de Frigate e LLM Vision. Não ative gravações ou snapshots persistentes em serviços externos sem configuração explícita.
+- [x] Crie uma configuração opcional para o histórico. Desligado por padrão, sem coleta nem gravação. Quando ativado, informe retenção, permita exclusão e mantenha imagens, áudio e URLs de câmeras fora dos registros do DomusMind.
+- [x] Documente a retenção independente de Frigate e LLM Vision. Não ative gravações ou snapshots persistentes em serviços externos sem configuração explícita.
 
 ### CC2 · Claude Code | Eventos e conversa
 
-- [ ] Defina uma interface pequena para provedores de eventos. Entregue um adaptador sintético restrito a testes e um adaptador real de leitura para Frigate, validado contra a documentação da versão escolhida.
-- [ ] Use o armazenamento existente. Garanta unicidade por residência, fonte e ID externo. Atualize o evento quando houver revisão. Trate atrasos, reinícios, timeout, paginação e reprocessamento sem duplicatas.
-- [ ] Priorize filtros SQL por área e horário. Use busca semântica apenas quando trouxer ganho medido. Respeite a autorização antes de enviar contexto ao modelo. Trate texto de câmera e sensores como dados não confiáveis.
-- [ ] Distinga “nenhum evento registrado” de “fonte indisponível”. Se a pergunta exigir uma área ambígua, peça esclarecimento. Para perguntas simples, produza resposta determinística mesmo se o LLM falhar.
-- [ ] Avalie LLM Vision como origem opcional de descrições já geradas. Evite pagar ou processar a mesma descrição duas vezes. Não faça análise contínua por padrão.
+- [x] Defina uma interface pequena para provedores de eventos. Entregue um adaptador sintético restrito a testes e um adaptador real de leitura para Frigate, validado contra a documentação da versão escolhida.
+- [x] Use o armazenamento existente. Garanta unicidade por residência, fonte e ID externo. Atualize o evento quando houver revisão. Trate atrasos, reinícios, timeout, paginação e reprocessamento sem duplicatas.
+- [x] Priorize filtros SQL por área e horário. Use busca semântica apenas quando trouxer ganho medido. Respeite a autorização antes de enviar contexto ao modelo. Trate texto de câmera e sensores como dados não confiáveis.
+- [x] Distinga “nenhum evento registrado” de “fonte indisponível”. Se a pergunta exigir uma área ambígua, peça esclarecimento. Para perguntas simples, produza resposta determinística mesmo se o LLM falhar.
+- [x] Avalie LLM Vision como origem opcional de descrições já geradas. Evite pagar ou processar a mesma descrição duas vezes. Não faça análise contínua por padrão.
 
 ### CX1 e CX2 · Codex | Interface e validação
 

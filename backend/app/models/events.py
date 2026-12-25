@@ -1,4 +1,4 @@
-"""Formato do histórico de eventos (contrato v2). A coleta e a consulta chegam na CC2."""
+"""Formato do histórico de eventos (contrato v3)."""
 
 import uuid
 from datetime import datetime
@@ -10,6 +10,8 @@ Coverage = Literal["complete", "partial", "unknown"]
 
 
 class Event(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     source: str = Field(description="frigate, llmvision ou synthetic")
     source_event_id: str
@@ -34,6 +36,7 @@ class EventPage(BaseModel):
 class EventQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=400)
     timezone: str = Field(max_length=60, description="IANA, por exemplo America/Fortaleza")
+    language: Literal["pt", "en", "es"] = Field(default="pt", description="Idioma da resposta")
 
 
 class Interval(BaseModel):

@@ -91,7 +91,7 @@ Origem: pedido de implementação da 1.1. Efeito verificado em [VALIDACAO.md](..
 | Rede do Home Assistant em `compose.ha.yaml` opcional | Quem não usa Home Assistant não precisa da rede |
 | Frases da skill sem "entrada" | A câmera pode não ver a entrada |
 
-**Revisão independente (Codex, concluída pelo Claude Code)**
+**Revisão independente**
 - Visão pela v1 passou a exigir terminal cadastrado, e excluir o último Echo não reabre o acesso (`alexa_registered`).
 - Local citado e desconhecido é recusado. Palavras como "casa", "mesa" e "frente" não contam como cômodo (`policy.py:NOT_PLACE`).
 - Terminal simulado não alcança câmera nem dispositivo reais.

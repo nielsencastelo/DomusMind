@@ -1,47 +1,31 @@
-"""Migração 004 em PostgreSQL real, temporário: atualização, uso, reversão e nova atualização com os dados intactos."""
+"""Migrações 004 e 005 em PostgreSQL real, temporário: atualização, uso, reversão e nova atualização com os dados intactos."""
 
 import asyncio
-import os
-import shutil
-import subprocess
-import sys
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-import pgserver
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app import accounts
 from app.core import auth, database
-
-ROOT = Path(__file__).resolve().parents[1]
+from tests.pg import Postgres
 
 
 class Migration(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.mkdtemp(prefix="dmpg")
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
-        self.pg = pgserver.get_server(folder, cleanup_mode="stop")
-        self.addCleanup(self.pg.cleanup)
-        self.url = f"postgresql+asyncpg://postgres@/postgres?host={folder}"
-
-    def alembic(self, *args):
-        r = subprocess.run([sys.executable, "-m", "alembic", *args], cwd=ROOT, text=True, capture_output=True,
-                           env=dict(os.environ, DATABASE_URL=self.url))
-        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+        self.db = Postgres("003")
+        self.addCleanup(self.db.close)
+        self.pg, self.url, self.alembic = self.db.server, self.db.url, self.db.alembic
 
     def test_upgrade_use_and_rollback(self):
-        self.alembic("upgrade", "003")
         self.pg.psql("insert into rooms (id, name) values (gen_random_uuid(), 'sala'); "
                      "insert into system_config (key, value) values ('k', '{\"a\": 1}');")
         self.alembic("upgrade", "head")
         asyncio.run(self.use())
         self.alembic("downgrade", "003")
         self.assertIn("sala", self.pg.psql("select name from rooms;"))
-        self.assertIn("(0 rows)", self.pg.psql("select 1 from pg_tables where tablename in ('users', 'auth_tokens');"))
+        self.assertIn("(0 rows)", self.pg.psql("select 1 from pg_tables where tablename in ('users', 'auth_tokens', 'events', 'history_settings', 'event_coverage', 'event_sources');"))
         self.alembic("upgrade", "head")
         self.assertIn('"a": 1', self.pg.psql("select value from system_config;"))
 

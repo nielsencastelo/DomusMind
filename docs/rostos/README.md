@@ -17,7 +17,7 @@ Autoridade: testes > código > documentação.
 | `studio/test_faces.py` | Testes com motor simulado, em `tests/run_wsl.sh` |
 | `tests/bench/bench_faces.py`, `faces_real.py` | Medição com os modelos reais e a base LFW |
 
-**Situação (25/12/2026):** servidor pronto. 🔴 Falta a tela, com o Codex (CX7), a construção no Docker e o teste com pessoas na webcam.
+**Situação (25/12/2026):** servidor e tela prontos. 🔴 Faltam a construção no Docker e o teste com pessoas na webcam.
 
 **Modelos:** o Docker baixa na construção. Fora dele, rode `python faces.py` em `studio/`: baixa 39 MB para `studio/.modelos`
 (ou `DM_FACES`) e confere o SHA-256.

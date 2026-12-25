@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -180,3 +180,62 @@ class AuthToken(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class HistorySetting(Base):
+    """Histórico de uma casa. Nada anterior a `since` é coletado: é quando foi ligado ou apagado."""
+
+    __tablename__ = "history_settings"
+
+    home: Mapped[str] = mapped_column(String(50), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    retention_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EventRow(Base):
+    """Ocorrência informada por uma fonte. Sem imagem, áudio, endereço ou nome de pessoa."""
+
+    __tablename__ = "events"
+    __table_args__ = (
+        UniqueConstraint("home", "source", "source_event_id", name="uq_events_source"),
+        Index("ix_events_home_time", "home", "occurred_at", "id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    home: Mapped[str] = mapped_column(String(50), nullable=False)
+    source: Mapped[str] = mapped_column(String(30), nullable=False)
+    source_event_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    area: Mapped[str] = mapped_column(String(100), nullable=False)
+    camera: Mapped[str | None] = mapped_column(String(100))
+    label: Mapped[str] = mapped_column(String(50), nullable=False)
+    summary: Mapped[str] = mapped_column(String(500), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class EventCoverage(Base):
+    """Período em que uma câmera esteve comprovadamente registrando."""
+
+    __tablename__ = "event_coverage"
+    __table_args__ = (Index("ix_event_coverage_home_end", "home", "end"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    home: Mapped[str] = mapped_column(String(50), nullable=False)
+    source: Mapped[str] = mapped_column(String(30), nullable=False)
+    camera: Mapped[str] = mapped_column(String(100), nullable=False)
+    area: Mapped[str] = mapped_column(String(100), nullable=False)
+    start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EventSourceState(Base):
+    __tablename__ = "event_sources"
+
+    home: Mapped[str] = mapped_column(String(50), primary_key=True)
+    source: Mapped[str] = mapped_column(String(30), primary_key=True)
+    synced_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    message: Mapped[str] = mapped_column(String(200), nullable=False, default="")

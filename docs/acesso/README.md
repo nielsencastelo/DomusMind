@@ -17,15 +17,15 @@ Autoridade: testes > código > documentação.
 | `backend/app/accounts.py` | Contas pela linha de comando |
 | `backend/alembic/versions/004_auth.py` | Tabelas `users` e `auth_tokens` |
 
-**Situação (25/12/2026):** pronto no servidor e **desligado por padrão**. Desligado, as rotas antigas continuam abertas a quem alcança a porta 8000.
+**Situação (25/12/2026):** servidor e tela de entrada prontos, **desligado por padrão**. Desligado, as rotas antigas continuam abertas a quem alcança a porta 8000.
 
 ## Ligar
 
-Só ligue quando a tela de entrada estiver instalada (CX1): sem ela, o painel da Platform para de funcionar.
+Crie a conta antes de ligar: sem conta, ninguém entra. Reconstrua o frontend, pois a versão antiga não tem tela de entrada.
 
 1. `docker compose exec backend python -m app.accounts criar NOME --admin`. Pede a senha, de 10 caracteres ou mais.
 2. No `.env` da raiz: `AUTH_REQUIRED=true`. Se abrir por outro endereço, inclua-o em `ALLOWED_ORIGINS`. Com HTTPS, `COOKIE_SECURE=true`.
-3. `docker compose up -d backend`.
+3. `docker compose up -d --build backend frontend`.
 4. Se o Studio usa este backend, crie um terminal e ponha o token em `DOMUS_TOKEN`, no `studio/.env`. Só o modo "somente consulta" funciona com ele.
 
 Outros comandos: `senha NOME`, `desativar NOME`, `ativar NOME`, `listar`. Os três primeiros encerram as sessões da pessoa.
