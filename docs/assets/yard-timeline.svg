@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="338" viewBox="0 0 1120 338" role="img" aria-labelledby="title desc">
+  <title id="title">What happened in the yard?</title>
+  <desc id="desc">Simulated event history in Fortaleza, Brazil. A cat was detected at 13:15. The only confirmed coverage was 13:00 to 13:30 in the two-hour window.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1"><stop stop-color="#102c40"/><stop offset="1" stop-color="#071529"/></linearGradient>
+    <pattern id="gaps" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#203950"/><path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#456077" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="1120" height="338" rx="24" fill="url(#night)"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#f4f9ff">
+    <text x="48" y="51" font-weight="700" letter-spacing="3" font-size="18" fill="#75efcf">EVENT HISTORY   /   SIMULATION</text>
+    <text x="1072" y="51" text-anchor="end" fill="#c4d6e4" font-size="20">25 Dec 2026   ·   Fortaleza, Brazil</text>
+    <text x="48" y="111" font-size="37" font-weight="700">Two hours in the yard</text>
+    <g transform="translate(688 108)" fill="none" stroke="#ffca85" stroke-width="3" stroke-linejoin="round">
+      <path d="M-16 -16L-6 -9Q0 -11 6 -9L16 -16V3Q14 16 0 16Q-14 16 -16 3Z"/>
+      <path d="M-6 0v4M6 0v4M-2 8h4M0 24v46"/>
+    </g>
+    <text x="719" y="116" fill="#ffca85" font-size="26" font-weight="700">13:15  ·  Cat detected</text>
+    <rect x="48" y="163" width="1024" height="32" rx="8" fill="url(#gaps)"/>
+    <rect x="560" y="163" width="256" height="32" fill="#6be9c9"/>
+    <circle cx="688" cy="179" r="11" fill="#ffca85" stroke="#092033" stroke-width="5"/>
+    <g fill="#d2e2ef" font-size="22" text-anchor="middle">
+      <text x="48" y="232" text-anchor="start">12:00</text><text x="304" y="232">12:30</text>
+      <text x="560" y="232">13:00</text><text x="816" y="232">13:30</text><text x="1072" y="232" text-anchor="end">14:00</text>
+    </g>
+    <path d="M48 257H1072" stroke="#385065"/>
+    <rect x="48" y="284" width="23" height="18" rx="3" fill="#6be9c9"/>
+    <text x="84" y="301">Confirmed coverage</text>
+    <rect x="352" y="284" width="23" height="18" rx="3" fill="url(#gaps)"/>
+    <text x="388" y="301">Unknown coverage</text>
+    <text x="1072" y="301" text-anchor="end" fill="#ffca85" font-weight="600">Other events may be missing.</text>
+  </g>
+</svg>

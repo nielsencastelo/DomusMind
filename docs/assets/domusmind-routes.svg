@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="482" viewBox="0 0 1120 482" role="img" aria-labelledby="title desc">
+  <title id="title">Choose how to reach Studio</title>
+  <desc id="desc">Browser or Home Assistant Assist to Studio, or Alexa via the optional internet relay. Studio can use Ollama, a camera and approved Home Assistant devices locally, or optional Gemini online.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1"><stop stop-color="#102c40"/><stop offset="1" stop-color="#071529"/></linearGradient>
+    <pattern id="gaps" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#203950"/><path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#456077" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="1120" height="482" rx="24" fill="url(#night)"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#f4f9ff">
+    <text x="48" y="51" font-size="18" font-weight="700" fill="#75efcf" letter-spacing="3">STUDIO   /   CONNECTIONS</text>
+    <path d="M712 44h48" stroke="#6be9c9" stroke-width="3"/><text x="775" y="51" font-size="20">Local</text>
+    <path d="M865 44h48" stroke="#ffca85" stroke-width="3" stroke-dasharray="8 5"/><text x="927" y="51" font-size="20">Internet</text>
+    <g fill="none" stroke-width="3" stroke="#6be9c9">
+      <path d="M306 137H346Q360 137 360 151V202Q360 216 374 216H428M306 254H428M692 254H806M692 216H734Q748 216 748 202V151Q748 137 762 137H806M692 292H734Q748 292 748 306V357Q748 371 762 371H806"/>
+      <path d="M306 371H346Q360 371 360 357V306Q360 292 374 292H428M560 325V363" stroke="#ffca85" stroke-dasharray="8 5"/>
+    </g>
+    <rect x="428" y="183" width="264" height="142" rx="23" fill="#123f47" stroke="#6be9c9" stroke-width="2"/>
+    <g text-anchor="middle">
+      <path d="M540 235v-14l20-14 20 14v14h-12l-5-8-6 14-4-6z" fill="none" stroke="#75efcf" stroke-width="3" stroke-linejoin="round"/>
+      <text x="560" y="274" font-size="29" font-weight="700">Studio</text>
+      <text x="560" y="302" font-size="19" fill="#bdeee3">Panel + voice bridge</text>
+      <g transform="translate(48 94)">
+        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
+        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Browser</text>
+        <text x="129" y="64" font-size="19" fill="#c4d6e4">Text or webcam</text>
+      </g>
+      <g transform="translate(48 211)">
+        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
+        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Assist</text>
+        <text x="129" y="64" font-size="19" fill="#c4d6e4">Home Assistant</text>
+      </g>
+      <g transform="translate(48 328)">
+        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#b18856" stroke-width="1.5"/>
+        <text x="129" y="36" font-size="24" font-weight="600" fill="#ffca85">Alexa skill</text>
+        <text x="129" y="64" font-size="19" fill="#c4d6e4">Via HTTPS relay</text>
+      </g>
+      <g transform="translate(806 94)">
+        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
+        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Ollama</text>
+        <text x="129" y="64" font-size="19" fill="#c4d6e4">Text and vision</text>
+      </g>
+      <g transform="translate(806 211)">
+        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
+        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">IP cameras</text>
+        <text x="129" y="64" font-size="19" fill="#c4d6e4">RTSP snapshot</text>
+      </g>
+      <g transform="translate(806 328)">
+        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
+        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Home Assistant</text>
+        <text x="129" y="64" font-size="19" fill="#c4d6e4">Approved devices</text>
+      </g>
+      <g transform="translate(431 363)">
+        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#b18856" stroke-width="1.5"/>
+        <text x="129" y="36" font-size="24" font-weight="600" fill="#ffca85">Gemini</text>
+        <text x="129" y="64" font-size="19" fill="#c4d6e4">Optional cloud AI</text>
+      </g>
+    </g>
+  </g>
+</svg>

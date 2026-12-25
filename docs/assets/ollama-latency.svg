@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="414" viewBox="0 0 1120 414" role="img" aria-labelledby="title desc">
+  <title id="title">Local response time with Ollama</title>
+  <desc id="desc">Qwen 3.5 4B on Windows, warm model. Text median 266 ms, 95th percentile 391 ms. Synthetic vision median 578 ms, 95th percentile 797 ms. Excludes voice and camera capture.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1"><stop stop-color="#102c40"/><stop offset="1" stop-color="#071529"/></linearGradient>
+    <pattern id="gaps" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#203950"/><path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#456077" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="1120" height="414" rx="24" fill="url(#night)"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#f4f9ff">
+    <text x="48" y="49" fill="#75efcf" font-weight="700" font-size="18" letter-spacing="3">STUDIO   /   LOCAL BENCHMARK</text>
+    <text x="48" y="101" font-size="37" font-weight="700">How fast did it answer?</text>
+    <text x="1072" y="49" text-anchor="end" fill="#c4d6e4" font-size="20">Ollama   ·   qwen3.5:4b   ·   Windows</text>
+    <circle cx="742" cy="93" r="8" fill="#6be9c9"/><text x="761" y="101">Median</text>
+    <circle cx="913" cy="93" r="8" fill="#ffca85"/><text x="932" y="101">95th percentile</text>
+    <g stroke="#385065"><path d="M222 147V329 M410 147V329 M598 147V329 M786 147V329 M974 147V329"/></g>
+    <text x="48" y="190" font-weight="600">Text</text>
+    <text x="48" y="293" font-weight="600">Vision</text>
+    <rect x="222" y="152" width="250.04" height="23" rx="5" fill="#6be9c9"/><text x="485" y="171" font-weight="600" font-size="21">266 ms</text>
+    <rect x="222" y="186" width="367.54" height="23" rx="5" fill="#ffca85"/><text x="603" y="205" font-weight="600" font-size="21">391 ms</text>
+    <rect x="222" y="255" width="543.32" height="23" rx="5" fill="#6be9c9"/><text x="778" y="274" font-weight="600" font-size="21">578 ms</text>
+    <rect x="222" y="289" width="749.18" height="23" rx="5" fill="#ffca85"/><text x="984" y="308" font-weight="600" font-size="21">797 ms</text>
+    <g fill="#c4d6e4" text-anchor="middle" font-size="18"><text x="222" y="351">0</text><text x="410" y="351">200</text><text x="598" y="351">400</text><text x="786" y="351">600</text><text x="974" y="351">800 ms</text></g>
+    <text x="48" y="390" fill="#c4d6e4" font-size="20">30 warm requests per task   ·   Synthetic scene   ·   Excludes speech and camera capture</text>
+  </g>
+</svg>
