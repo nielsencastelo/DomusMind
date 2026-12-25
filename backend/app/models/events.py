@@ -62,5 +62,3 @@ class Integration(BaseModel):
     state: Literal["disabled", "ok", "stale", "offline"]
     last_sync_at: datetime | None = None
     message: str = Field(description="Falha resumida, sem endereço nem credencial")
-
-
