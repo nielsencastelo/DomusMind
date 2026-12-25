@@ -15,7 +15,7 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | Recusa por terminal ou câmera ocorre antes da captura | Privacidade | `find_terminal`, `resolve_camera` · `test_untrusted_origin_never_captures` |
 | Câmera citada e inexistente nunca é trocada por outra | Resposta sobre o lugar errado | `policy.py:unknown_place` · `test_never_substitutes_camera` |
 | Texto lido na imagem não aciona nada | Evita ação injetada | `policy.py:decide` · `test_text_in_image_runs_nothing` |
-| O painel só testa ação em `input_boolean` | Não operar a casa em teste | `entity_test` · `test_panel_only_tests_virtual_entities` |
+| O botão de teste em Automação só aciona `input_boolean` | Não operar a casa em teste | `entity_test` · `test_panel_only_tests_virtual_entities` |
 | Repetir o `request_id` não gera nova captura nem ação | Reenvio é comum em voz | `tasks.py` · `test_slow_repeated_and_expired` |
 | Logs e relatório sem perguntas, respostas, URLs ou nomes | Privacidade | `record`, `report` · `test_logs_and_report_have_no_private_data` |
 | O componente usa o `device_id` real e nunca o de outro aparelho | Não emprestar permissão | `conversation.py:_origin` · `test_origin_comes_from_assist` |
@@ -24,4 +24,5 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | O aviso de primeiro uso muda só o modelo; o resto da configuração fica igual | Não perder câmera nem permissões | `ui.js:firstUse` · `check_panel.py` |
 | `/speak` e `/listen` só funcionam com a voz Gemini escolhida e sem modo local estrito; não existem na ponte | Áudio não sai sem escolha | `server.py:google_voice` · `test_talk_speech_and_hearing` |
 | Encerrar a conversa, trocar de tela ou fechar a imagem desliga o microfone | Privacidade | `ui.js:talkEnd` · `check_panel.py` (encerrar por voz) |
+| No painel, só `policy.panel` aciona aparelho: cadastrado, com ação e com `allow_actions` | O modelo não pode operar a casa | `server.py:panel_device` · `test_panel_controls_registered_devices` |
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |

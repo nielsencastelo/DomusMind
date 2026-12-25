@@ -12,7 +12,7 @@ salvo na seção [Câmera e cadeia da Alexa com modelo real](#câmera-e-cadeia-d
 
 | Comando | Ambiente | Resultado final |
 |---|---|---|
-| `bash tests/run_wsl.sh` | WSL | 92 de 92. Studio original 11, política 9, migração 3, v2 29, Lambda 4, Home Assistant 13, KingHost 14, backend 9 |
+| `bash tests/run_wsl.sh` | WSL | 93 de 93. Studio original 11, política 9, migração 3, v2 30, Lambda 4, Home Assistant 13, KingHost 14, backend 9 |
 | `bash tests/upgrade_rollback.sh` | WSL | 6 de 6 |
 | `bash tests/kinghost/implantacao.sh` | WSL | instalação da KingHost refeita em pasta temporária |
 | `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 39 de 39, em 1280 e 390 px, sem erro no console |
@@ -36,7 +36,7 @@ No PowerShell, com Docker Desktop ativo no contexto local `desktop-linux`, execu
 `python -B tests/docker_studio.py`. Ele cria um projeto temporário, confere os
 dois arquivos Compose, constrói a imagem e testa o serviço sem rede externa,
 sem portas publicadas e com `/data` temporário. Verifica o painel, health,
-gravação e autenticação na ponte. Executa 56 testes que também fazem parte dos 92.
+gravação e autenticação na ponte. Executa 57 testes que também fazem parte dos 93.
 Remove apenas o projeto de teste e a imagem local correspondente.
 
 ## T01–T16

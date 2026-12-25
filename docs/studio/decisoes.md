@@ -1,5 +1,21 @@
 # Decisões
 
+## 25/12/2026 · Ligar e desligar pela conversa do painel
+
+Origem: o usuário pediu, por voz, para ligar a luz da Sonoff, e o Domus não tinha esse caminho no painel.
+
+| Decisão | Por quê |
+|---|---|
+| Ordens reconhecidas por regras (`policy.py:panel`), antes do modelo | O modelo e textos na imagem nunca acionam nada |
+| Exige aparelho cadastrado com ação e a permissão geral | Mesmo critério da ponte de voz |
+| Quando não há ligação, a resposta diz o que falta | Antes o modelo improvisava uma resposta |
+| Sonoff pelo Home Assistant com SonoffLAN 3.13.3, fixado por SHA-256 | Não troca firmware nem tira o aparelho da Alexa; o código só contata a eWeLink |
+| Home Assistant à parte, em `studio/casa`, só em `127.0.0.1` | Não exige o projeto original nem modo privilegiado |
+
+**Verificado:** `test_panel_controls_registered_devices` e Home Assistant 2026.12.3 real com interruptor virtual. A tela de login
+da Sonoff abre. **Pendente** 🔴: Sonoff física, que depende do login do usuário. Ela não se anunciou na rede local; o acesso
+deve ser pela nuvem da eWeLink.
+
 ## 25/12/2026 · Conversa por voz com o Gemini
 
 Origem: pedido do usuário para uma apresentação, com webcam, microfone da câmera e voz natural.

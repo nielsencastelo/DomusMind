@@ -11,6 +11,7 @@ Versão de teste para Windows 11, Docker Desktop com WSL2 e Ollama. Base conferi
 | Voltar para a 1.0 | [Reversão](docs/voice-1.1/ROLLBACK.md) |
 | Home Assistant e satélites | [Instalação no Home Assistant](docs/voice-1.1/INSTALACAO_HA.md) |
 | Conversar por voz no painel, com o Gemini | [Conversa e roteiro de apresentação](docs/studio/conversa.md) |
+| Ligar luzes e tomadas, inclusive Sonoff | [Aparelhos](docs/studio/aparelhos.md) |
 | Configurar e usar a Alexa | [Guia da Alexa](docs/alexa/README.md), ou a tela Ajuda do painel |
 | Alexa por AWS Lambda, e Sonoff | [Alexa](docs/voice-1.1/ALEXA.md) |
 | O que foi testado e o que falta | [Validação](docs/voice-1.1/VALIDACAO.md) |
