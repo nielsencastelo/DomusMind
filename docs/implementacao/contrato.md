@@ -1,12 +1,13 @@
 # Contrato entre servidor e interface
 
-Versão 3 · 25/12/2026. Rostos e acesso não mudaram desde a versão 2.
+Versão 4 · 25/12/2026. Acrescenta memória, sugestões, avisos e a regra do WebSocket. O restante não mudou.
 
 | Parte | Situação |
 |---|---|
 | Rostos | Servidor e tela prontos. Esquema: [rosto.openapi.json](rosto.openapi.json) |
 | Acesso à Platform | Servidor e tela prontos, atrás de `AUTH_REQUIRED`. Esquema: [eventos.openapi.json](eventos.openapi.json) |
-| Eventos | Servidor pronto, desligado até um administrador ligar. Mesmo esquema |
+| Eventos | Servidor e tela prontos, desligados até um administrador ligar. Mesmo esquema |
+| Memória, sugestões e avisos | Servidor e tela prontos. Mesmo esquema |
 
 ## Achados do checkout
 
@@ -94,7 +95,7 @@ Base `/api/v1`, porta 8000. Erros no mesmo formato dos rostos: `{"detail", "code
 - Contas são criadas só no servidor: `python -m app.accounts criar NOME --admin`. Não há cadastro nem recuperação de senha pela tela.
 - Papéis: `admin` (tudo), `member` (conversar, ver câmeras, luzes) e `terminal` (consulta e eventos das próprias áreas).
 - Para `member`, câmeras chegam com `source_url: ""` e sem usuário e senha. Configuração, memória e modelos respondem 403.
-- O WebSocket recusado fecha com 1008. Não reconecte em laço; confira `/auth/status`.
+- O WebSocket confere a identidade a cada mensagem e fecha com 1008 se ela não valer mais. Não reconecte em laço; confira `/auth/status`.
 - Ao receber 401, limpe todo dado em memória e volte à entrada.
 
 | HTTP | `code` |
@@ -138,7 +139,39 @@ Exemplos em [eventos.exemplo.json](eventos.exemplo.json). Só dados fictícios.
 com `intent` e `provider_used` iguais a `historico`. Envie `timezone` (IANA) junto de `message`; sem ele, vale `HOME_TIMEZONE`.
 A resposta não traz evidências: ofereça o link para a tela de histórico. Ela não é salva na conversa.
 
-### Testar sem câmera
+## Memória
+
+Só pessoas; terminal recebe 403. Regras em [memoria/](../memoria/README.md).
+
+| Rota | Observação |
+|---|---|
+| `GET /facts?q` | As próprias e as compartilhadas |
+| `POST /facts` | `{"content", "scope", "confirm_shared", "valid_until", "expires_at"}` |
+| `PUT /facts/{id}` | O mesmo, com `version` |
+| `DELETE /facts/{id}`, `DELETE /facts` | Uma, ou todas as próprias |
+
+- `evidence` é a frase que originou a memória, e só vem para quem a disse. `editable` diz se mostra os botões.
+- Códigos: 422 `share_not_confirmed`, `secret`, `empty_fact`, `long_fact`; 409 `stale_version`, `memory_full`; 404; 403.
+- Na conversa, os comandos respondem com `intent` igual a `memoria`.
+
+## Sugestões e avisos
+
+Regras em [sugestoes/](../sugestoes/README.md).
+
+| Rota | Quem | Observação |
+|---|---|---|
+| `GET /proposals`, `POST /proposals/suggest` | admin | `state`: `pending`, `approved`, `rejected`, `expired` |
+| `POST /proposals/{id}/simulate` | admin | `{"version"}`. `current: null` quando não foi possível ler |
+| `POST /proposals/{id}/decision` | admin | `{"version", "decision": "approve"}` ou `"reject"` |
+| `GET /proposals/{id}/export?version` | admin | YAML, só depois de aprovada |
+| `GET`, `PUT /alerts/settings` | pessoa | Ligar exige `consent: true` |
+| `POST /alerts/preview` | pessoa | Não grava nem envia. `held` diz por que não avisaria |
+| `GET`, `DELETE /alerts`, `POST /alerts/{id}/seen` | pessoa | Só os próprios |
+
+- `executed` é sempre `false`. Escreva "aprovada", nunca "executada" ou "instalada".
+- Códigos: 409 `stale_version`, `already_decided`, `expired`, `blocked`, `not_approved`; 422 `consent_required`.
+
+## Testar sem câmera
 
 No backend, só com `ENV=test`:
 

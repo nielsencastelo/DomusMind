@@ -30,3 +30,13 @@
 - **Hardware e serviço real:** nenhum Frigate nem câmera.
 - **Permissões e retenção:** [../eventos/](../eventos/README.md). Dependência nova: `tzdata`.
 - **Reversão:** migração 005 desfeita e refeita com os dados antigos intactos.
+
+## 25/12/2026 · Memória, sugestões, avisos e voz
+
+- **Contrato:** v4.
+- **Arquivos:** `backend/app/services/facts.py`, `proposals.py`, `alerts.py`, `ha_reader.py`, `vocabulary.py`, `agents/shortcuts.py`, `workers/home_worker.py`, rotas `facts`, `proposals`, `alerts`, migrações `006` e `007`.
+- **Testes:** `test_facts.py` e `test_home.py`, 11 cada, em PostgreSQL 16; Home Assistant simulado no HTTP.
+- **Medições:** [voz](../voz/decisoes.md) e [memória](../memoria/discovery/D01-graphiti.md).
+- **Permissões e retenção:** [memoria/](../memoria/README.md) e [sugestoes/](../sugestoes/README.md). Avisos por 30 dias. Nenhuma dependência nova em produção.
+- **Reversão:** migrações desfeitas até a 003 e refeitas com os dados antigos intactos.
+- **Pendências:** Docker, Home Assistant, Frigate e áudio reais.

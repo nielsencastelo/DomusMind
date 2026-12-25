@@ -6,7 +6,7 @@ Tudo abaixo é 🟢, coberto por `backend/tests/test_auth.py` e `test_migration.
 |---|---|---|
 | Rota sem regra em `RULES` exige administrador | Rota nova nasce fechada | `auth.py:level` · `test_every_route_is_closed_without_identity` |
 | Pessoa comum e terminal alcançam só a lista conferida | Configuração, memória e senhas ficam com quem administra | `test_member_and_terminal_reach_only_their_routes` |
-| `/auth` e `/events` exigem identidade mesmo com `AUTH_REQUIRED=false` | O histórico nunca nasce aberto | `test_off_keeps_old_routes_open_and_new_ones_closed` |
+| `/auth`, `/events`, `/facts`, `/proposals` e `/alerts` exigem identidade mesmo com `AUTH_REQUIRED=false` | Nada pessoal nasce aberto | `test_off_keeps_old_routes_open_and_new_ones_closed` |
 | Com `false`, as rotas antigas não mudam | Compatibilidade | idem e `test_voice_routes.py` |
 | Banco fora do ar responde 503, nunca libera | Falha fechada | `identify` · `test_database_failure_closes_the_door` |
 | O banco guarda só hash de senha (scrypt) e de token | Vazamento do banco não dá acesso | `test_login_session_and_logout` |
@@ -15,5 +15,6 @@ Tudo abaixo é 🟢, coberto por `backend/tests/test_auth.py` e `test_migration.
 | O `session_id` da conversa é combinado com a identidade | Adivinhá-lo não abre conversa alheia | `own_session` · `test_conversations_are_separate_…` |
 | Terminal nunca recebe memória guardada | Aparelho compartilhado | `no_memory` · idem |
 | Só admin vê endereço e senha de câmera | A API os devolvia a todos | `_hide_credentials` · `test_member_never_sees_camera_credentials` |
+| O WebSocket confere a identidade a cada mensagem | Sessão revogada para na hora | `tests/cx/check_home.py` |
 | Trocar senha ou desativar encerra as sessões | Acesso revogável | `test_expired_disabled_and_changed_password` |
 | A migração 004 sobe e desce sem tocar nos dados antigos | Reversão | `test_migration.py`, PostgreSQL real |

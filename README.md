@@ -43,6 +43,10 @@ The repository holds two applications that run independently:
 - **Per-terminal permissions.** Each voice device has its own cameras, rights and instant revocation.
 - **Predictable actions.** Cameras and devices are chosen by fixed rules, not by the model. Text inside an image cannot trigger anything.
 - **Encrypted settings.** Credentials are encrypted at rest; upgrades keep an encrypted backup for rollback.
+- **Local face recognition.** Optional and consent-based in the Studio. It greets people; it never unlocks anything.
+- **Event history.** Ask *"what happened in the yard in the last two hours?"*, answered from Frigate with times and coverage.
+- **Memory you control.** Say "remember that…", correct it or erase it. Personal facts are visible only to their owner.
+- **Reviewable suggestions and alerts.** Simulate, approve and export automations. The platform never installs or runs them.
 - **Agent platform.** LangGraph routing, per-agent model selection, pgvector memory and Celery workers.
 
 ## Architecture
@@ -132,7 +136,7 @@ databases and the Home Assistant configuration.
 | Vision | Gemini Vision, with YOLO and OpenCV as local fallback |
 | Speech | faster-whisper and Coqui XTTS v2 |
 | Memory | PostgreSQL with pgvector, and Redis |
-| Workers | Celery: Home Assistant sync, camera monitoring and memory consolidation |
+| Workers | Celery: Home Assistant sync, camera monitoring, memory consolidation, event history and alerts |
 | Console | Next.js 15 and React 19 |
 
 `TORCH_DEVICE=auto` uses CUDA when it is available and falls back to the CPU. See [ARCHITECTURE.md](docs/ARCHITECTURE.md) and
@@ -143,7 +147,10 @@ databases and the Home Assistant configuration.
 ## Security
 
 - The Studio ports, 8787 and 8011, listen on `127.0.0.1` only. **Do not publish the panel, the cameras or Ollama.**
-- The platform has **no user authentication** and publishes ports to the network. Run it on a trusted network only.
+- The platform publishes ports to the network and its login is **off by default**. Create an account and set `AUTH_REQUIRED=true`
+  ([guide](docs/acesso/README.md)), and keep it on a trusted network.
+- History, memory, suggestions and alerts always require an account, even with the login off.
+- A recognised face or voice never grants access.
 - Alexa always uses the internet, even when the model is local.
 - A voice device identifies the device, not the person speaking.
 - Do not use AI image analysis as a security or safety system.
@@ -155,7 +162,8 @@ bash tests/run_wsl.sh
 ```
 
 The suites cover the Studio, the Home Assistant component, the Alexa relay and the backend routes. They use simulated cameras,
-models and devices. Environment setup and measured results are in [VALIDACAO.md](docs/voice-1.1/VALIDACAO.md).
+models and devices. Environment setup is in [VALIDACAO.md](docs/voice-1.1/VALIDACAO.md); browser tests, results and a five-minute demo are in
+[testes.md](docs/implementacao/testes.md).
 
 ## Project status
 
@@ -165,6 +173,8 @@ models and devices. Environment setup and measured results are in [VALIDACAO.md]
 | Home Assistant component | Tested against the real Home Assistant core, without audio |
 | Alexa relay | Tested end to end with a simulated Alexa and a real local model; not yet deployed |
 | USB webcam | Tested with one physical camera and four local models |
+| Event history, memory, suggestions and alerts | Tested with PostgreSQL, Chrome and simulated Frigate and Home Assistant; not with real ones or in Docker |
+| Face recognition | Tested with the real models on a public dataset; not yet with people |
 | Physical Echo, RTSP cameras and relays | Pending validation |
 
 ## Repository layout
@@ -185,6 +195,7 @@ docs/                 Guides, invariants and design decisions
 | [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md) | Installation and upgrade, in Portuguese |
 | [docs/alexa](docs/alexa/README.md) | Setting up and using Alexa, in Portuguese |
 | [docs/README.md](docs/README.md) | Documentation index |
+| [docs/memoria](docs/memoria/README.md), [docs/sugestoes](docs/sugestoes/README.md), [docs/eventos](docs/eventos/README.md) | Memory, suggestions and alerts, event history |
 | [CONTRATO_V2.md](docs/voice-1.1/CONTRATO_V2.md) | Voice bridge API |
 | [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md) | Returning to 1.0 |
 | [REUSO.md](docs/voice-1.1/REUSO.md) | Third-party reuse and licenses |

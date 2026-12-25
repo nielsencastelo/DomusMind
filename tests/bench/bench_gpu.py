@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+import wave
 from pathlib import Path
 
 import cv2
@@ -79,11 +80,13 @@ with tempfile.TemporaryDirectory() as folder:
     wav = Path(folder) / "a.wav"
     subprocess.run(["powershell", "-NoProfile", "-Command",
                     "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-                    f"$s.SetOutputToWaveFile('{wav}'); $s.Speak('O que aconteceu no quintal nas últimas duas horas?'); $s.Dispose()"], check=True)
+                    f"$s.SetOutputToWaveFile('{wav}', (New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,'Sixteen','Mono'))); $s.Speak('O que aconteceu no quintal nas últimas duas horas?'); $s.Dispose()"], check=True)
+    with wave.open(str(wav)) as f:
+        speech = np.frombuffer(f.readframes(f.getnframes()), np.int16).astype(np.float32) / 32768
     whisper = WhisperModel(SPEECH, device="cuda", compute_type="int8_float16")
 
     def hear():
-        if not "".join(s.text for s in whisper.transcribe(str(wav), language="pt", vad_filter=True)[0]).strip():
+        if not "".join(s.text for s in whisper.transcribe(speech, language="pt", vad_filter=True)[0]).strip():
             raise RuntimeError("transcrição vazia")
 
     image = picture()

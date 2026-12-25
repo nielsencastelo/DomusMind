@@ -8,6 +8,6 @@ exec unshare --user --map-root-user --net bash -eu -c '
   test "$(ip -o link show | wc -l)" -eq 1
   test -z "$(ip route show default)"
   echo "Rede de teste isolada, somente loopback"
-  bash tests/run_wsl.sh
-  bash tests/upgrade_rollback.sh
+  # O PostgreSQL dos testes recusa root, mesmo o do namespace.
+  unshare --user --map-user=1000 --map-group=1000 bash -eu -c "bash tests/run_wsl.sh; bash tests/upgrade_rollback.sh"
 '

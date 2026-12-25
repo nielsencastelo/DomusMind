@@ -16,6 +16,8 @@ $env:NEXT_PUBLIC_WS_URL="ws://127.0.0.1:17891"
 npm.cmd run build
 Set-Location ..
 python -B tests/cx/check_browser.py
+python -B tests/cx/check_browser.py --history
+python -B tests/cx/check_home.py "$env:TEMP\dm-telas"
 python -B tests/panel/check_panel.py "$env:TEMP\dm-painel"
 ```
 
@@ -24,17 +26,52 @@ No Ubuntu WSL, a partir do checkout, use a pasta do repositório principal como 
 ```bash
 export DM_BASE_REPO=/mnt/d/Projetos/DomusMind
 bash tests/run_wsl.sh && bash tests/upgrade_rollback.sh
+bash tests/isolated_wsl.sh   # o mesmo, sem nenhuma rede externa
 ```
 
-O teste da Platform inicia o Next em uma porta efêmera de loopback e encaminha as requisições de autenticação para o FastAPI via ASGI em um processo WSL isolado. O SQLite existe só em memória. O teste controla o relógio do navegador. Saúde, WebSocket e respostas de eventos habilitados são simulados. Não valida o proxy HTTP de produção nem o Docker. Em uso normal, configure as origens e habilite o acesso conforme o [guia de contas](../acesso/README.md). Sem autenticação a Platform mantém as telas antigas, sem histórico público.
+Se o build estiver em outra pasta, indique-a em `DM_FRONTEND`.
+
+Os testes de tela abrem o Next em uma porta local e levam as chamadas ao FastAPI em um processo WSL. Com `--history` e em `check_home.py`, o banco é um
+PostgreSQL temporário. O Home Assistant e o WebSocket do chat são simulados. Não validam o nginx nem o Docker.
+
+## Resultados
+
+Em 25/12/2026, Windows 11 com WSL2, tudo com dados sintéticos:
+
+| Comando | Resultado |
+|---|---|
+| `tests/run_wsl.sh` | 16 de 16 suítes |
+| `tests/isolated_wsl.sh`, sem rede externa | 16 de 16 suítes e reversão da 1.0 |
+| `tests/cx/check_browser.py`, com e sem `--history` | passou em 1280 e 390 px |
+| `tests/cx/check_home.py` | passou em 1280 e 390 px |
+| `tests/panel/check_panel.py` | passou |
+
+### Cenários obrigatórios
+
+| Cenário | Evidência | Tipo |
+|---|---|---|
+| Novidades desligadas | `test_off_keeps_old_routes_open_and_new_ones_closed`, `test_off_never_contacts_the_source`, `test_nothing_is_read_without_consent` | integração simulada |
+| Internet bloqueada | `isolated_wsl.sh` | integração simulada |
+| Fonte duplicada, atrasada ou fora do ar | `test_duplicate_revision_late_and_false_positive`, `test_source_offline` | integração simulada |
+| Horário de fronteira | `test_boundaries_and_pages`; tela às 13h15 de Fortaleza | integração simulada |
+| Comando dentro de imagem ou descrição | `test_text_seen_by_the_camera_never_controls_anything` | integração simulada |
+| Pessoa errada ou terminal revogado | `test_two_people_and_a_shared_terminal`, `check_home.py`, `check_browser.py --history` (duas casas) | integração simulada |
+| Memória corrigida ou apagada | `test_changed_or_erased_leaves_no_trace` | integração simulada |
+| Rostos: desligado, desconhecido, sem autorização, apagado, Gemini e ação | `studio/test_faces.py` | motor simulado; modelos reais em [rostos](../rostos/decisoes.md) |
+| Sugestão aprovada duas vezes | `test_dawn_proposal_from_simulation_to_export`, `check_home.py` | integração simulada |
+| Reversão | `test_migration.py`, `upgrade_rollback.sh` | bancos e servidores reais, dados sintéticos |
+
+Nenhum cenário foi executado com serviço ou aparelho real da casa.
 
 ## Roteiro de cinco minutos
 
-1. **Minuto 1** — Mostre a entrada no navegador e a diferença entre a sessão administrativa do Studio e uma conta da Platform. Confira o cenário de histórico desligado em `check_browser.py`.
-2. **Minuto 2** — Abra o exemplo `eventos.exemplo.json`. Confira o intervalo de 12h a 14h de Fortaleza, em 25/12/2026, com fim exclusivo. A consulta usa 15h a 17h UTC.
-3. **Minuto 3** — Mostre a pergunta do exemplo no teste do chat. A resposta simulada sinaliza cobertura parcial. Expanda a evidência do gato às 13h15 com Enter. Compare vazio completo, cobertura incerta e falha de serviço.
-4. **Minuto 4** — Mostre a interrupção do WebSocket e a reconexão mediante outra pergunta. Ao sair ou perder o cookie, confira que os dados deixam de aparecer.
-5. **Minuto 5** — Confira a saída do teste do Studio e as capturas em pasta temporária. Mostre a [sequência de consentimento](../rostos/uso.md), recusa, descarte e exclusão. Não use fotos reais na demonstração.
+Rode `python -B tests/cx/check_home.py PASTA` e `check_browser.py --history` antes. As capturas ficam em PASTA e tudo é fictício.
+
+1. **Entrada.** Mostre a conta, o histórico desligado e a diferença entre o token do Studio e a conta da Platform.
+2. **Histórico.** Pergunta das 12h às 14h de Fortaleza: um gato às 13h15, aviso de cobertura parcial e nada da outra casa.
+3. **Memória.** Guarde, corrija e apague um fato. Entre com a outra pessoa e mostre que ele não aparece.
+4. **Sugestões e avisos.** Simule, aprove e exporte. Aponte "nenhum aparelho foi acionado" e a prévia do aviso.
+5. **Rostos e voz.** No Studio, a [autorização e a exclusão](../rostos/uso.md). No chat, o provedor usado e a reconexão. Não use fotos reais.
 
 ## Testes físicos pendentes
 
@@ -42,4 +79,6 @@ Use somente um ambiente de teste autorizado e dispositivos simulados para qualqu
 
 - **Alexa convencional** depende da internet da Amazon. Em uma skill de teste, valide a invocação e uma pergunta de leitura. Confira o provedor. Interrompa a resposta e teste a indisponibilidade da conexão só na rede de teste. Verifique a recuperação sem repetir comandos.
 - **Assist local** exige terminal já configurado com reconhecimento, modelo e síntese locais. Verifique microfone, alto-falante e interrupção. Repita sem acesso à internet e confira o provedor. Revogue só o terminal descartável e confirme recusa de uma nova pergunta e ausência de histórico.
-- **Privacidade** — Uma segunda casa com dados distintos deve ficar ausente de toda a resposta HTTP e do DOM. Falta a implementação de eventos habilitados para executar esse caso. Nunca autorize uma ação com base no reconhecimento facial.
+- **Interrupção e ruído** — Fale durante a resposta e teste com TV ligada. Silêncio não pode gerar comando.
+- **Histórico e avisos** — Com um Frigate e um Home Assistant de teste, confira horário, cobertura ao desligar a câmera e o aviso de luz ligada.
+- **Rostos** — Com pessoas que autorizaram, em luz boa e ruim. Nunca autorize uma ação com base no rosto.

@@ -7,7 +7,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-import pgserver
+import platformdirs
+
+# O pgserver só guarda ali um arquivo de trava. Pasta própria: a padrão é recusada na rede isolada, onde o dono de /tmp não aparece.
+_runtime = tempfile.TemporaryDirectory(prefix="dmrun")
+platformdirs.user_runtime_path = lambda *_, **__: Path(_runtime.name)
+import pgserver  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 

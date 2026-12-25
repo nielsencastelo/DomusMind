@@ -26,7 +26,8 @@ Crie a conta antes de ligar: sem conta, ninguém entra. Reconstrua o frontend, p
 1. `docker compose exec backend python -m app.accounts criar NOME --admin`. Pede a senha, de 10 caracteres ou mais.
 2. No `.env` da raiz: `AUTH_REQUIRED=true`. Se abrir por outro endereço, inclua-o em `ALLOWED_ORIGINS`. Com HTTPS, `COOKIE_SECURE=true`.
 3. `docker compose up -d --build backend frontend`.
-4. Se o Studio usa este backend, crie um terminal e ponha o token em `DOMUS_TOKEN`, no `studio/.env`. Só o modo "somente consulta" funciona com ele.
+4. Para um aparelho compartilhado, crie um terminal na tela **Acessos**. O token aparece uma única vez.
+5. Se o Studio usa este backend, crie um terminal e ponha o token em `DOMUS_TOKEN`, no `studio/.env`. Só o modo "somente consulta" funciona com ele.
 
 Outros comandos: `senha NOME`, `desativar NOME`, `ativar NOME`, `listar`. Os três primeiros encerram as sessões da pessoa.
 

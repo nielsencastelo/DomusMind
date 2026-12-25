@@ -13,12 +13,12 @@ Origem: o histórico não pode existir numa API aberta.
 | CORS só para origens listadas quando ligado | Antes, qualquer site lia as respostas |
 | Papéis simples; áreas só em terminais | O modelo atual não tem permissão por câmera para pessoas |
 
-**Verificado:** 16 testes de acesso e 1 de migração em PostgreSQL 16 com pgvector. 🔴 Não foi testado no Docker nem com o frontend real.
+**Verificado:** 16 testes de acesso e 1 de migração em PostgreSQL 16 com pgvector. A tela foi testada no Chrome com o build real do frontend. 🔴 Não foi testado no Docker.
 
 ## Pendências
 
 - 🔴 Mudar o padrão para `true`: a tela já existe, mas quem atualiza sem criar conta ficaria do lado de fora. Decisão do usuário.
 - 🔴 A Platform **não tem modo local estrito**: a cadeia padrão começa pelo Gemini. Só o Studio tem. O código novo não faz saída externa.
-- 🔴 A memória da Platform é comum a todas as pessoas, inclusive nas respostas do chat. Falta separar.
+- 🟡 Os "Documentos e memórias comuns" valem para todas as pessoas. O que é de cada uma fica em [memória](../memoria/README.md).
 - 🟡 Conversas anteriores a ligar o acesso não aparecem no histórico de cada pessoa, pois não têm dono.
 - 🟡 O limite de tentativas fica em RAM e, atrás do nginx, vê todos como o mesmo endereço. Ele conta por nome.

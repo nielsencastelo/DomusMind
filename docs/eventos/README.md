@@ -19,7 +19,7 @@ Autoridade: testes > código > documentação.
 | `workers/history_worker.py` | Leitura a cada 30 s e limpeza a cada hora |
 | `api/v1/events.py`, `api/v1/chat.py` | Rotas e conversa |
 
-**Situação (25/12/2026):** servidor pronto, desligado por padrão. 🔴 Não testado com um Frigate real.
+**Situação (25/12/2026):** servidor e tela prontos, desligado por padrão. 🔴 Não testado com um Frigate real.
 
 ## Ligar
 
@@ -28,7 +28,7 @@ Autoridade: testes > código > documentação.
    pede senha: não a exponha fora de casa.
 3. Em Cômodos, cadastre cada câmera com **o mesmo nome que ela tem no Frigate**. É assim que o evento ganha uma área. Câmera sem cadastro é ignorada.
 4. `docker compose up -d backend celery_worker celery_beat`.
-5. Ligue o histórico na tela, ou em `PUT /api/v1/events/settings`, e escolha a retenção.
+5. Na tela **Histórico**, um administrador liga e escolhe a retenção.
 
 ## O que é guardado
 
