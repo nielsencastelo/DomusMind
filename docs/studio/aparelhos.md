@@ -4,10 +4,10 @@ O Domus fala com o Home Assistant, e o Home Assistant fala com a Sonoff. A Alexa
 
 ## 1. Ligar o Home Assistant
 
-Na pasta `studio/casa`:
+Na pasta do projeto:
 
 ```powershell
-docker compose up -d --build
+.\INICIAR.bat -Casa
 ```
 
 Abra <http://localhost:8123> e espere cerca de um minuto na primeira vez. Crie sua conta: ela fica só neste computador.

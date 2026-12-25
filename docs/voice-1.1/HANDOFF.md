@@ -9,7 +9,7 @@ O arquivo `VERSION` da raiz identifica o backend original. O health do Studio in
 Na raiz da cópia de desenvolvimento, use `bash tests/isolated_wsl.sh` no WSL.
 No PowerShell, execute `python -B tests/docker_studio.py` com Docker Desktop já ativo.
 Na cópia extraída, indique a base Git conforme [VALIDACAO.md](VALIDACAO.md).
-A suíte de 93 testes inclui os 11 testes originais, 13 do Home Assistant, 14 da KingHost e 9 do backend.
+A suíte de 95 testes inclui os 11 testes originais, 13 do Home Assistant, 14 da KingHost e 9 do backend.
 O painel foi conferido em 1280 e 390 px. Uma webcam USB real foi testada. Não houve publicação, envio ao Gemini ou teste com outros aparelhos.
 
 | Documento | Conteúdo |

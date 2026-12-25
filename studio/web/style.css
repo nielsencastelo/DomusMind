@@ -517,3 +517,20 @@ td {
   flex: 1 1 100%;
   margin: 0;
 }
+
+#lang {
+  width: auto;
+  margin: 0;
+  padding: 9px 12px;
+}
+#firstUse form {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+}
+#firstUse a {
+  color: #5eead4;
+}
+#start {
+  margin-bottom: 22px;
+}

@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import policy, store, tasks
+import idiomas, policy, store, tasks
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -134,7 +134,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "style.css"]:
+    if f not in ["ui.js", "i18n.js", "style.css"]:
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 
@@ -164,6 +164,36 @@ async def update(data: Config):
         task.cancel()
     jobs.clear()
     work.cancel_owner()
+    return settings()
+
+
+class GeminiSetup(BaseModel):
+    key: str = Field(min_length=20, max_length=300)
+    photos: bool = False
+
+
+PREFERRED = ("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash")
+
+
+@app.post("/setup/gemini", dependencies=[Depends(admin)])
+async def setup_gemini(g: GeminiSetup):
+    """Primeiro uso: confere a chave com o Google e liga conversa, voz e, se autorizado, fotos."""
+    if cfg.strict_local:
+        fail("Modo local estrito: Gemini bloqueado.", 403)
+    key = g.key.strip()
+    try:
+        d = await request(GOOGLE + "?pageSize=200", headers={"x-goog-api-key": key}, timeout=10)
+    except HTTPException as exc:
+        if re.search(r"retornou 40[013]", exc.detail):
+            fail("O Google recusou essa chave. Copie de novo em aistudio.google.com/apikey.")
+        raise
+    names = {m["name"].split("/")[-1] for m in d.get("models", [])}
+    model = next((m for m in PREFERRED if m in names), cfg.cloud)
+    vision = "gemini" if g.photos else cfg.vision
+    commit(cfg.model_copy(update=dict(
+        gemini=key, cloud=model, text="gemini", vision=vision, speech="gemini", allow_cloud=g.photos
+    )))
+    memory.clear()
     return settings()
 
 
@@ -300,6 +330,8 @@ async def request(url, body=None, headers=None, timeout=45):
             r = await client.request(
                 "GET" if body is None else "POST", url, json=body, headers=headers
             )
+            if r.status_code == 401 and url.startswith(HA + "/"):
+                fail("O Home Assistant recusou o token. Crie um no seu perfil do Home Assistant; os do studio/.env não servem.", 502)
             if r.status_code >= 300:
                 msg = {
                     400: "Confira se o modelo aceita a entrada.",
@@ -521,7 +553,7 @@ class Question(BaseModel):
 async def panel_device(q):
     """Liga, desliga ou consulta um aparelho cadastrado. Regras fixas: o modelo e a imagem não participam."""
     ctx = context("painel", q.session)
-    found = policy.panel(q.question, cfg.entities, cfg.allow_actions, ctx.pop("waiting", None), ctx.get("device", ""))
+    found = policy.panel(q.question, cfg.entities, cfg.allow_actions, ctx.pop("waiting", None), ctx.get("device", ""), cfg.language)
     if not found:
         return None
     if found.waiting:
@@ -530,10 +562,10 @@ async def panel_device(q):
     if found.entity:
         ctx["device"] = found.entity.entity_id
     if found.kind == "action":
-        _, speech = await switch(cfg, found.entity, found.on)
+        _, speech = await switch(cfg, found.entity, found.on, cfg.language)
     elif found.kind == "state":
         state = await ha_state(cfg, found.entity.entity_id)
-        speech = f"{found.entity.name}: {STATES.get(state, state)}."
+        speech = idiomas.say(cfg.language, "state", state, name=found.entity.name)
     if q.talk:
         remember(("panel", "talk"), q.question, speech)
     return {"answer": speech, "model": "aparelhos", "provider": "casa"}
@@ -916,15 +948,10 @@ async def ha_state(c, entity_id):
     return str(d.get("state", "unknown"))[:60]
 
 
-STATES = {
-    "on": "ligado",
-    "off": "desligado",
-    "unavailable": "indisponível",
-    "unknown": "com estado desconhecido",
-}
+STATES = {k: v[0] for k, v in idiomas.STATES.items()}
 
 
-async def switch(c, entity, on):
+async def switch(c, entity, on, language="pt-BR"):
     """Uma chamada, sem nova tentativa, e leitura do estado depois."""
     if not c.ha_token:
         fail("Configure o token do Home Assistant no painel.")
@@ -939,11 +966,9 @@ async def switch(c, entity, on):
     for _ in range(4):
         state = await ha_state(c, entity.entity_id)
         if state == want:
-            return True, f"{entity.name}: {STATES[want]}. Estado confirmado."
+            return True, idiomas.say(language, "done", want, name=entity.name)
         await asyncio.sleep(0.4)
-    return False, (
-        f"Enviei o comando, mas {entity.name} aparece {STATES.get(state, state)}."
-    )
+    return False, idiomas.say(language, "failed", state, name=entity.name)
 
 
 def answer(speech, route, ok=True, status=200, **extra):

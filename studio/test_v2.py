@@ -365,6 +365,48 @@ class V2(unittest.TestCase):
         ask("O que está escrito na imagem?", image=s.synthetic())
         self.assertEqual(len(services()), 14)
 
+    def test_devices_in_english_and_spanish(self):
+        luz = dict(entity_id="switch.s1", name="Luz", room="Oficina", actions=True)
+        lamp = dict(entity_id="switch.s2", name="Light", room="Office", actions=True)
+        for language, item, on, off, state, no in (
+            ("en-US", lamp,
+             ("Turn on the office light", "Domus, can you turn the light on, please?", "I want to turn on the lights in the office", "switch it on again"),
+             ("Now turn it off", "turn off the light"), ("Is the light on?", "Is it on?"),
+             ("Don't turn on the light", "How do I turn on the light?", "When should I turn off the light?", "Why is the sky blue?")),
+            ("es-ES", luz,
+             ("Enciende la luz de la oficina", "Quiero encender la luz, por favor", "¿Puedes prender las luces?", "Enciéndela de nuevo"),
+             ("Ahora apágala", "Apaga la luz"), ("¿Está encendida la luz?", "¿Está encendida?"),
+             ("No quiero encender la luz", "No enciendas la luz", "¿Cómo encender la luz?", "¿Por qué el cielo es azul?")),
+        ):
+            self.set(ha_token="h", entities=[item], allow_actions=True, language=language)
+            ask = lambda q: self.ui.post("/ask", json=dict(question=q, talk=True)).json()["answer"]
+            words = {"en-US": ("on. Confirmed", "off. Confirmed", "out of my reach"), "es-ES": ("encendido. Confirmado", "apagado. Confirmado", "fuera de mi alcance")}[language]
+            for q in on:
+                self.net.states.clear()
+                self.assertIn(words[0], ask(q), q)
+            for q in off:
+                self.assertIn(words[1], ask(q), q)
+            for q in state:
+                self.assertIn(item["name"] + ": " + words[1].split(".")[0], ask(q), q)
+            for q in no:
+                self.assertEqual(ask(q), self.net.text, q)
+            self.assertIn(words[2], ask({"en-US": "Open the gate", "es-ES": "Cierra el portón"}[language]))
+
+    def test_first_setup_with_gemini(self):
+        names = [dict(name="models/gemini-3.6-flash"), dict(name="models/x")]
+        self.net.gemini = lambda body: httpx.Response(200, json=dict(models=names))
+        body = dict(key="k" * 39)
+        r = self.ui.post("/setup/gemini", json=body)
+        self.assertEqual((r.json()["config"]["text"], r.json()["config"]["speech"], r.json()["config"]["cloud"]), ("gemini", "gemini", "gemini-3.6-flash"))
+        self.assertNotIn("k" * 39, r.text)
+        self.assertEqual((s.cfg.vision, s.cfg.allow_cloud, len(s.cfg.terminals)), ("ollama", False, 2))  # fotos só com autorização
+        self.ui.post("/setup/gemini", json=dict(body, photos=True))
+        self.assertEqual((s.cfg.vision, s.cfg.allow_cloud), ("gemini", True))
+        before = s.cfg
+        self.net.gemini = lambda body: httpx.Response(400)
+        self.assertIn("recusou", self.ui.post("/setup/gemini", json=body).json()["detail"])
+        self.assertIs(s.cfg, before)
+
     def test_talk_thinks_less(self):
         for model, talk, less in (("gemini-3.6-flash", True, True), ("gemini-3.6-flash", False, False), ("gemini-2.5-flash", True, False)):
             self.set(gemini="k", text="gemini", cloud=model)

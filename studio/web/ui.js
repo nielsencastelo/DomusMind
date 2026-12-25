@@ -31,7 +31,7 @@ async function api(path, data, method) {
   if (method) opt.method = method;
   const res = await fetch(path, opt);
   const j = await res.json();
-  if (!res.ok) throw Error(j.detail || "Serviço indisponível");
+  if (!res.ok) throw Error(t(j.detail || "Serviço indisponível"));
   return j;
 }
 function task(id, fn, event = "onclick") {
@@ -61,7 +61,7 @@ function welcome() {
   el("feed").replaceChildren();
   bubble(
     "Domus",
-    "Faça uma pergunta ou capture um quadro para analisar a cena. Você escolhe quando enviar a imagem.",
+    t("Faça uma pergunta ou capture um quadro para analisar a cena. Você escolhe quando enviar a imagem."),
   );
 }
 function refresh() {
@@ -71,7 +71,7 @@ function refresh() {
       ? "Hikvision pronta para teste"
       : "Configure a Hikvision";
   el("hint").textContent = usb
-    ? "Selecione a EMEET quando o navegador pedir acesso."
+    ? "Selecione a webcam quando o navegador pedir acesso."
     : config.host
       ? "Capture uma imagem para verificar a conexão."
       : "Informe o IP e as credenciais em Visão.";
@@ -104,10 +104,12 @@ function apply(j) {
   for (const [k, v] of Object.entries(j.saved)) {
     const f = fields.namedItem(k);
     f.value = "";
-    f.placeholder = v ? "Salvo · vazio mantém" : "Não configurado";
+    f.placeholder = t(v ? "Salvo · vazio mantém" : "Não configurado");
   }
+  saved = j.saved;
   refresh();
 }
+let saved = {};
 task(
   "auth",
   async () => {
@@ -119,20 +121,22 @@ task(
     welcome();
     render(await api("/registry"));
     firstUse();
+    start();
   },
   "onsubmit",
 );
 // O modelo padrão pode não estar instalado: oferece um que esteja, em vez de falhar na primeira pergunta.
 async function firstUse() {
   const box = el("firstUse"),
-    wanted = [config.text === "ollama" && config.local, config.vision === "ollama" && (config.local_vision || config.local)].filter(Boolean);
+    // Com o Gemini no texto, a visão local é opcional: não cobra um modelo do Ollama.
+    wanted = config.text === "ollama" ? [config.local, config.vision === "ollama" && (config.local_vision || config.local)].filter(Boolean) : [];
   box.hidden = true;
   if (!wanted.length) return;
   let found;
   try {
     found = await api("/catalog");
   } catch {
-    el("firstText").textContent = "Não encontrei o Ollama. Abra o Ollama no computador e entre de novo.";
+    el("firstText").textContent = "Falta escolher a IA. Para rodar neste computador, instale e abra o Ollama e entre de novo.";
     el("firstModel").hidden = el("firstSave").hidden = true;
     box.hidden = false;
     return;
@@ -155,6 +159,55 @@ task("firstSave", async () => {
   el("firstUse").hidden = true;
   notice("Modelo escolhido. Faça uma pergunta.");
 });
+task("geminiForm", async () => {
+  const photos = el("geminiPhotos").checked;
+  apply(await api("/setup/gemini", { key: el("geminiKey").value.trim(), photos }));
+  el("geminiKey").value = "";
+  if (!photos) el("talkSee").checked = false;
+  await firstUse();
+  await start(true);
+  notice("Tudo certo. Clique em Conversar por voz ou faça uma pergunta.");
+}, "onsubmit");
+const go = (view) => document.querySelector(`[data-go=${view}]`).click();
+// O que falta para usar, em ordem. Só o primeiro item é obrigatório.
+async function start(show) {
+  if (show) localStorage.removeItem("domus_start");
+  if (localStorage.getItem("domus_start") === "off") return;
+  const steps = [
+    ["Escolher a IA", el("firstUse").hidden, "Gemini, com uma chave gratuita ou paga, ou Ollama, neste computador.", "Escolher", () => (el("firstUse").hidden ? go("assistant") : el("geminiKey").focus())],
+    ["Conversar por voz", localStorage.getItem("domus_talked") === "yes", "Libere o microfone e a câmera quando o navegador pedir. Precisa do Gemini.", "Conversar agora", () => el("talkGo").click()],
+    ["Luzes e tomadas (opcional)", registry.entities.some((e) => e.actions), "Ligue Sonoff e outros aparelhos pelo Home Assistant.", "Configurar aparelhos", () => go("automation")],
+    ["Alexa (opcional)", registry.terminals.some((x) => x.kind === "alexa"), "Fale com o Domus por um Echo. Precisa de um site ou servidor seu.", "Ver como fazer", () => go("help")],
+  ];
+  el("startSteps").replaceChildren(
+    ...steps.map(([name, ok, text, label, fn], i) => card(i + 1 + ". " + t(name), ok ? "pronto" : "falta fazer", ok, [text], ok ? [] : [button(label, fn)])),
+  );
+  el("start").hidden = false;
+}
+el("startHide").onclick = () => {
+  localStorage.setItem("domus_start", "off");
+  el("start").hidden = true;
+};
+el("startShow").onclick = async () => {
+  go("desk");
+  await start(true);
+  scrollTo(0, 0);
+};
+el("lang").value = LANG;
+el("lang").onchange = async () => {
+  setLanguage(el("lang").value);
+  if (!token) return;
+  try {
+    // O idioma escolhido vale também para as respostas e a voz.
+    apply(await api("/settings", { ...config, language: LANG }));
+    welcome();
+    render(registry);
+    if (!el("start").hidden) start();
+    if (!el("firstUse").hidden) firstUse();
+  } catch (err) {
+    notice(err.message);
+  }
+};
 el("exit").onclick = () => location.reload();
 task(
   "options",
@@ -287,7 +340,7 @@ task("capture", async () => {
     try {
       const shot = await api("/frame?camera_id=" + encodeURIComponent(el("cameraPick").value || "principal"));
       picture = shot.image;
-      origin = shot.source + (shot.simulated ? " (simulada)" : "") + " · " + shot.capture_ms + " ms";
+      origin = shot.source + (shot.simulated ? t(" (simulada)") : "") + " · " + shot.capture_ms + " ms";
     } finally {
       el("cameraPick").disabled = el("usb").disabled = false;
     }
@@ -295,7 +348,7 @@ task("capture", async () => {
   el("still").src = "data:image/jpeg;base64," + picture;
   el("still").hidden = false;
   el("idle").hidden = true;
-  el("when").textContent = origin + " · " + new Date().toLocaleTimeString("pt-BR");
+  el("when").textContent = origin + " · " + new Date().toLocaleTimeString(LANG);
   el("mode").value = "image";
   refresh();
 });
@@ -308,18 +361,18 @@ async function ask() {
   if (
     mode === "core" &&
     !confirm(
-      "O chat original pode executar ações, acessar outras câmeras e usar provedores próprios. Enviar?",
+      t("O chat original pode executar ações, acessar outras câmeras e usar provedores próprios. Enviar?"),
     )
   )
     return;
   busy = true;
   el("send").disabled = true;
   bubble(
-    mode === "image" ? "Você · " + el("when").textContent : "Você",
+    mode === "image" ? t("Você") + " · " + el("when").textContent : t("Você"),
     q,
     true,
   );
-  const loading = bubble("Domus", "Consultando…");
+  const loading = bubble("Domus", t("Consultando…"));
   try {
     const r = await api("/ask", {
       question: q,
@@ -350,7 +403,7 @@ for (const [id, q] of [
 ])
   task(id, () => {
     el("mode").value = "image";
-    el("question").value = q;
+    el("question").value = t(q);
     return ask();
   });
 task("clear", async () => {
@@ -378,11 +431,11 @@ task("mic", async () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) throw Error("Ditado indisponível neste navegador. Use o teclado.");
   if (
-    !confirm("O navegador pode enviar áudio ao serviço de ditado. Continuar?")
+    !confirm(t("O navegador pode enviar áudio ao serviço de ditado. Continuar?"))
   )
     return;
   const sr = new SR();
-  sr.lang = "pt-BR";
+  sr.lang = LANG;
   sr.onresult = (e) => (el("question").value = e.results[0][0].transcript);
   sr.onerror = () =>
     notice("Ditado indisponível. Verifique a permissão de microfone.");
@@ -569,11 +622,13 @@ function talkEnd() {
   el("capture").disabled = false;
   el("talkBox").dataset.on = "";
 }
+const GOODBYE =
+  /^(?:(?:encerrar|encerre|parar|terminar|finalizar|termina)(?: (?:a|la))?(?: (?:conversa|conversación|conversacion))?|(?:end|stop|finish)(?: the)?(?: (?:conversation|chat))?|tchau|até logo|goodbye|bye|bye bye|adiós|adios|hasta luego|chau|chao)(?: domus)?$/i;
 async function talkLoop(id) {
   const on = () => talking === id,
     state = (s) => on() && ((el("talkState").textContent = s), (el("talkBox").dataset.on = s));
   state("Falando…");
-  await say("Oi! Eu sou o Domus. Pode falar.");
+  await say(t("Oi! Eu sou o Domus. Pode falar.", config.language));
   let errors = 0;
   while (on()) {
     state("Ouvindo… pode falar");
@@ -583,10 +638,11 @@ async function talkLoop(id) {
       state("Entendendo…");
       const q = (await api("/listen", { audio: wav })).text;
       if (!on() || !q) continue;
-      bubble("Você", q, true);
-      if (/^(encerrar|encerre|parar|tchau|até logo)( a)?( conversa)?( domus)?[.!]?$/i.test(q.replace(/,/g, ""))) {
+      bubble(t("Você"), q, true);
+      localStorage.setItem("domus_talked", "yes");
+      if (GOODBYE.test(q.replace(/[,!.]/g, "").trim())) {
         state("Falando…");
-        await say("Até logo!");
+        await say(t("Até logo!", config.language));
         break;
       }
       state("Pensando…");
@@ -648,7 +704,7 @@ function button(label, fn, ask = "") {
   const b = node("button", label);
   b.type = "button";
   b.onclick = async () => {
-    if (ask && !confirm(ask)) return;
+    if (ask && !confirm(t(ask))) return;
     b.disabled = true;
     try {
       await fn();
@@ -669,7 +725,7 @@ function card(title, state, good, lines, buttons = []) {
   c.append(head, ...lines.filter(Boolean).map((x) => node("p", x)), acts);
   return c;
 }
-const clock = (t) => (t ? new Date(t * 1000).toLocaleString("pt-BR") : "nunca");
+const clock = (s) => (s ? new Date(s * 1000).toLocaleString(LANG) : t("nunca"));
 function slug(name, items) {
   const base =
       name.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "item";
@@ -691,27 +747,27 @@ function render(r) {
   el("pending").replaceChildren(
     ...r.pending.map((p) =>
       card("Aparelho não cadastrado", p.kind === "alexa" ? "Echo" : "Assist", false,
-        ["Tentou falar em " + clock(p.at), "Identificador: " + p.origin],
+        [t("Tentou falar em ") + clock(p.at), t("Identificador: ") + p.origin],
         [button("Preencher cadastro", () => edit({ name: "", kind: p.kind, origin: p.origin, ask: true }))]),
     ),
   );
   const names = Object.fromEntries(r.cameras.map((c) => [c.id, c.name]));
   el("terminals").replaceChildren(
-    ...r.terminals.map((t) =>
-      card(t.name, t.status, t.status === "conectado",
+    ...r.terminals.map((x) =>
+      card(x.name, x.status, x.status === "conectado",
         [
-          { alexa: "Echo original pela skill", assist: "Satélite do Home Assistant", simulated: "Simulado" }[t.kind] + (t.room ? " · " + t.room : ""),
-          "Câmeras: " + (t.camera && t.cameras.map((c) => names[c]).join(", ") || "nenhuma"),
-          "Último pedido respondido: " + clock(t.last),
-          "Já respondeu: " + (t.observed.map((o) => ({ ask: "pergunta", camera: "câmera", state: "estado", action: "ação", clarify: "esclarecimento" })[o] || o).join(", ") || "nada ainda"),
-          t.kind !== "simulated" && "Voz ouvida no aparelho: " + (t.voice_tested || "não testada"),
+          { alexa: t("Echo original pela skill"), assist: t("Satélite do Home Assistant"), simulated: t("Simulado") }[x.kind] + (x.room ? " · " + x.room : ""),
+          t("Câmeras: ") + (x.camera && x.cameras.map((c) => names[c]).join(", ") || t("nenhuma")),
+          t("Último pedido respondido: ") + clock(x.last),
+          t("Já respondeu: ") + (x.observed.map((o) => ({ ask: t("pergunta"), camera: t("câmera"), state: t("estado"), action: t("ação"), clarify: t("esclarecimento") })[o] || o).join(", ") || t("nada ainda")),
+          x.kind !== "simulated" && t("Voz ouvida no aparelho: ") + (x.voice_tested || t("não testada")),
         ],
         [
-          button("Editar", () => edit(t)),
-          t.active && button("Revogar", async () => render(await api("/terminals/" + t.id + "/revoke", {})), "Revogar " + t.name + " agora?"),
-          t.satellite && button("Consultar no HA", async () => notice((await api("/terminals/" + t.id + "/check")).answer)),
-          t.kind !== "simulated" && t.active && button("Ouvi a resposta", async () => render(await api("/terminals/" + t.id + "/voice-tested", {})), "Você ouviu a resposta do Domus neste aparelho?"),
-          button("Excluir", drop("terminals", t.id), "Excluir " + t.name + "?"),
+          button("Editar", () => edit(x)),
+          x.active && button("Revogar", async () => render(await api("/terminals/" + x.id + "/revoke", {})), t("Revogar ") + x.name + t(" agora?")),
+          x.satellite && button("Consultar no HA", async () => notice((await api("/terminals/" + x.id + "/check")).answer)),
+          x.kind !== "simulated" && x.active && button("Ouvi a resposta", async () => render(await api("/terminals/" + x.id + "/voice-tested", {})), "Você ouviu a resposta do Domus neste aparelho?"),
+          button("Excluir", drop("terminals", x.id), "Excluir " + x.name + "?"),
         ].filter(Boolean)),
     ),
   );
@@ -725,22 +781,22 @@ function render(r) {
     }),
   );
   if (!r.cameras.length) el("terminalCameras").textContent = "Cadastre uma câmera em Visão.";
-  const last = (c) => c.last ? (c.last.ok ? "Última captura: " + clock(c.last.at) + ", " + c.last.ms + " ms" : "Última captura falhou em " + clock(c.last.at)) : "Ainda não capturou";
+  const last = (c) => c.last ? (c.last.ok ? t("Última captura: ") + clock(c.last.at) + ", " + c.last.ms + " ms" : t("Última captura falhou em ") + clock(c.last.at)) : t("Ainda não capturou");
   el("cameras").replaceChildren(
     ...r.cameras.map((c) =>
       card(c.name, c.kind === "synthetic" ? "simulada" : c.last ? (c.last.ok ? "respondeu" : "falhou") : "não testada", c.last?.ok && c.kind !== "synthetic",
-        [c.room && "Cômodo: " + c.room, last(c)],
+        [c.room && t("Cômodo: ") + c.room, last(c)],
         c.id === "principal" ? [] : [button("Excluir", drop("cameras", c.id), "Excluir " + c.name + "?")]),
     ),
   );
   const pick = el("cameraPick"), was = pick.value;
-  pick.replaceChildren(...r.cameras.map((c) => new Option(c.name + (c.kind === "synthetic" ? " (simulada)" : ""), c.id)));
+  pick.replaceChildren(...r.cameras.map((c) => new Option(c.name + (c.kind === "synthetic" ? t(" (simulada)") : ""), c.id)));
   if (r.cameras.some((c) => c.id === was)) pick.value = was;
   pick.hidden = usb || r.cameras.length < 2;
   el("entities").replaceChildren(
     ...r.entities.map((e) =>
       card(e.name, e.virtual ? "virtual" : e.actions ? "consulta e ação" : "só consulta", false,
-        [e.entity_id, e.room && "Cômodo: " + e.room],
+        [e.entity_id, e.room && t("Cômodo: ") + e.room],
         [
           button("Ver estado", async () => notice((await api("/entities/" + e.entity_id + "/state")).answer)),
           ...(e.virtual ? [["Ligar", true], ["Desligar", false]].map(([n, on]) => button(n, async () => notice((await api("/entities/" + e.entity_id + "/test", { on })).answer))) : []),
@@ -756,7 +812,7 @@ function edit(t) {
   for (const i of f.elements)
     if (i.name && t[i.name] !== undefined) i.type === "checkbox" ? (i.checked = t[i.name]) : (i.value = t[i.name]);
   for (const i of el("terminalCameras").querySelectorAll("input")) i.checked = (t.cameras || []).includes(i.value);
-  el("terminalTitle").textContent = editing ? "Editar " + t.name : "Cadastrar terminal";
+  el("terminalTitle").textContent = editing ? window.t("Editar ") + t.name : "Cadastrar terminal";
   f.scrollIntoView({ block: "start" });
 }
 el("terminalNew").onclick = () => edit({ ask: true });
@@ -800,7 +856,7 @@ task("findDevices", async () => {
 });
 for (const [id, provider] of [["compareLocal", "ollama"], ["compareCloud", "gemini"]])
   task(id, async () => {
-    if (provider === "gemini" && !confirm("A imagem desenhada será enviada ao Google e pode ter custo. Continuar?")) return;
+    if (provider === "gemini" && !confirm(t("A imagem desenhada será enviada ao Google e pode ter custo. Continuar?"))) return;
     const r = await api("/compare", { providers: [provider] });
     el("compareImage").src = "data:image/jpeg;base64," + r.image;
     el("compareImage").hidden = false;
@@ -819,7 +875,7 @@ task("diagRun", async () => {
     return tr;
   };
   table.append(row(["Hora", "Terminal", "Rota", "Situação", "Captura", "Modelo", "Total"], "th"),
-    ...d.events.map((e) => row([new Date(e.at * 1000).toLocaleTimeString("pt-BR"), e.terminal, e.route, e.state + (e.simulated ? " (simulado)" : ""), e.capture_ms, e.inference_ms, e.total_ms], "td")));
+    ...d.events.map((e) => row([new Date(e.at * 1000).toLocaleTimeString(LANG), e.terminal, e.route, e.state + (e.simulated ? " (simulado)" : ""), e.capture_ms, e.inference_ms, e.total_ms], "td")));
   el("events").replaceChildren(table);
 });
 task("diagExport", async () => {
@@ -856,3 +912,12 @@ for (const b of document.querySelectorAll("[data-go]"))
       notice(err.message);
     }
   };
+// O INICIAR abre o painel já autenticado: o token vem após o #, que não sai do navegador, e some do endereço.
+{
+  const m = /^#token=([\w-]{32,})$/.exec(location.hash);
+  if (m) {
+    history.replaceState(null, "", location.pathname);
+    el("token").value = m[1];
+    el("auth").requestSubmit();
+  }
+}

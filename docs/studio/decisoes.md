@@ -1,5 +1,22 @@
 # Decisões
 
+## 25/12/2026 · Três idiomas e primeiros passos
+
+Origem: pedido do usuário para que outras pessoas usem o projeto, com o painel em português, inglês e espanhol.
+
+| Decisão | Por quê |
+|---|---|
+| Português é a chave do dicionário (`web/i18n.js`), que também traduz as mensagens do servidor | Um só arquivo por texto; sem tradução, aparece o português em vez de um código |
+| O idioma do navegador define a tela na primeira visita; escolher outro muda também resposta e voz | Uma só escolha para a pessoa |
+| Ordens em inglês e espanhol viram a forma em português (`idiomas.py`) antes das regras | As mesmas proteções valem nos três idiomas |
+| `INICIAR` abre o painel com o token após o `#` | Ninguém precisa achar o `.env`; essa parte do endereço não é enviada e é apagada em seguida |
+| Senhas geradas dentro do Docker | Dispensa instalar Python |
+| Um campo para o Gemini, com autorização separada para fotos | Antes eram seis ajustes; a chave só é salva se o Google aceitar |
+| Skill da Alexa só em português | Os outros idiomas exigem modelos e testes próprios |
+
+**Verificado:** `test_devices_in_english_and_spanish`, `test_first_setup_with_gemini` e `check_panel.py`, que procura português em
+todas as telas dos outros idiomas. 🟡 As traduções não foram revisadas por falantes nativos.
+
 ## 25/12/2026 · Ligar e desligar pela conversa do painel
 
 Origem: o usuário pediu, por voz, para ligar a luz da Sonoff, e o Domus não tinha esse caminho no painel.

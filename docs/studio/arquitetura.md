@@ -6,6 +6,8 @@
 | `studio/models.py` | Configuração, câmeras, terminais e entidades, com validação |
 | `studio/store.py` | `settings.bin` cifrado, escrita atômica e migração da 1.0 |
 | `studio/policy.py` | Escolha de rota, câmera e alvo por regras; sem rede e sem modelo |
+| `studio/idiomas.py` | Ordens e respostas sobre aparelhos em inglês e espanhol |
+| `studio/web/i18n.js` | Textos do painel nos três idiomas |
 | `studio/tasks.py` | Tarefas da v2 em RAM: repetição, limites, expiração e cancelamento |
 | `studio/web/` | Painel sem etapa de build |
 | `studio/testkit.py` | Rede, câmera e Ollama simulados para os testes |

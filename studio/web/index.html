@@ -27,12 +27,13 @@
         </nav>
         <button id="exit">Sair</button>
       </div>
+      <select id="lang" aria-label="Idioma"><option value="pt-BR">Português</option><option value="en-US">English</option><option value="es-ES">Español</option></select>
     </header>
     <main id="login">
       <div class="eyebrow">ACESSO LOCAL</div>
       <h1>Seu assistente residencial</h1>
       <p>
-        Entre com o ADMIN_TOKEN gerado no arquivo studio/.env do seu servidor.
+        Abra pelo INICIAR para entrar sem senha. Se preferir, cole o ADMIN_TOKEN do arquivo studio/.env.
       </p>
       <form id="auth">
         <input
@@ -48,7 +49,19 @@
       <div id="firstUse" class="warn" hidden>
         <p id="firstText"></p>
         <div class="buttons"><select id="firstModel" aria-label="Modelo de IA"></select><button id="firstSave" class="accent">Usar este modelo</button></div>
+        <h3>Ou use o Gemini, do Google</h3>
+        <p>É o jeito mais simples e o único com conversa por voz. Crie uma chave em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> e cole aqui.</p>
+        <form id="geminiForm">
+          <input id="geminiKey" type="password" autocomplete="off" required aria-label="Chave da API Gemini" placeholder="Chave da API Gemini" />
+          <label class="check"><input id="geminiPhotos" type="checkbox" />Permitir enviar ao Google as fotos que eu pedir para analisar</label>
+          <p class="meta">Suas perguntas e o áudio da conversa vão ao Google. O uso segue a cota e o preço da sua chave.</p>
+          <button class="accent" id="geminiSave">Testar e usar</button>
+        </form>
       </div>
+      <section id="start" hidden>
+        <div class="line"><h2>Primeiros passos</h2><button id="startHide">Já sei usar</button></div>
+        <div id="startSteps" class="cards"></div>
+      </section>
       <div class="line">
         <div>
           <div class="eyebrow">CENTRAL RESIDENCIAL</div>
@@ -270,10 +283,12 @@
       </section>
     </main>
     <main class="screen" data-view="help" hidden>
-      <div class="eyebrow">AJUDA</div><h1>Como usar o Domus</h1>
+      <div class="line"><div><div class="eyebrow">AJUDA</div><h1>Como usar o Domus</h1></div><button id="startShow">Ver os primeiros passos</button></div>
       <section>
         <h2>Conversar aqui no painel</h2>
-        <p>Em <b>Central</b>, clique em <b>Conversar por voz</b>, espere “Ouvindo” e fale. O Domus responde quando você para de falar. Para sair, diga “encerrar conversa”. Precisa da voz do Gemini, em <b>Assistente</b>: o áudio, e a foto se a webcam estiver marcada, vão ao Google.</p>
+        <p>Em <b>Central</b>, clique em <b>Conversar por voz</b>, espere “Ouvindo” e fale. O Domus responde quando você para de falar. Para sair, diga “encerrar conversa”.</p>
+        <p>Para ligar um aparelho, diga “ligue a luz do escritório”. Depois, “agora desliga” vale para o mesmo aparelho.</p>
+        <p>Precisa da voz do Gemini, em <b>Assistente</b>: o áudio, e a foto se a webcam estiver marcada, vão ao Google.</p>
         <h2>Falar pela Alexa</h2>
         <p>Diga <b>“Alexa, abrir Central Domus”</b>, espere a resposta e faça o pedido.</p>
         <div class="scroll"><table class="say">
@@ -292,7 +307,7 @@
         <ol class="guide">
           <li>Em <b>Assistente</b>, escolha o modelo e ative a ponte de voz.</li>
           <li>Em developer.amazon.com/alexa/console/ask, com a conta do seu Echo, crie uma skill <b>Custom</b> em português do Brasil, com “Provision your own”.</li>
-          <li>Em <b>JSON Editor</b>, cole o modelo abaixo, salve e use <b>Build</b>.<div class="buttons"><button id="copySkill">Copiar modelo da skill</button></div></li>
+          <li><span>Em <b>JSON Editor</b>, cole o modelo abaixo, salve e use <b>Build</b>.</span><div class="buttons"><button id="copySkill">Copiar modelo da skill</button></div></li>
           <li>Publique o site da ponte na sua hospedagem e copie a linha RELAY_TOKEN que ele gera. Os comandos estão em docs/alexa/README.md.</li>
           <li>Em studio/.env, preencha RELAY_URL e RELAY_TOKEN. Execute INICIAR.ps1 de novo.</li>
           <li>Na skill, em <b>Endpoint</b>, escolha HTTPS e informe o endereço do site terminado em <b>/alexa/</b>. Em <b>Test</b>, escolha <b>Development</b>.</li>
@@ -321,6 +336,7 @@
       <section><h2>Últimos pedidos</h2><p id="latency"></p><div id="events" class="scroll"></div></section>
     </main>
     <div id="toast" hidden role="alert"></div>
+    <script src="/assets/i18n.js"></script>
     <script src="/assets/ui.js"></script>
   </body>
 </html>

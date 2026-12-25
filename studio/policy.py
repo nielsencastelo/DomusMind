@@ -7,6 +7,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+import idiomas
 from models import SWITCHABLE, Camera, Entity, Terminal
 
 
@@ -167,6 +168,10 @@ def spoken_target(match):
     return " ".join(target.split())
 
 
+def is_light(item):
+    return item.entity_id.startswith("light.") or bool(set(norm(item.name).split()) & set(idiomas.LIGHTS))
+
+
 def resolve_action(q, terminal, entities, enabled, on, question):
     allowed = [
         e
@@ -187,10 +192,11 @@ def resolve_action(q, terminal, entities, enabled, on, question):
     for item in allowed:
         name, room = norm(item.name), norm(item.room)
         names = {name}
-        if item.entity_id.startswith("light.") or "luz" in name.split():
-            names.update(("luz", "luzes", "lampada"))
+        if is_light(item):
+            names.update(idiomas.LIGHTS)
         if room:
-            names.update(f"{n}{prep}{room}" for n in tuple(names) for prep in (" ", " da ", " do ", " na ", " no "))
+            names.update(f"{n}{prep}{room}" for n in tuple(names) for prep in (" ", " da ", " do ", " na ", " no ", *idiomas.JOINS))
+            names.update([f"{room} {n}" for n in tuple(names) if room not in n])
         if target and target in names:
             options.append(item)
     if not options or re.search(r"\b(?:tudo|todos|todas)\b", q):
@@ -235,40 +241,45 @@ SAME_DEVICE = re.compile(rf"^(?:{IT})?(?: ?(?:de novo|novamente|outra vez|tambem
 SAME_STATE = re.compile(rf"^(?:e |agora |mas |entao )*(?:{IT} )?(?:esta|ta|ficou|continua) (?:mesmo )?(?:ligad|desligad|aces|apagad)[ao]s?(?: agora| mesmo)?$")
 
 
-def panel(question, entities, enabled, waiting, last=""):
-    """Ordem ou consulta de aparelho feita no painel. None: é uma pergunta comum, vai para o modelo.
+def panel(question, entities, enabled, waiting, last="", language="pt-BR"):
+    """Ordem ou consulta de aparelho feita no painel, nos três idiomas. None: é uma pergunta comum, vai para o modelo.
 
     last é o entity_id do último aparelho citado nesta conversa.
     """
-    q = norm(question)
-    if waiting and (found := answer_waiting(q, waiting, PANEL, [], entities, enabled)):
+
+    def tell(key, items=(), **more):
+        speech = idiomas.say(language, key, names=choices(items) if items else "")
+        return Decision("say", speech, refused="waiting" not in more, **more)
+
+    q = idiomas.portuguese(norm(question))
+    if waiting and (found := answer_waiting(idiomas.target(q), waiting, PANEL, [], entities, enabled)):
         return found
-    if FORBIDDEN.match(q):
-        return Decision("say", "Portas, portões, fechaduras e alarmes estão fora do meu alcance.", refused=True)
+    if FORBIDDEN.match(q + " "):
+        return tell("forbidden")
     if m := SWITCH.match(q):
         usable = [e for e in entities if e.actions]
         if not usable:
-            return Decision("say", "Ainda não estou ligado a nenhum aparelho da casa. Cadastre um em Automação.", refused=True)
+            return tell("none")
         if not enabled:
-            return Decision("say", "Ligar e desligar está desativado. Ative a permissão em Assistente.", refused=True)
+            return tell("disabled")
         on = not m.group(1).startswith(OFF)
         if SAME_DEVICE.match(spoken_target(m)):
             same = [e for e in usable if e.entity_id == last]
             if same:
                 return Decision("action", question=question, entity=same[0], on=on)
-            return Decision(
-                "say",
-                f"Qual aparelho? Posso controlar: {choices(usable).replace(' ou ', ' e ')}.",
-                waiting=("action", [e.entity_id for e in usable], on),
-            )
+            return tell("which", usable, waiting=("action", [e.entity_id for e in usable], on))
         found = resolve_action(q, PANEL, entities, enabled, on, question)
-        if found.refused:
-            found.speech = f"Não encontrei esse aparelho. Posso controlar: {choices(usable).replace(' ou ', ' e ')}."
-        return found
-    if STATE.search(q) and (found := pick(entities, q)):
+        if found.waiting:
+            return tell("which", [e for e in usable if e.entity_id in found.waiting[1]], waiting=found.waiting)
+        return tell("missing", usable) if found.refused else found
+    if STATE.search(q):
+        found = pick(entities, q)
+        if not found and set(q.split()) & set(idiomas.LIGHTS):
+            found = [e for e in entities if is_light(e)]
         if len(found) > 1:
-            return Decision("say", f"Qual deles: {choices(found)}? Repita com o nome.")
-        return Decision("state", entity=found[0])
+            return tell("repeat", found)
+        if found:
+            return Decision("state", entity=found[0])
     if SAME_STATE.match(q) and (same := [e for e in entities if e.entity_id == last]):
         return Decision("state", entity=same[0])
     return None

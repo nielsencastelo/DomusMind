@@ -10,7 +10,7 @@
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-custom%20component-41bdf5)
 ![Ollama](https://img.shields.io/badge/AI-Ollama%20%7C%20Gemini-111827)
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Voice](#voice) · [Documentation](#documentation) · [Guia em português](LEIA_PRIMEIRO.md)
+[Quick start](#quick-start) · [Architecture](#architecture) · [Voice](#voice) · [Documentation](#documentation) · [Português](docs/guia/pt-BR.md) · [Español](docs/guia/es.md)
 
 </div>
 
@@ -37,6 +37,8 @@ The repository holds two applications that run independently:
 - **Strict local mode.** Blocks the Studio's own outbound internet requests.
 - **On-demand vision.** Hikvision and other RTSP cameras, plus the browser webcam. One frame per question.
 - **Hands-free conversation.** Talk to the panel: it listens, looks through the webcam and answers with a natural voice (Gemini API).
+- **Three languages.** Panel, answers and device commands in English, Portuguese and Spanish.
+- **Device control.** Lights and plugs through Home Assistant, including Sonoff. Fixed rules decide, never the model.
 - **Voice elsewhere.** Alexa skill or Home Assistant Assist agent.
 - **Per-terminal permissions.** Each voice device has its own cameras, rights and instant revocation.
 - **Predictable actions.** Cameras and devices are chosen by fixed rules, not by the model. Text inside an image cannot trigger anything.
@@ -75,23 +77,21 @@ With the relay, the home computer opens every connection, so no home port is exp
 
 ## Quick start
 
-**Requirements:** Docker Desktop or Docker Engine with Compose, Python 3 to generate credentials, and
+**Requirements:** Docker Desktop, or Docker Engine with Compose, and either a [Gemini key](https://aistudio.google.com/apikey) or
 [Ollama](https://ollama.com) with a vision-capable model.
 
 ```bash
 git clone https://github.com/nielsencastelo/DomusMind.git
-cd DomusMind
 ```
 
 | Windows | Linux or WSL |
 | --- | --- |
-| `./INICIAR.ps1` | `bash iniciar.sh` |
+| Double-click `INICIAR.bat` | `bash iniciar.sh` |
 
-1. Open <http://localhost:8787> and sign in with `ADMIN_TOKEN` from `studio/.env`.
-2. If the configured model is not installed, the panel offers the installed ones that accept images. Choose one.
-3. Ask a question in **Central**, then add a camera in **Visão**.
+The panel opens at <http://localhost:8787> and walks you through choosing the AI, talking by voice and adding devices.
 
-The panel is in Portuguese. The complete walkthrough, including upgrades from 1.0, is in [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md).
+**User guide:** [English](docs/guia/en.md) · [Português](docs/guia/pt-BR.md) · [Español](docs/guia/es.md). To upgrade from 1.0, see
+[LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md).
 
 > [!IMPORTANT]
 > Back up `studio/.env`. It holds the key that decrypts your saved settings.

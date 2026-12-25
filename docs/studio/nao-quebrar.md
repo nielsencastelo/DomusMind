@@ -25,4 +25,7 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | `/speak` e `/listen` só funcionam com a voz Gemini escolhida e sem modo local estrito; não existem na ponte | Áudio não sai sem escolha | `server.py:google_voice` · `test_talk_speech_and_hearing` |
 | Encerrar a conversa, trocar de tela ou fechar a imagem desliga o microfone | Privacidade | `ui.js:talkEnd` · `check_panel.py` (encerrar por voz) |
 | No painel, só `policy.panel` aciona aparelho: cadastrado, com ação e com `allow_actions` | O modelo não pode operar a casa | `server.py:panel_device` · `test_panel_controls_registered_devices` |
+| Texto novo na tela ou no servidor ganha linha em `i18n.js` | Senão aparece em português para todos | `check_panel.py` |
+| "Não", "don't", "no", "como", "how" nunca viram ordem | Não acionar por engano | `idiomas.py` · `test_devices_in_english_and_spanish` |
+| O token do `INICIAR` só vai após o `#` e some do endereço | Não ir a log nem a histórico | `ui.js` · `check_panel.py` |
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |

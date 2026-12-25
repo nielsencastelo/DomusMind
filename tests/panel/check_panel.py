@@ -69,20 +69,32 @@ def wait(page, js, seconds=10):
     raise TimeoutError(js + " | " + page.inner_text("#talkState") + " | " + page.inner_text("#toast"))
 
 
+# Trechos visíveis que têm tradução ou letras só do português e não foram traduzidos.
+LEFTOVER = """() => [...document.querySelectorAll('.screen:not([hidden]) *, header *, #toast')].flatMap((e) => [...e.childNodes])
+  .filter((n) => n.nodeType === 3 && n.nodeValue.trim() && !n.parentElement.closest('#feed, #lang, [name=language], .say td:first-child, dt'))
+  .map((n) => n.nodeValue.trim()).filter((x) => /[ãõ]|ção|ões|\\b(não|você|em|uma|para|da|ainda)\\b/i.test(x) && !/Fogão|Vejo uma caixa|^(Echo|Mesa|Escritório|Cozinha|Câmeras?:|Hikvision)/.test(x))
+  .filter((x) => LANG !== 'es-ES' || /[ãõç]|\\b(não|você|em|uma|da|ainda)\\b/i.test(x))"""
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
                                                        f"--use-file-for-fake-audio-capture={mic}"])
     for name, size in (("desktop", (1280, 900)), ("celular", (390, 844))):
-        ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera", "microphone"])
+        ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera", "microphone"], locale="pt-BR")
         page, errors = ctx.new_page(), []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.on("dialog", lambda d: d.accept())
         net.missing = ("gemma3:4b",) if name == "desktop" else ()
-        page.goto(f"http://localhost:{PORT}/")
-        page.fill("#token", s.ADMIN)
-        page.click("#auth button")
+        if name == "desktop":  # como o INICIAR abre
+            page.goto(f"http://localhost:{PORT}/#token={s.ADMIN}")
+        else:
+            page.goto(f"http://localhost:{PORT}/")
+            page.fill("#token", s.ADMIN)
+            page.click("#auth button")
         page.wait_for_selector("#desk:not([hidden])")
+        check(s.ADMIN not in page.url, f"{name}: token fora do endereço")
+        wait(page, "document.querySelector('#startSteps').children.length === 4")
         check(page.evaluate("document.querySelector('nav').scrollWidth <= document.querySelector('nav').clientWidth"),
               f"{name}: menu sem rolagem lateral")
         if name == "desktop":
@@ -163,6 +175,28 @@ with sync_playwright() as p:
             page.locator("[data-view=assistant] .save button").click()
             wait(page, "document.querySelector('#toast').innerText.includes('salva')")
             check(s.cfg.strict_local and len(s.cfg.terminals) == 3 and s.cfg.password == "p", "salvar mantém cadastros e senha")
+        for language, word in (("en-US", "Automation"), ("es-ES", "Automatización"), ("pt-BR", "Automação")):
+            page.select_option("#lang", language)
+            wait(page, f"document.querySelector('[data-go=automation]').innerText === '{word}'")
+            for _ in range(50):
+                if s.cfg.language == language:
+                    break
+                page.wait_for_timeout(100)
+            check(s.cfg.language == language, f"{name}: {language} vale também para a resposta")
+            left = []
+            for view in ("desk", "terminals", "assistant", "vision", "automation", "diagnostics", "help"):
+                page.click(f"[data-go={view}]")
+                if view == "diagnostics":
+                    page.click("#diagRun")
+                    page.wait_for_timeout(300)
+                page.wait_for_timeout(150)
+                if language != "pt-BR":
+                    left += page.evaluate(LEFTOVER)
+                wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                if wide > 0:
+                    left.append(f"{view}: rolagem {wide}px")
+                page.screenshot(path=str(out / f"{name}-{view}-{language}.png"), full_page=True)
+            check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
         check(not errors, f"{name}: sem erro no console {errors[:3]}")
         ctx.close()
     browser.close()
