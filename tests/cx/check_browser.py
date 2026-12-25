@@ -80,6 +80,19 @@ def test(browser, origin, api, width):
         api.stdin.flush()
         r.fulfill(**json.loads(api.stdout.readline()))
 
+    sockets = []
+
+    def chat(ws):
+        sockets.append(ws)
+        def receive(_):
+            if len(sockets) == 1:
+                ws.close(code=1008)
+            else:
+                ws.send(json.dumps({"type":"token","data":"resposta sintética"}))
+                ws.send(json.dumps({"type":"done","data":{"intent":"test","provider":"ollama"}}))
+        ws.on_message(receive)
+
+    page.route_web_socket("**/*", chat)
     page.route("**/*", route)
     page.goto(origin + "/history")
     page.fill("input[name=name]", "Ana")
@@ -120,13 +133,29 @@ def test(browser, origin, api, width):
     expect(page.get_by_text("Cobertura parcial")).to_be_visible()
     expect(page.locator("summary")).to_contain_text("Simulação")
     assert "gato" not in page.evaluate("JSON.stringify(localStorage)")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for text in ("primeiro teste","segundo teste"):
+        page.get_by_placeholder("Digite uma mensagem...").fill(text)
+        page.get_by_role("button",name="Enviar",exact=True).click()
+        if text == "primeiro teste":
+            expect(page.get_by_text("Conexão encerrada")).to_be_visible()
+            assert len(sockets) == 1
+        else:
+            expect(page.get_by_text("resposta sintética")).to_be_visible()
+            expect(page.get_by_text("Provedor · ollama")).to_be_visible()
+            assert len(sockets) == 2
+    print(width, "WebSocket simulado: 1008 sem repetição, nova pergunta reconecta")
     print(width,"contrato simulado: data, cobertura, atraso, teclado, paginação, erros e pergunta")
     mode = "real"
-    page.get_by_role("button",name="Sair",exact=True).click()
+    if width == 1280:
+        page.get_by_role("button",name="Sair",exact=True).click()
+    else:
+        context.clear_cookies()
+        submit.click()
     expect(page.locator("input[name=password]")).to_be_visible()
     assert "gato" not in page.content()
     assert not errors and not unexpected, (errors,unexpected)
-    print(width, "ASGI real: logout e limpeza")
+    print(width, "ASGI real: logout ou cookie perdido, limpeza da tela")
     context.close()
 
 

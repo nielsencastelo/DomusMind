@@ -91,7 +91,8 @@ export function HistoryPanel({chat=false}: {chat?:boolean}) {
   }
   if (!user) return chat ? null : <p role="alert">{t("access.denied")}</p>;
   return <section className="grid min-w-0 gap-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4">
-    <h2 className="text-xl font-semibold">{t(chat ? "history.ask" : "nav.history")}</h2>
+    {chat ? <h2 className="text-xl font-semibold">{t("history.ask")}</h2> :
+      <h1 className="text-xl font-semibold">{t("nav.history")}</h1>}
     <form onSubmit={e => {e.preventDefault(); void search();}} onChange={clear} className="flex min-w-0 flex-wrap items-end gap-3">
       {chat ? <label className="min-w-0 flex-1 basis-56">{t("history.question")}
         <input className="control" required maxLength={400} value={question} onChange={e=>setQuestion(e.target.value)} /></label>

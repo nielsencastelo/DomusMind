@@ -15,6 +15,7 @@ export default function ChatPage() {
   const [meta, setMeta] = useState("");
   const [busy, setBusy] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -103,7 +104,7 @@ export default function ChatPage() {
   function send(event: FormEvent) {
     event.preventDefault();
     const text = input.trim();
-    if (!text || busy) return;
+    if (!text || busy || opening || transcribing || recording) return;
     sendText(text);
   }
 
@@ -169,29 +170,32 @@ export default function ChatPage() {
   async function speakLastResponse() {
     const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant" && message.content.trim());
     if (playback.current) return stopAudio();
-    if (!lastAssistant || speaking) return;
-    setSpeaking(true);
+    if (!lastAssistant || speaking || preparing) return;
+    setPreparing(true);
     try {
       const blob = await api.speechAudio(lastAssistant.content);
       if (!active.current) return;
       const audio = new Audio(URL.createObjectURL(blob));
       playback.current = audio;
+      setSpeaking(true);
       audio.onended = stopAudio;
       audio.onerror = () => { stopAudio(); setMeta(t("voice.error")); };
       await audio.play();
     } catch {
       stopAudio();
       setMeta(t("voice.error"));
+    } finally {
+      setPreparing(false);
     }
   }
 
   return (
-    <section className="grid grid-cols-1 min-h-[calc(100vh-3rem)] gap-4 lg:grid-cols-[1fr_18rem]">
+    <section className="grid grid-cols-1 min-h-[calc(100vh-3rem)] gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 min-h-[34rem] flex-col border border-[var(--line)] bg-[var(--panel)]">
         <div className="border-b border-[var(--line)] px-4 py-3">
           <h1 className="text-xl font-semibold">{t("chat.title")}</h1>
           <p role="status" className="text-sm text-[var(--muted)]">
-            {recording ? t("voice.listening") : busy || transcribing || opening ? t("voice.processing") :
+            {recording ? t("voice.listening") : busy || transcribing || opening || preparing ? t("voice.processing") :
               speaking ? t("voice.speaking") : socket.error ? t("voice.offline") : meta || t("voice.ready")}
           </p>
         </div>
@@ -207,12 +211,12 @@ export default function ChatPage() {
           {messages.length === 0 && <div className="text-sm text-[var(--muted)]">{t("chat.empty")}</div>}
         </div>
         <form onSubmit={send} className="flex gap-2 border-t border-[var(--line)] p-3">
-          <input className="control" value={input} onChange={(event) => setInput(event.target.value)} placeholder={t("chat.placeholder")} />
+          <input className="control min-w-0" aria-label={t("chat.placeholder")} value={input} onChange={(event) => setInput(event.target.value)} placeholder={t("chat.placeholder")} />
           <button
             type="button"
             className={`btn btn-secondary ${recording ? "border-red-400 text-red-300" : ""}`}
             onClick={toggleRecording}
-            disabled={transcribing || opening || busy || speaking}
+            disabled={transcribing || opening || busy || speaking || preparing}
             aria-label={recording ? t("voice.stop") : t("voice.start")}
           >
             {recording ? <MicOff size={16} /> : <Mic size={16} />}
@@ -232,7 +236,7 @@ export default function ChatPage() {
           <Trash2 size={16} />
           {t("chat.clear")}
         </button>
-        <button className="btn btn-secondary mt-2 w-full" onClick={speakLastResponse} disabled={busy || recording || transcribing || !messages.some((message) => message.role === "assistant" && message.content.trim())}>
+        <button className="btn btn-secondary mt-2 w-full" onClick={speakLastResponse} disabled={busy || opening || preparing || recording || transcribing || !messages.some((message) => message.role === "assistant" && message.content.trim())}>
           <Volume2 size={16} />
           {speaking ? t("voice.stop") : t("chat.speak")}
         </button>

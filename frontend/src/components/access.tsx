@@ -11,9 +11,11 @@ const Session = createContext<Status>({required:true, user:null});
 export const useAccess = () => useContext(Session);
 const status = () => request<Status>("/api/v1/auth/status");
 function changed() {
-  const channel = new BroadcastChannel("domus-session");
-  channel.postMessage("changed");
-  channel.close();
+  if ("BroadcastChannel" in window) {
+    const channel = new BroadcastChannel("domus-session");
+    channel.postMessage("changed");
+    channel.close();
+  }
   location.reload();
 }
 
@@ -56,15 +58,18 @@ export function Access({children}: {children:ReactNode}) {
       useDomusStore.getState().clearMessages();
       location.reload();
     };
-    const channel = new BroadcastChannel("domus-session");
-    channel.onmessage = reload;
+    const channel = "BroadcastChannel" in window ? new BroadcastChannel("domus-session") : null;
+    if (channel) channel.onmessage = reload;
+    const restore = (event:PageTransitionEvent) => { if (event.persisted) reload(); };
+    window.addEventListener("pageshow", restore);
     window.addEventListener("domus-expired",reload);
     status().then(s => { if (active) setSession(s); })
       .catch(() => { if (active) setError("offline"); });
     return () => {
       active = false;
       window.removeEventListener("domus-expired",reload);
-      channel.close();
+      channel?.close();
+      window.removeEventListener("pageshow", restore);
     };
   },[]);
   useEffect(() => {
