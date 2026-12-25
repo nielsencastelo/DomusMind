@@ -4,13 +4,14 @@ import wave
 from io import BytesIO
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.orchestrator import agent_graph, query_graph
 from app.agents.state import AgentState
+from app.core.auth import is_terminal, own_session
 from app.core.database import get_db
 from app.core.redis import session_get
 from app.core.settings import settings
@@ -147,21 +148,23 @@ def _wav_response(pcm: bytes, sample_rate: int) -> Response:
 
 
 @router.post("", response_model=ChatResponse)
-async def chat(payload: ChatRequest):
+async def chat(payload: ChatRequest, request: Request):
     """Process a text message through the LangGraph agent pipeline."""
-    return await _chat_response(payload, agent_graph)
+    return await _chat_response(payload, agent_graph, request)
 
 
 @router.post("/query", response_model=ChatResponse)
-async def chat_query(payload: ChatRequest):
+async def chat_query(payload: ChatRequest, request: Request):
     """Text queries with no device control or camera access."""
-    return await _chat_response(payload, query_graph)
+    return await _chat_response(payload, query_graph, request)
 
 
-async def _chat_response(payload: ChatRequest, graph) -> ChatResponse:
+async def _chat_response(payload: ChatRequest, graph, request: Request) -> ChatResponse:
+    session_id = own_session(request, payload.session_id)
     initial_state: AgentState = {
-        "session_id": payload.session_id,
+        "session_id": session_id,
         "user_input": payload.message,
+        "no_memory": is_terminal(request),
         "intent": "",
         "vision_context": None,
         "search_results": None,
@@ -178,7 +181,7 @@ async def _chat_response(payload: ChatRequest, graph) -> ChatResponse:
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Falha ao processar a mensagem.") from exc
 
-    history = await session_get(payload.session_id)
+    history = await session_get(session_id)
     history_items = [HistoryItem(role=h["role"], content=h["content"]) for h in history]
 
     return ChatResponse(
@@ -283,8 +286,9 @@ async def chat_ws(websocket: WebSocket, session_id: str):
 
             # Run classification + context gathering (non-streaming part)
             initial_state: AgentState = {
-                "session_id": session_id,
+                "session_id": own_session(websocket, session_id),
                 "user_input": message,
+                "no_memory": False,
                 "intent": "",
                 "vision_context": None,
                 "search_results": None,
@@ -425,7 +429,7 @@ async def set_audio_config(payload: AudioConfigIn, db: AsyncSession = Depends(ge
 
 
 @router.get("/history/{session_id}")
-async def get_history(session_id: str, limit: int = 50):
+async def get_history(session_id: str, request: Request, limit: int = 50):
     """Retrieve conversation history for a session from PostgreSQL."""
     try:
         from app.core.database import AsyncSessionLocal
@@ -433,7 +437,7 @@ async def get_history(session_id: str, limit: int = 50):
 
         async with AsyncSessionLocal() as db:
             repo = ConversationRepository(db)
-            rows = await repo.get_by_session(session_id, limit=limit)
+            rows = await repo.get_by_session(own_session(request, session_id), limit=limit)
 
         return [
             {"role": r.role, "content": r.content, "created_at": r.created_at}

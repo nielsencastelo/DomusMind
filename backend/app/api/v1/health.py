@@ -1,8 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from app.core.version import APP_VERSION
 from app.models.schemas import HealthResponse, ServiceStatus
+from app.core.auth import identify
+from app.core.settings import settings
 from app.services.ha_service import HAService
 
 router = APIRouter(prefix="/health", tags=["health"])
@@ -19,7 +21,7 @@ async def get_version():
 
 
 @router.get("", response_model=HealthResponse)
-async def health():
+async def health(request: Request):
     services: list[ServiceStatus] = []
 
     # Home Assistant
@@ -71,4 +73,11 @@ async def health():
         services.append(ServiceStatus(name="compute", ok=True, message=f"CPU: {exc}"))
 
     overall = "ok" if all(s.ok for s in services) else "degraded"
+    if settings.auth_required:
+        try:
+            who = await identify(request)
+        except Exception:
+            who = None
+        if who is None:
+            services = [ServiceStatus(name=s.name, ok=s.ok, message="") for s in services]
     return HealthResponse(status=overall, services=services)

@@ -12,6 +12,17 @@ class Settings(BaseSettings):
     env: str = "dev"
     debug: bool = False
 
+    # ── Access ────────────────────────────────────────────────────────────
+    # false keeps the previous open behaviour until every client can sign in
+    auth_required: bool = False
+    allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost,http://127.0.0.1"
+    cookie_secure: bool = False
+    session_days: int = 30
+
+    @property
+    def origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+
     # ── Database ──────────────────────────────────────────────────────────
     database_url: str = (
         "postgresql+asyncpg://domusmind:domusmind@localhost:5432/domusmind"

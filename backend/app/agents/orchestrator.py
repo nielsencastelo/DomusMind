@@ -188,6 +188,8 @@ async def _fetch_memory(state: AgentState) -> AgentState:
     except Exception:
         state["short_term_history"] = []
 
+    if state.get("no_memory"):
+        return state
     try:
         from app.services.rag_service import RAGService
         from app.core.database import AsyncSessionLocal

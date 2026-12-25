@@ -18,7 +18,8 @@ alternativa permitiria acionar dispositivos.
 A consulta mantém histórico, memória, busca e provedores configurados no backend.
 Esses recursos podem acessar serviços externos. Mantenha a restrição do Studio
 ao backend no modo local estrito. O chat completo e o WebSocket preservam as
-funções anteriores. Restrinja o acesso a essas interfaces.
+funções anteriores. Restrinja o acesso a essas interfaces:
+veja [acesso/](../acesso/README.md).
 
 ## Seleção da câmera
 

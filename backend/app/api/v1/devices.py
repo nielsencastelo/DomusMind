@@ -2,9 +2,10 @@ import json
 import uuid
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import is_admin
 from app.core.database import get_db
 from app.core.redis import get_redis
 from app.models.schemas import (
@@ -84,17 +85,26 @@ async def get_cached_ha_state(entity_id: str):
 
 # ── Room CRUD ─────────────────────────────────────────────────────────────────
 
+def _hide_credentials(request: Request, cameras: list[CameraOut]) -> list[CameraOut]:
+    """Só quem administra vê endereço, usuário e senha das câmeras."""
+    if not is_admin(request):
+        for camera in cameras:
+            camera.source_url, camera.username, camera.password = "", None, None
+    return cameras
+
+
 @router.get("/rooms", response_model=list[RoomOut])
-async def list_rooms(db: AsyncSession = Depends(get_db)):
-    repo = RoomRepository(db)
-    return await repo.get_all()
+async def list_rooms(request: Request, db: AsyncSession = Depends(get_db)):
+    rooms = [RoomOut.model_validate(r) for r in await RoomRepository(db).get_all()]
+    for room in rooms:
+        _hide_credentials(request, room.cameras)
+    return rooms
 
 
 @router.get("/cameras", response_model=list[CameraOut])
-async def list_cameras(db: AsyncSession = Depends(get_db)):
-    repo = RoomRepository(db)
-    rooms = await repo.get_all()
-    return [camera for room in rooms for camera in room.cameras]
+async def list_cameras(request: Request, db: AsyncSession = Depends(get_db)):
+    rooms = await RoomRepository(db).get_all()
+    return _hide_credentials(request, [CameraOut.model_validate(c) for room in rooms for c in room.cameras])
 
 
 @router.post("/rooms", response_model=RoomOut, status_code=201)

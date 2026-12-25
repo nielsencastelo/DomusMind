@@ -275,6 +275,24 @@ class V2(unittest.TestCase):
             self.assertIn("Cadastre", result.json()["speech"])
             capture.assert_not_called()
 
+    def test_backend_token(self):
+        ask = dict(question="oi", core=True, readonly=True)
+        with patch.object(s, "DOMUS_TOKEN", "dmt_x"):
+            r = self.ui.post("/ask", json=ask)  # o backend falso responde 404
+            self.assertEqual(r.status_code, 502)
+        for code in (401, 403):
+            with patch.object(self.net, "handler", lambda req: httpx.Response(code, json={})), self.net.patch():
+                self.assertIn("DOMUS_TOKEN", self.ui.post("/ask", json=ask).json()["detail"])
+        seen = []
+        def reply(req):
+            seen.append(req.headers.get("authorization"))
+            return httpx.Response(200, json=dict(response="ok"))
+        with patch.object(self.net, "handler", reply), self.net.patch():
+            self.ui.post("/ask", json=ask)
+            with patch.object(s, "DOMUS_TOKEN", "dmt_x"):
+                self.assertEqual(self.ui.post("/ask", json=ask).json()["answer"], "ok")
+        self.assertEqual(seen, [None, "Bearer dmt_x"])
+
     def test_missing_model_is_explained(self):
         self.net.handler, old = (lambda r: s.httpx.Response(404, json={}) if r.url.path == "/api/chat" else old(r)), self.net.handler
         r = self.ui.post("/ask", json=dict(question="oi"))

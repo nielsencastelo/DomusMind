@@ -3,7 +3,7 @@
 ## 25/12/2026 · CC0 (parte de rostos) e CC7
 
 - **Branch e base:** `main`, a partir de `46bef81`. O SHA entregue é o último commit que toca este arquivo.
-- **Contrato:** [contrato.md](contrato.md) v1 e [rosto.openapi.json](rosto.openapi.json), gerado por `scripts/contrato_rosto.py`.
+- **Contrato:** [contrato.md](contrato.md) v1 e [rosto.openapi.json](rosto.openapi.json), gerado por `scripts/contratos.py rosto`.
 - **Arquivos:** `studio/faces.py` e `test_faces.py` (novos), `studio/server.py`, `studio/Dockerfile`, `studio/.gitignore`, `tests/run_wsl.sh`, `tests/docker_studio.py`, `tests/bench/`, `docs/`.
 - **Testes:** `bash tests/run_wsl.sh` antes: 9 suítes verdes. Depois: 10 suítes verdes, com `studio:faces` (16 testes).
 - **Modelos reais:** medições em [../rostos/decisoes.md](../rostos/decisoes.md).
@@ -11,4 +11,14 @@
 - **Permissões e retenção:** recurso desligado por padrão; `faces.bin` cifrado, sem fotos. Sem dependência Python nova; dois modelos, 39 MB.
 - **Reversão:** voltar a versão basta, pois `settings.bin` não mudou. Não executada com a 1.1.0 real.
 - **Bloqueio:** imagem Docker não construída, porque o Docker Desktop estava fechado.
-- **Próximo:** Codex faz CX7. Claude Code publica o contrato de eventos e segue com CC1 e CC2.
+
+## 25/12/2026 · CC1 e contrato de eventos (CC0)
+
+- **Branch:** `main`. O SHA entregue é o último commit que toca este arquivo.
+- **Contrato:** v2, com acesso e eventos: [eventos.openapi.json](eventos.openapi.json) e [eventos.exemplo.json](eventos.exemplo.json). Gere de novo com `scripts/contratos.py`.
+- **Arquivos:** `backend/app/core/auth.py`, `errors.py`, `accounts.py`, `api/v1/auth.py`, `api/v1/events.py`, `models/events.py`, migração `004`; ajustes em chat, devices, health, router, orquestrador, Compose e Studio (`DOMUS_TOKEN`).
+- **Integrado:** CX0 do Codex (`d2ba7fc`), com os testes `tests/cx` no `run_wsl.sh`.
+- **Permissões:** detalhes em [../acesso/](../acesso/README.md). Dependências só de teste: `pgserver` e `alembic`.
+- **Reversão:** migração desfeita e refeita em PostgreSQL temporário, com os dados antigos intactos.
+- **Pendências:** Docker não executado; padrão `AUTH_REQUIRED=false` até a CX1; Platform sem modo local estrito.
+- **Próximo:** Claude Code faz CC2. Codex termina CX7 e faz CX1 com entrada e histórico.

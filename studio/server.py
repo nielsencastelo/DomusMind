@@ -51,6 +51,8 @@ if ASSIST and (len(ASSIST) < 32 or ASSIST in (ADMIN, VOICE)):
 OLLAMA = os.environ["OLLAMA_URL"].rstrip("/")
 DOMUS = os.environ["DOMUS_URL"].rstrip("/")
 HA = os.environ["HA_URL"].rstrip("/")
+# Opcional: token de terminal do backend DomusMind, quando ele exige acesso. Alcança só o modo de consulta.
+DOMUS_TOKEN = os.getenv("DOMUS_TOKEN", "")
 GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -334,6 +336,8 @@ async def request(url, body=None, headers=None, timeout=45):
             )
             if r.status_code == 401 and url.startswith(HA + "/"):
                 fail("O Home Assistant recusou o token. Crie um no seu perfil do Home Assistant; os do studio/.env não servem.", 502)
+            if r.status_code in (401, 403) and url.startswith(DOMUS + "/"):
+                fail("O backend DomusMind exige acesso. Crie um terminal nele e salve o token em DOMUS_TOKEN no studio/.env; ele só libera o modo de consulta.", 502)
             if r.status_code >= 300:
                 msg = {
                     400: "Confira se o modelo aceita a entrada.",
@@ -645,7 +649,9 @@ async def ask(q: Question):
         # /chat/query não existe em backend antigo: responde 404 em vez de agir.
         route = "/api/v1/chat/query" if q.readonly else "/api/v1/chat"
         d = await request(
-            DOMUS + route, {"message": q.question, "session_id": q.session}
+            DOMUS + route,
+            {"message": q.question, "session_id": q.session},
+            {"Authorization": "Bearer " + DOMUS_TOKEN} if DOMUS_TOKEN else None,
         )
         result = {
             "answer": d.get("response") or "Sem resposta",

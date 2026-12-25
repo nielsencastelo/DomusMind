@@ -55,7 +55,7 @@ Comece o histórico na **Platform**. Preserve o Studio independente e mantenha s
 
 - [ ] Leia as instruções aplicáveis, inclusive AGENTS.md, CLAUDE.md, arquivos nao-quebrar.md, README, VALIDACAO, REUSO, CONTRATO_V2, arquitetura e rollback, quando existirem.
 - [ ] Inspecione rotas, identidade dos usuários, autorização por terminal, provedor local, integração Home Assistant, memória, fluxo de imagens, logs e políticas de retenção. Registre o SHA inicial e o mapa real de arquivos.
-- [ ] Publique em `docs/implementacao/contrato.md` o mapeamento de rotas, erros, versão e exemplos válidos e inválidos. Entregue também esquema legível por máquina e dados sintéticos compartilhados. Prefira OpenAPI e a geração de cliente já adotada.
+- [x] Publique em `docs/implementacao/contrato.md` o mapeamento de rotas, erros, versão e exemplos válidos e inválidos. Entregue também esquema legível por máquina e dados sintéticos compartilhados. Prefira OpenAPI e a geração de cliente já adotada.
 - [ ] Defina quais serviços rodam em cada perfil e quais opções ficam desligadas. Não altere contratos antigos para acomodar uma nova tela.
 
 ### CX0 · Codex
@@ -101,8 +101,8 @@ Use `complete`, `partial` ou `unknown` para cobertura da fonte. Cobertura comple
 
 ### CC1 · Claude Code | Acesso e privacidade
 
-- [ ] Verifique se a Platform ainda carece de autenticação. Se necessário, implemente primeiro acesso autenticado com sessão revogável e proteção adequada ao mecanismo escolhido. Reutilize a identidade já configurada quando disponível. Não crie senha padrão.
-- [ ] Restrinja cada operação por residência, usuário, terminal e câmera conforme o modelo existente. Para voz sem usuário autenticado, aplique o escopo mínimo do terminal. Negue memória privada.
+- [x] Verifique se a Platform ainda carece de autenticação. Se necessário, implemente primeiro acesso autenticado com sessão revogável e proteção adequada ao mecanismo escolhido. Reutilize a identidade já configurada quando disponível. Não crie senha padrão.
+- [x] Restrinja cada operação por residência, usuário, terminal e câmera conforme o modelo existente. Para voz sem usuário autenticado, aplique o escopo mínimo do terminal. Negue memória privada.
 - [ ] Preserve o modo local estrito em chamadas de IA, ferramentas, telemetria e tarefas assíncronas. Permita apenas destinos locais configurados nesse modo. Sem fallback automático para APIs externas.
 - [ ] Crie uma configuração opcional para o histórico. Desligado por padrão, sem coleta nem gravação. Quando ativado, informe retenção, permita exclusão e mantenha imagens, áudio e URLs de câmeras fora dos registros do DomusMind.
 - [ ] Documente a retenção independente de Frigate e LLM Vision. Não ative gravações ou snapshots persistentes em serviços externos sem configuração explícita.

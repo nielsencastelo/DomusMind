@@ -1,0 +1,112 @@
+{
+ "relogio": "2026-12-25T14:00:00-03:00",
+ "lista": {
+  "items": [
+   {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "source": "synthetic",
+    "source_event_id": "demo_381",
+    "area": "quintal",
+    "camera": "fundos",
+    "label": "cat",
+    "occurred_at": "2026-12-25T16:15:00Z",
+    "ended_at": null,
+    "summary": "Detecção classificada como gato no quintal.",
+    "simulated": true
+   }
+  ],
+  "coverage": "partial",
+  "from": "2026-12-25T15:00:00Z",
+  "to": "2026-12-25T17:00:00Z",
+  "next_cursor": null
+ },
+ "lista_vazia_completa": {
+  "items": [],
+  "coverage": "complete",
+  "from": "2026-12-25T15:00:00Z",
+  "to": "2026-12-25T17:00:00Z",
+  "next_cursor": null
+ },
+ "lista_vazia_incerta": {
+  "items": [],
+  "coverage": "unknown",
+  "from": "2026-12-25T15:00:00Z",
+  "to": "2026-12-25T17:00:00Z",
+  "next_cursor": null
+ },
+ "pergunta": {
+  "question": "O que aconteceu no quintal nas últimas duas horas?",
+  "timezone": "America/Fortaleza"
+ },
+ "resposta": {
+  "answer": "No quintal, entre 12h e 14h: às 13h15, detecção classificada como gato no quintal. O registro desse período está incompleto; pode ter havido mais.",
+  "evidence": [
+   {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "source": "synthetic",
+    "source_event_id": "demo_381",
+    "area": "quintal",
+    "camera": "fundos",
+    "label": "cat",
+    "occurred_at": "2026-12-25T16:15:00Z",
+    "ended_at": null,
+    "summary": "Detecção classificada como gato no quintal.",
+    "simulated": true
+   }
+  ],
+  "interval": {
+   "from": "2026-12-25T15:00:00Z",
+   "to": "2026-12-25T17:00:00Z"
+  },
+  "area": "quintal",
+  "coverage": "partial",
+  "needs": null,
+  "options": []
+ },
+ "resposta_sem_area": {
+  "answer": "De qual área?",
+  "evidence": [],
+  "interval": {
+   "from": "2026-12-25T15:00:00Z",
+   "to": "2026-12-25T17:00:00Z"
+  },
+  "area": null,
+  "coverage": "unknown",
+  "needs": "area",
+  "options": [
+   "quintal",
+   "sala"
+  ]
+ },
+ "pessoa": {
+  "id": "00000000-0000-4000-8000-0000000000aa",
+  "name": "ana",
+  "role": "admin",
+  "home": "casa",
+  "areas": null
+ },
+ "integracoes": [
+  {
+   "name": "history",
+   "state": "stale",
+   "last_sync_at": "2026-12-25T16:20:00Z",
+   "message": "Sem dados novos há 40 minutos."
+  }
+ ],
+ "erros": {
+  "desligado": {
+   "status": 409,
+   "body": {
+    "detail": "O histórico está desligado.",
+    "code": "history_disabled"
+   }
+  },
+  "sem_acesso": {
+   "status": 401,
+   "body": {
+    "detail": "Entre para continuar.",
+    "code": "unauthenticated"
+   }
+  }
+ }
+}

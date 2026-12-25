@@ -5,6 +5,7 @@ class AgentState(TypedDict):
     # Input
     session_id: str
     user_input: str
+    no_memory: bool  # shared terminals never receive stored memories
 
     # Routing
     intent: str  # visao | pesquisa | luz | sair | outro
