@@ -5,7 +5,7 @@ Requer playwright e o Google Chrome instalado. O Studio roda aqui com câmeras s
 
 import base64
 import json
-import json
+import socket
 import math
 import struct
 import sys
@@ -21,14 +21,23 @@ import httpx
 import uvicorn
 from playwright.sync_api import sync_playwright
 
-PORT, out = 18787, Path(sys.argv[1])
+listener = socket.socket()
+listener.bind(("127.0.0.1", 0))
+PORT = listener.getsockname()[1]
+out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 s, net = k.s, k.Net()
 k.reset(k.config(host="192.168.0.9", username="u", password="p"))
 net.patch().start()
 s.unknown("9" * 32, "assist")
-threading.Thread(target=lambda: uvicorn.run(s.app, port=PORT, log_level="error"), daemon=True).start()
-time.sleep(1)
+server = uvicorn.Server(uvicorn.Config(s.app, log_level="error"))
+threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True).start()
+for _ in range(150):
+    if server.started:
+        break
+    time.sleep(0.02)
+else:
+    raise RuntimeError("Studio de teste não iniciou")
 failed = []
 
 # Microfone falso: 1 s de som em "sílabas" e silêncio, em laço. Um tom contínuo seria apagado pelo redutor de ruído. A voz devolvida pelo Gemini falso é um som curto.
@@ -87,9 +96,9 @@ with sync_playwright() as p:
         page.on("dialog", lambda d: d.accept())
         net.missing = ("gemma3:4b",) if name == "desktop" else ()
         if name == "desktop":  # como o INICIAR abre
-            page.goto(f"http://localhost:{PORT}/#token={s.ADMIN}")
+            page.goto(f"http://127.0.0.1:{PORT}/#token={s.ADMIN}")
         else:
-            page.goto(f"http://localhost:{PORT}/")
+            page.goto(f"http://127.0.0.1:{PORT}/")
             page.fill("#token", s.ADMIN)
             page.click("#auth button")
         page.wait_for_selector("#desk:not([hidden])")
