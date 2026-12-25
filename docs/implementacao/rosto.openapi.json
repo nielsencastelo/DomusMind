@@ -1,0 +1,923 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "DomusMind Studio · rostos",
+  "version": "1.1.0"
+ },
+ "paths": {
+  "/faces": {
+   "get": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces List",
+    "operationId": "faces_list_faces_get",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceState"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces Wipe",
+    "description": "Apaga todos os rostos e desliga o recurso, mesmo com o cadastro ilegível.",
+    "operationId": "faces_wipe_faces_delete",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceState"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/faces/settings": {
+   "post": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces Settings",
+    "operationId": "faces_settings_faces_settings_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FaceSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceState"
+        }
+       }
+      }
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    }
+   }
+  },
+  "/faces/check": {
+   "post": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces Check",
+    "description": "Diz se a foto serve para cadastro. Não guarda nada.",
+    "operationId": "faces_check_faces_check_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FaceImage"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceCheck"
+        }
+       }
+      }
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    }
+   }
+  },
+  "/faces/identify": {
+   "post": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces Identify",
+    "operationId": "faces_identify_faces_identify_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FaceImage"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceList"
+        }
+       }
+      }
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    }
+   }
+  },
+  "/faces/people": {
+   "post": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces Enroll",
+    "operationId": "faces_enroll_faces_people_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FaceEnroll"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceState"
+        }
+       }
+      }
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    }
+   }
+  },
+  "/faces/people/{person_id}": {
+   "post": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces Rename",
+    "operationId": "faces_rename_faces_people__person_id__post",
+    "parameters": [
+     {
+      "name": "person_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Person Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FaceName"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceState"
+        }
+       }
+      }
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "rostos"
+    ],
+    "summary": "Faces Forget",
+    "operationId": "faces_forget_faces_people__person_id__delete",
+    "parameters": [
+     {
+      "name": "person_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Person Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceState"
+        }
+       }
+      }
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaceError"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Box": {
+    "properties": {
+     "person": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Person",
+      "description": "id e name, ou null para rosto desconhecido"
+     },
+     "box": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Box",
+      "description": "x, y, largura e altura em milésimos da imagem enviada (0 a 1000)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "person",
+     "box"
+    ],
+    "title": "Box"
+   },
+   "FaceCheck": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code",
+      "description": "ok, no_face, many_faces, too_small, bad_light ou blurry"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "code",
+     "message"
+    ],
+    "title": "FaceCheck"
+   },
+   "FaceEnroll": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "images": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 5,
+      "minItems": 3,
+      "title": "Images"
+     },
+     "consent": {
+      "type": "boolean",
+      "const": true,
+      "title": "Consent",
+      "description": "A própria pessoa autorizou o cadastro"
+     },
+     "person_id": {
+      "type": "string",
+      "pattern": "^(?:p-[a-f0-9]{12})?$",
+      "title": "Person Id",
+      "description": "Preencha para refazer as fotos",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "images",
+     "consent"
+    ],
+    "title": "FaceEnroll"
+   },
+   "FaceError": {
+    "properties": {
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "detail",
+     "code"
+    ],
+    "title": "FaceError"
+   },
+   "FaceImage": {
+    "properties": {
+     "image": {
+      "type": "string",
+      "maxLength": 2100000,
+      "minLength": 100,
+      "title": "Image",
+      "description": "JPEG em base64, sem prefixo data:"
+     }
+    },
+    "type": "object",
+    "required": [
+     "image"
+    ],
+    "title": "FaceImage"
+   },
+   "FaceList": {
+    "properties": {
+     "faces": {
+      "items": {
+       "$ref": "#/components/schemas/Box"
+      },
+      "type": "array",
+      "title": "Faces"
+     }
+    },
+    "type": "object",
+    "required": [
+     "faces"
+    ],
+    "title": "FaceList"
+   },
+   "FaceName": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "FaceName"
+   },
+   "FacePerson": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "samples": {
+      "type": "integer",
+      "title": "Samples"
+     },
+     "consent_at": {
+      "type": "number",
+      "title": "Consent At"
+     },
+     "updated_at": {
+      "type": "number",
+      "title": "Updated At"
+     },
+     "outdated": {
+      "type": "boolean",
+      "title": "Outdated",
+      "description": "Cadastro feito com outro modelo: refaça as fotos"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "samples",
+     "consent_at",
+     "updated_at",
+     "outdated"
+    ],
+    "title": "FacePerson"
+   },
+   "FaceSettings": {
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled"
+     },
+     "cloud_name": {
+      "type": "boolean",
+      "title": "Cloud Name",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "enabled"
+    ],
+    "title": "FaceSettings"
+   },
+   "FaceState": {
+    "properties": {
+     "available": {
+      "type": "boolean",
+      "title": "Available",
+      "description": "Modelos instalados"
+     },
+     "broken": {
+      "type": "boolean",
+      "title": "Broken",
+      "description": "faces.bin não abre com esta STORAGE_KEY; só resta restaurar a chave ou apagar tudo"
+     },
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled"
+     },
+     "cloud_name": {
+      "type": "boolean",
+      "title": "Cloud Name",
+      "description": "Autoriza dizer o nome reconhecido ao Gemini"
+     },
+     "min_samples": {
+      "type": "integer",
+      "title": "Min Samples"
+     },
+     "max_samples": {
+      "type": "integer",
+      "title": "Max Samples"
+     },
+     "max_people": {
+      "type": "integer",
+      "title": "Max People"
+     },
+     "people": {
+      "items": {
+       "$ref": "#/components/schemas/FacePerson"
+      },
+      "type": "array",
+      "title": "People"
+     }
+    },
+    "type": "object",
+    "required": [
+     "available",
+     "broken",
+     "enabled",
+     "cloud_name",
+     "min_samples",
+     "max_samples",
+     "max_people",
+     "people"
+    ],
+    "title": "FaceState"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
+}
