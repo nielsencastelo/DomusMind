@@ -109,7 +109,7 @@ class Auth(unittest.IsolatedAsyncioTestCase):
             ("GET", "/auth/sessions"), ("DELETE", f"/auth/sessions/{zero}"),
             ("GET", "/facts"), ("POST", "/facts"), ("DELETE", "/facts"), ("PUT", f"/facts/{zero}"), ("DELETE", f"/facts/{zero}"),
             ("GET", "/alerts"), ("DELETE", "/alerts"), ("GET", "/alerts/settings"), ("PUT", "/alerts/settings"),
-            ("POST", "/alerts/preview"), ("POST", f"/alerts/{zero}/seen")})
+            ("POST", "/alerts/preview"), ("POST", "/alerts/summary"), ("POST", f"/alerts/{zero}/seen")})
         from app.core.auth import level
         self.assertEqual(level("GET", "/api/v1/rota/nova"), "admin")
         self.assertEqual(level("GET", "/api/v1/vision/stream/default"), "member")

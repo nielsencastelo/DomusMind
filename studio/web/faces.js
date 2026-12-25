@@ -187,11 +187,15 @@ const facePanel = (() => {
       bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
     },
     speak(r) {
-      if (!r.person && r.model !== "rostos") return say(r.answer);
+      if (!r.private && !["rostos", "vozes"].includes(r.model)) return say(r.answer);
       quiet();
       return browserVoice(r.answer, true);
     },
     open(r) {
+      if (r.action === "open_voices") {
+        go("assistant");
+        el("voiceTitle").focus();
+      }
       if (r.action !== "open_faces") return;
       go("vision");
       $("Title").focus();

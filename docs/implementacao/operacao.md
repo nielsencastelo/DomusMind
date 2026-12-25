@@ -30,6 +30,7 @@ Instalar, desligar cada parte, voltar atrás e conferir licenças. Para o Studio
 | Workers | `docker compose stop celery_beat celery_worker` |
 | Provedores de nuvem | `LLM_FALLBACK_CHAIN=local` e chaves vazias |
 | Rostos | No Studio, em Visão. [Detalhes](../rostos/README.md) |
+| Vozes | No Studio, em Assistente. [Detalhes](../vozes/README.md) |
 
 ## Voltar à versão anterior
 
@@ -59,6 +60,8 @@ Lidas dos pacotes instalados em 25/12/2026.
 | faster-whisper, CTranslate2 | 1.2.1, 4.9.5 | MIT |
 | Next.js, React, Zustand, Recharts, Tailwind | 15.5.31, 19.0.9, 5.1.1, 3.11.3, 3.4.19 | MIT |
 | lucide-react | 0.468.0 | ISC |
+| ONNX Runtime | 1.22.1 | MIT |
+| CAM++ (vozes) | — | Apache-2.0. [Detalhes](../vozes/decisoes.md) |
 | YuNet e SFace (rostos) | — | MIT e Apache-2.0. [Detalhes](../rostos/decisoes.md) |
 
 🔴 A Platform já usava YOLO (Ultralytics) e XTTS v2 (Coqui), que têm termos próprios e podem restringir uso comercial. Confira antes de distribuir ou vender.

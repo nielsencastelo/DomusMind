@@ -14,4 +14,5 @@ Verificação: `bash tests/run_wsl.sh` no WSL.
 | O YAML exportado tem `initial_state: false` | A pessoa revisa antes | idem |
 | Sem ninguém que consentiu, a casa não é lida | Consentimento | `test_nothing_is_read_without_consent` |
 | "Ligada desde" só conta leituras com menos de 5 minutos entre si | Não afirmar o que não foi visto | `test_long_light_needs_continuous_reading_and_alerts_once`, `test_offline_never_claims_…` |
+| O resumo dos avisos só usa modelo da rede local, qualquer que seja a cadeia de provedores | Avisos contam a rotina da casa | `test_summary_only_uses_a_local_model` |
 | Silêncio, limite diário, sem repetição e só a própria casa | Não incomodar nem vazar | `test_person_quiet_limit_repeat_and_other_home` |

@@ -128,20 +128,36 @@ def usable(found):
 
 
 class Book:
-    """Cadastro cifrado em faces.bin, separado de settings.bin para que versões anteriores o ignorem."""
+    """Cadastro cifrado em faces.bin, separado de settings.bin para que versões anteriores o ignorem.
+
+    As regras valem também para vozes: speakers.py troca só o modelo, os limites e os textos.
+    """
+
+    Data, Person, model = Data, Person, MODEL
+    threshold, margin, same = THRESHOLD, MARGIN, THRESHOLD  # same: entre amostras do mesmo cadastro
+    TEXT = dict(
+        broken="O cadastro de rostos não abre com esta STORAGE_KEY. Restaure a chave ou apague todos os rostos.",
+        disabled="O reconhecimento facial está desligado.",
+        differ="As fotos não parecem da mesma pessoa. Tire todas de novo.",
+        taken="Este rosto parece já estar cadastrado com outro nome.",
+    )
+
+    def sample(self, frame):
+        """Assinatura de uma amostra, se ela servir para cadastro."""
+        return usable(self.engine.faces(frame))["vector"]
 
     def __init__(self, path: Path, vault: Fernet, engine: Engine):
         self.path, self.vault, self.engine = path, vault, engine
-        self.data, self.broken = Data(), False
+        self.data, self.broken = self.Data(), False
         if path.exists():
             try:
                 data = json.loads(vault.decrypt(path.read_bytes()))
-                self.data = Data.model_validate(data)
+                self.data = self.Data.model_validate(data)
                 self.broken = self.data.version != SCHEMA
             except (InvalidToken, ValueError):
                 self.broken = True
             if self.broken:  # o Studio abre sem o recurso e o arquivo fica intacto
-                self.data = Data()
+                self.data = self.Data()
 
     @property
     def enabled(self):
@@ -149,8 +165,8 @@ class Book:
 
     def commit(self, **changes):
         if self.broken:
-            raise Problem("store_broken", "O cadastro de rostos não abre com esta STORAGE_KEY. Restaure a chave ou apague todos os rostos.", 409)
-        new = Data.model_validate({**self.data.model_dump(), **changes})
+            raise Problem("store_broken", self.TEXT["broken"], 409)
+        new = self.Data.model_validate({**self.data.model_dump(), **changes})
         store.write(self.path, self.vault.encrypt(new.model_dump_json().encode()))
         self.data = new
 
@@ -158,7 +174,7 @@ class Book:
         if self.broken:
             self.commit()
         if not self.data.enabled:
-            raise Problem("disabled", "O reconhecimento facial está desligado.", 409)
+            raise Problem("disabled", self.TEXT["disabled"], 409)
 
     def person(self, person_id):
         for p in self.data.people:
@@ -171,15 +187,15 @@ class Book:
         scores = [
             (max(float(np.dot(vector, v)) for v in p.vectors), p)
             for p in self.data.people
-            if p.model == MODEL and p.id != skip
+            if p.model == self.model and p.id != skip
         ]
         return sorted(scores, key=lambda s: -s[0])
 
     def match(self, vector):
         ranked = self.rank(vector)
-        if not ranked or ranked[0][0] < THRESHOLD:
+        if not ranked or ranked[0][0] < self.threshold:
             return None
-        if len(ranked) > 1 and ranked[0][0] - ranked[1][0] < MARGIN:
+        if len(ranked) > 1 and ranked[0][0] - ranked[1][0] < self.margin:
             return None  # duas pessoas parecidas: melhor não dizer do que trocar
         return ranked[0][1]
 
@@ -207,16 +223,16 @@ class Book:
             raise Problem("name_taken", "Já existe alguém com esse nome. Use um apelido ou sobrenome.", 409)
         if not old and len(self.data.people) >= MAX_PEOPLE:
             raise Problem("full", "Limite de pessoas atingido.", 409)
-        vectors = [usable(self.engine.faces(f))["vector"] for f in frames]
+        vectors = [self.sample(f) for f in frames]
         for i, v in enumerate(vectors):
-            if any(float(np.dot(v, o)) < THRESHOLD for o in vectors[:i]):
-                raise Problem("samples_differ", "As fotos não parecem da mesma pessoa. Tire todas de novo.")
+            if any(float(np.dot(v, o)) < self.same for o in vectors[:i]):
+                raise Problem("samples_differ", self.TEXT["differ"])
         for v in vectors:
             ranked = self.rank(v, skip=person_id)
-            if ranked and ranked[0][0] >= THRESHOLD:
-                raise Problem("already_enrolled", "Este rosto parece já estar cadastrado com outro nome.", 409)
+            if ranked and ranked[0][0] >= self.threshold:
+                raise Problem("already_enrolled", self.TEXT["taken"], 409)
         now = time.time()
-        person = Person(
+        person = self.Person(
             id=person_id or "p-" + uuid.uuid4().hex[:12], name=name, vectors=[v.tolist() for v in vectors],
             consent_at=now, created_at=old.created_at if old else now, updated_at=now,
         )
@@ -241,7 +257,7 @@ class Book:
     def wipe(self):
         """Apaga tudo e desliga, mesmo que o arquivo não abra."""
         self.path.unlink(missing_ok=True)
-        self.data, self.broken = Data(), False
+        self.data, self.broken = self.Data(), False
 
 
 def plain(text):
@@ -335,17 +351,17 @@ def answer(kind, language, found=None):
     return say["who"].format(joined) + (" " + say["plus"].format(count) if others else "")
 
 
-def download(folder):
+def download(folder, base=ZOO, files=FILES):
     """Baixa os modelos uma vez, na instalação, e confere o SHA-256."""
     import httpx
 
     folder.mkdir(parents=True, exist_ok=True)
-    for name, (place, digest) in FILES.items():
+    for name, (place, digest) in files.items():
         path = folder / name
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
             print("ok", name)
             continue
-        r = httpx.get(ZOO + place + name, follow_redirects=True, timeout=120)
+        r = httpx.get(base + place + name, follow_redirects=True, timeout=120)
         r.raise_for_status()
         if hashlib.sha256(r.content).hexdigest() != digest:
             raise SystemExit(f"{name}: SHA-256 inesperado; nada foi gravado.")

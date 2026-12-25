@@ -2423,6 +2423,88 @@
     }
    }
   },
+  "/api/v1/alerts/summary": {
+   "post": {
+    "tags": [
+     "alerts"
+    ],
+    "summary": "Summary",
+    "description": "Resume os avisos não lidos. Só usa modelo deste computador ou da rede local.",
+    "operationId": "summary_api_v1_alerts_summary_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SummaryIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Summary"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Entity",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Service Unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/alerts": {
    "get": {
     "tags": [
@@ -3943,6 +4025,51 @@
      "would_run"
     ],
     "title": "Simulation"
+   },
+   "Summary": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "Texto simples; nunca HTML"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "rules",
+       "local_ai"
+      ],
+      "title": "Source",
+      "description": "local_ai pode errar: mostre os avisos junto"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "source",
+     "count"
+    ],
+    "title": "Summary"
+   },
+   "SummaryIn": {
+    "properties": {
+     "language": {
+      "type": "string",
+      "enum": [
+       "pt",
+       "en",
+       "es"
+      ],
+      "title": "Language",
+      "default": "pt"
+     }
+    },
+    "type": "object",
+    "title": "SummaryIn"
    },
    "TerminalCreated": {
     "properties": {

@@ -132,6 +132,21 @@ class Home(unittest.IsolatedAsyncioTestCase):
         s = (await self.ana.post(url + "/simulate", json=dict(version=1))).json()
         self.assertEqual((s["source"], s["would_run"], s["effects"][0]["changes"]), ("unavailable", None, None))
 
+    async def test_dusk_proposal_turns_outdoor_lights_on(self):
+        await self.suggest()
+        p = next(p for p in (await self.ana.get("proposals")).json() if p["rule"]["trigger"]["type"] == "sunset")
+        self.assertEqual({d["entity_id"] for d in p["rule"]["devices"]}, {"light.quintal", "switch.varanda"})
+        url = f"proposals/{p['id']}"
+        s = (await self.ana.post(url + "/simulate", json=dict(version=1))).json()
+        self.assertEqual({e["entity_id"]: (e["current"], e["after"], e["changes"]) for e in s["effects"]},
+                         {"light.quintal": ("on", "on", False), "switch.varanda": ("off", "on", True)})
+        await self.ana.post(url + "/decision", json=dict(version=1, decision="approve"))
+        rule = yaml.safe_load((await self.ana.get(url + "/export", params=dict(version=1))).json()["content"])[0]
+        self.assertEqual((rule["triggers"][0]["event"], rule["initial_state"], rule["conditions"][0]["conditions"][0]["state"]),
+                         ("sunset", False, "off"))
+        self.assertEqual({a["action"] for a in rule["actions"]}, {"light.turn_on", "switch.turn_on"})
+        self.assertEqual({m for m, _ in self.calls}, {"GET"})
+
     async def test_stale_changed_expired_rejected_and_forbidden(self):
         p = await self.suggest()
         url = f"proposals/{p['id']}"
@@ -154,7 +169,7 @@ class Home(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({k: (await self.suggest())[k] for k in ("version", "state")}, dict(version=3, state="rejected"))
         await self.ana.post("auth/logout")
         self.assertEqual((await self.ana.post(url + "/decision", json=dict(version=3, decision="approve"))).status_code, 401)
-        self.assertEqual(await self.count(Proposal), 1)
+        self.assertEqual(await self.count(Proposal), 2)
 
     async def test_policy_blocks_anything_but_registered_lights(self):
         async with self.sessions() as db:
@@ -169,6 +184,28 @@ class Home(unittest.IsolatedAsyncioTestCase):
         async with self.sessions.begin() as db:
             await db.execute(text("update devices set entity_id = 'light.x\"\n  actions: []' where entity_id = 'light.quintal'"))
         self.assertEqual([d["entity_id"] for d in (await self.suggest() or {"rule": {"devices": []}})["rule"]["devices"]], [])
+
+    async def test_summary_only_uses_a_local_model(self):
+        self.assertEqual((await self.ana.post("alerts/summary", json={})).json(), dict(text="Nenhum aviso novo.", source="rules", count=0))
+        async with self.sessions.begin() as db:
+            ana = (await db.execute(text("select id from users where name = 'ana'"))).scalar()
+            db.add_all([Alert(user_id=ana, key=str(i), kind=k, message=f"aviso {i}", created_at=NOW)
+                        for i, k in enumerate(("light_on", "light_on", "person_seen"))])
+        ask = AsyncMock(return_value=("Duas luzes e uma pessoa.", "local"))
+        config = AsyncMock(return_value={})
+        with patch("app.services.llm_router.LLMRouter.ainvoke", ask), patch("app.services.llm_router.LLMRouter._runtime_config", config):
+            with patch.object(settings, "ollama_base_url", "https://exemplo.com"):
+                r = (await self.ana.post("alerts/summary", json=dict(language="en"))).json()
+                self.assertEqual((r["source"], r["count"], ask.await_count), ("rules", 3, 0))
+                self.assertIn("2 about lights", r["text"])
+            with patch.object(settings, "ollama_base_url", "http://localhost:11434"):
+                r = (await self.ana.post("alerts/summary", json={})).json()
+                self.assertEqual((r["text"], r["source"]), ("Duas luzes e uma pessoa.", "local_ai"))
+                self.assertEqual(ask.await_args.kwargs["providers"], ["local"])
+                self.assertEqual((await self.bia.post("alerts/summary", json={})).json()["count"], 0)
+                self.assertEqual(ask.await_count, 1)
+                ask.side_effect = RuntimeError("fora")
+                self.assertEqual((await self.ana.post("alerts/summary", json={})).json()["source"], "rules")
 
     # ── Avisos ────────────────────────────────────────────────────────────
 

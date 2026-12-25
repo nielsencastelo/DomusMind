@@ -31,6 +31,8 @@ mediana de 24 ms no processador; nenhuma saída de rede.
 parentes parecidos, óculos escuros nem diferenças entre grupos de pessoas. A margem de 0,05 e os limites de qualidade (tamanho, luz, nitidez) são 🟡
 escolhas sem medição própria.
 
+**Compartilhado com as vozes:** `faces.Book` guarda as regras de cadastro dos dois. Mudança ali afeta [vozes/](../vozes/README.md) também.
+
 ## Pendências
 
 - 🔴 Construir a imagem Docker: o Docker Desktop estava fechado. O passo `python faces.py` foi testado à parte, em pasta limpa.

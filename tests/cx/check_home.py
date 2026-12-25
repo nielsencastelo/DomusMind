@@ -101,7 +101,7 @@ def check(browser, origin, api, width):
     # Sugestões: simular, aprovar com clique duplo, versão antiga em outra aba e exportar.
     ana.goto(origin + "/suggestions")
     button(ana, "Procurar sugestões").click()
-    card = ana.get_by_role("article").filter(has_text="iluminação externa")
+    card = ana.get_by_role("article").filter(has_text="Apagar a iluminação externa")
     expect(card).to_be_visible()
     button(card, "Simular").click()
     expect(card.get_by_text("Nenhum aparelho foi acionado")).to_be_visible()
@@ -117,6 +117,8 @@ def check(browser, origin, api, width):
     expect(card.get_by_text("não executou nem instalou")).to_be_visible()
     button(card, "Exportar para revisar").click()
     expect(card.locator("pre")).to_contain_text("initial_state: false")
+    dusk = ana.get_by_role("article").filter(has_text="Acender a iluminação externa")
+    expect(dusk.get_by_text("pelo menos uma destas luzes estiver apagada")).to_be_visible()
     shot(ana, "sugestoes", width)
     print(width, "sugestões: simulação, clique duplo, aprovação sem execução e exportação")
 
@@ -132,6 +134,15 @@ def check(browser, origin, api, width):
     button(alerts, "Ver prévia").click()
     expect(alerts.get_by_text("Prévia. Nada foi gravado nem enviado.")).to_be_visible()
     expect(alerts.get_by_text("Nenhum aviso.")).to_be_visible()
+    sample = dict(id="0" * 32, kind="light_on", message="Refletor <b>ligada</b>", created_at="2026-12-25T17:00:00Z", seen_at=None)
+    ana.route("**/api/v1/alerts", lambda r: r.fulfill(json=[sample]))
+    ana.route("**/alerts/summary", lambda r: r.fulfill(json=dict(text="Uma luz <b>ligada</b>.", source="local_ai", count=1)))
+    ana.reload()
+    button(alerts, "Resumir os não lidos").click()
+    expect(alerts.get_by_text("Uma luz <b>ligada</b>.")).to_be_visible()  # texto, nunca HTML
+    expect(alerts.get_by_text("Resumo feito por IA local")).to_be_visible()
+    ana.unroute("**/api/v1/alerts")
+    ana.unroute("**/alerts/summary")
     bia.goto(origin + "/suggestions")
     expect(bia.get_by_role("heading", name="Avisos", exact=True)).to_be_visible()
     assert bia.get_by_text("Procurar sugestões").count() == 0

@@ -52,39 +52,60 @@ def allowed(rule: dict, known: list[dict]) -> bool:
     ) and {c["entity_id"] for c in rule["conditions"]} <= set(entities)
 
 
-def dawn_rule(known: list[dict]) -> dict | None:
-    """Exemplo do projeto: apagar a iluminação externa ao amanhecer."""
-    outside = [
+def outdoor(known: list[dict]) -> list[dict]:
+    return [
         d for d in known
         if OUTDOOR & set(norm(f"{d['area'].replace('_', ' ')} {d['shown_area']} {d['name']}").split())
         and d["domain"] in ("light", "switch") and d["entity_id"].startswith(d["domain"] + ".")
     ]
+
+
+def outdoor_rule(known: list[dict], title: str, trigger: str, now_is: str, action: str) -> dict | None:
+    outside = outdoor(known)
     if not outside:
         return None
     return dict(
-        title="Apagar a iluminação externa ao amanhecer",
-        trigger=dict(type="sunrise"),
-        conditions=[dict(entity_id=d["entity_id"], state="on") for d in outside],
+        title=title,
+        trigger=dict(type=trigger),
+        conditions=[dict(entity_id=d["entity_id"], state=now_is) for d in outside],
         actions=[
-            dict(service=f"{domain}.turn_off", entities=[d["entity_id"] for d in outside if d["domain"] == domain])
+            dict(service=f"{domain}.{action}", entities=[d["entity_id"] for d in outside if d["domain"] == domain])
             for domain in ("light", "switch") if any(d["domain"] == domain for d in outside)
         ],
         devices=[dict(entity_id=d["entity_id"], name=d["name"], area=d["shown_area"]) for d in outside],
     )
 
 
+def dawn_rule(known: list[dict]) -> dict | None:
+    return outdoor_rule(known, "Apagar a iluminação externa ao amanhecer", "sunrise", "on", "turn_off")
+
+
+def dusk_rule(known: list[dict]) -> dict | None:
+    return outdoor_rule(known, "Acender a iluminação externa ao anoitecer", "sunset", "off", "turn_on")
+
+
+RULES = {
+    "outdoor-off-at-sunrise": (dawn_rule, "{0} luz(es) em área externa no cadastro. Com luz do dia, acesas só gastam energia."),
+    "outdoor-on-at-sunset": (dusk_rule, "{0} luz(es) em área externa no cadastro. Acesas ao anoitecer, iluminam a chegada."),
+}
+
+
 async def suggest(db: AsyncSession, home: str) -> None:
+    known = await lights(db, home)
+    for key, (make, reason) in RULES.items():
+        rule = make(known)
+        await _offer(db, home, key, known, rule, reason.format(len(rule["devices"])) if rule else "")
+
+
+async def _offer(db: AsyncSession, home: str, key: str, known: list[dict], rule: dict | None, reason: str) -> None:
     """Cria ou atualiza. Mudou o cadastro: nova versão, que precisa de nova decisão. Recusada e igual: não insiste."""
-    known, at = await lights(db, home), now()
-    rule = dawn_rule(known)
-    key = "outdoor-off-at-sunrise"
+    at = now()
     row = (await db.execute(select(Proposal).where(Proposal.home == home, Proposal.key == key).with_for_update())).scalar_one_or_none()
     if rule is None or not allowed(rule, known):
         if row and row.state in ("pending", "approved"):
             row.state = "expired"
         await db.commit()
         return
-    reason = f"{len(rule['devices'])} luz(es) em área externa no cadastro. Com luz do dia, acesas só gastam energia."
     if row is None:
         await db.execute(insert(Proposal).values(
             id=uuid.uuid4(), home=home, key=key, version=1, state="pending", rule=rule, reason=reason,
@@ -101,7 +122,7 @@ def shown_state(row: Proposal) -> str:
 
 
 async def list_all(db: AsyncSession, home: str) -> list[Proposal]:
-    return list((await db.execute(select(Proposal).where(Proposal.home == home).order_by(Proposal.created_at.desc()))).scalars())
+    return list((await db.execute(select(Proposal).where(Proposal.home == home).order_by(Proposal.created_at.desc(), Proposal.key))).scalars())
 
 
 async def _get(db: AsyncSession, who: Principal, proposal_id: uuid.UUID, version: int) -> Proposal:

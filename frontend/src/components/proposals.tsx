@@ -32,7 +32,7 @@ function Card({ item, reload }: { item: Proposal; reload: () => Promise<void> })
     <p>{item.reason}</p>
     <dl className="grid gap-1">
       <div><dt className="inline font-medium">{t("proposals.when")} </dt><dd className="inline">{t(`proposals.${item.rule.trigger.type}`)}</dd></div>
-      <div><dt className="inline font-medium">{t("proposals.if")} </dt><dd className="inline">{t("proposals.anyOn")}</dd></div>
+      <div><dt className="inline font-medium">{t("proposals.if")} </dt><dd className="inline">{t(item.rule.conditions[0]?.state === "off" ? "proposals.anyOff" : "proposals.anyOn")}</dd></div>
       <div><dt className="inline font-medium">{t("proposals.then")} </dt><dd className="inline">{t(off ? "proposals.turnOff" : "proposals.turnOn")}</dd></div>
     </dl>
     <ul className="list-disc pl-5">{item.rule.devices.map(d => <li key={d.entity_id}>{d.name} · {d.area} · {d.entity_id}</li>)}</ul>

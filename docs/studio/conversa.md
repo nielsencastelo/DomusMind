@@ -20,6 +20,7 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 | "O que você está vendo?" | visão |
 | Mostre um objeto: "O que eu tenho na mão?" | foto nova a cada pergunta |
 | "E de que cor é?" | memória da conversa |
+| "Quem está falando?" | [reconhecimento de voz](../vozes/README.md), se estiver ligado |
 | "Por que o céu é azul?" | pergunta geral, sem falar da imagem |
 | "Encerrar conversa" | sai e desliga o microfone |
 

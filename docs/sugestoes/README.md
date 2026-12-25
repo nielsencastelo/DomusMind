@@ -29,7 +29,7 @@ Autoridade: testes > código > documentação.
 
 ## Sugestões (administrador)
 
-1. **Procurar sugestões.** Hoje existe uma regra: apagar a iluminação externa ao amanhecer.
+1. **Procurar sugestões.** Há duas regras: apagar a iluminação externa ao amanhecer e acendê-la ao anoitecer.
 2. **Simular.** Mostra o estado lido agora e como ficaria.
 3. **Aprovar** ou **rejeitar.** Vale por 30 dias. Se o cadastro mudar, a sugestão ganha outra versão e volta a pendente.
 4. **Exportar.** Copie, revise e cole no Home Assistant. A automação nasce desligada.
@@ -44,6 +44,7 @@ Desligados até a pessoa marcar que aceita. Aparecem só no painel; nada é envi
 | Pessoa registrada | O [histórico](../eventos/README.md) registrou uma pessoa. Não diz quem é |
 
 Há janela de silêncio, máximo por dia e nenhum aviso repetido da mesma situação. **Ver prévia** não grava nem envia.
+**Resumir os não lidos** usa só um modelo local (`OLLAMA_BASE_URL` e `LOCAL_MODEL`). Sem ele, mostra uma contagem.
 
 ## Desligar
 

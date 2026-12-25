@@ -1,6 +1,6 @@
 # Contrato entre servidor e interface
 
-Versão 4 · 25/12/2026. Acrescenta memória, sugestões, avisos e a regra do WebSocket. O restante não mudou.
+Versão 5 · 25/12/2026. Acrescenta vozes no Studio e o resumo dos avisos. O restante não mudou.
 
 | Parte | Situação |
 |---|---|
@@ -69,6 +69,24 @@ O pedido não muda. A resposta pode ganhar dois campos opcionais:
 
 "Quem sou eu?" e "quem está aí?" têm resposta fixa (`provider: "local"`, `model: "rostos"`), se o recurso estiver ligado.
 Sem `image`, a resposta pede para ligar a webcam.
+
+## Rotas de vozes
+
+Só no painel, como as de rostos. O estado, os erros e os códigos são os mesmos; detalhes em [vozes/](../vozes/README.md).
+
+| Rota | Corpo |
+|---|---|
+| `GET`, `DELETE /speakers` | — |
+| `POST /speakers/settings` | `{"enabled", "cloud_name"}` |
+| `POST /speakers/check`, `/speakers/identify` | `{"audio": "<WAV base64>"}` |
+| `POST /speakers/people` | `{"name", "audios": [3 a 5], "consent": true, "person_id"}` |
+| `POST`, `DELETE /speakers/people/{id}` | `{"name"}` para renomear |
+
+- Áudio: WAV de 16 kHz, mono, 16 bits, até uns 15 s. Com cinco gravações, use até 9 s em cada.
+- `identify` devolve `{"heard", "person"}`. `heard`: `ok`, `unknown` ou `short` (pouca fala para decidir).
+- Códigos próprios, 422: `too_short`, `too_quiet`, `too_loud`, `bad_audio`.
+- `POST /listen` pode devolver também `heard` e `person`. Repasse em `POST /ask` como `heard` e `speaker` (o `id`).
+- `/ask` pode devolver `action: "open_voices"` e `private: true`. Com `private`, não envie a resposta à voz do Gemini.
 
 ## Regras que a interface não pode furar
 
@@ -166,6 +184,7 @@ Regras em [sugestoes/](../sugestoes/README.md).
 | `GET /proposals/{id}/export?version` | admin | YAML, só depois de aprovada |
 | `GET`, `PUT /alerts/settings` | pessoa | Ligar exige `consent: true` |
 | `POST /alerts/preview` | pessoa | Não grava nem envia. `held` diz por que não avisaria |
+| `POST /alerts/summary` | pessoa | `{"language"}` → `{"text", "source", "count"}`. `local_ai` pode errar: mostre os avisos junto |
 | `GET`, `DELETE /alerts`, `POST /alerts/{id}/seen` | pessoa | Só os próprios |
 
 - `executed` é sempre `false`. Escreva "aprovada", nunca "executada" ou "instalada".

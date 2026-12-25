@@ -10,10 +10,11 @@ import type { components } from "@/types/events.generated";
 type Settings = components["schemas"]["AlertSettings"];
 type Alert = components["schemas"]["AlertOut"];
 type Preview = components["schemas"]["Preview"];
+type Summary = components["schemas"]["Summary"];
 
 export function Alerts() {
   const { user } = useAccess();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const time = useTime();
   const { run, busy, notice } = useAction();
   const [settings, setSettings] = useState<Settings>();
@@ -21,11 +22,13 @@ export function Alerts() {
   const [consent, setConsent] = useState(false);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [preview, setPreview] = useState<Preview>();
+  const [summary, setSummary] = useState<Summary>();
   const load = useCallback(async () => {
     const [conf, list] = await Promise.all([request<Settings>("/api/v1/alerts/settings"), request<Alert[]>("/api/v1/alerts")]);
     setSettings(conf);
     setActive(conf.enabled);
     setAlerts(list);
+    setSummary(undefined);
   }, []);
   useEffect(() => { if (user) void run(load); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
   if (!user) return null;
@@ -68,6 +71,11 @@ export function Alerts() {
     {preview && <div role="status" className="panel p-4"><strong>{t("alerts.previewNote")}</strong>
       {preview.items.map((p, i) => <p key={i}>{p.message}{p.held && <> · {t(`alerts.held.${p.held}`)}</>}</p>)}</div>}
     {settings && !alerts.length && <p>{t("alerts.empty")}</p>}
+    {alerts.some(a => !a.seen_at) && <button className="btn btn-secondary w-fit" disabled={busy} onClick={() => run(async () => {
+      setSummary(await request<Summary>("/api/v1/alerts/summary", { method: "POST", body: JSON.stringify({ language: locale }) }));
+    })}>{t("alerts.summarize")}</button>}
+    {summary && <div role="status" className="panel p-4"><p>{summary.text}</p>
+      {summary.source === "local_ai" && <p className="text-sm text-[var(--muted)]">{t("alerts.summaryNote")}</p>}</div>}
     {alerts.map(a => <article key={a.id} className="panel flex flex-wrap items-center justify-between gap-3 p-4">
       <p className={a.seen_at ? "text-[var(--muted)]" : "font-medium"}>{a.message} <time dateTime={a.created_at}>{time(a.created_at)}</time></p>
       {!a.seen_at && <button className="btn btn-secondary" disabled={busy} onClick={() => send("POST", `/${a.id}/seen`)}>{t("alerts.seen")}</button>}

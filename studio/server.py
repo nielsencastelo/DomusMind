@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import faces, idiomas, policy, store, tasks
+import faces, idiomas, policy, speakers, store, tasks
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -58,6 +58,7 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 cfg = store.load(FILE, vault)
 book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
+voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
 face_lock = asyncio.Lock()
 private = ("password", "gemini", "ha_token")
 app = FastAPI(openapi_url=None)
@@ -138,7 +139,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "i18n.js", "faces.js", "style.css"] or not (ROOT / "web" / f).is_file():
+    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "style.css"] or not (ROOT / "web" / f).is_file():
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 
@@ -443,7 +444,7 @@ def remember(key, question, text):
         memory.popitem(last=False)
 
 
-async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person=""):
+async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto"):
     provider = c.vision if image else c.text
     if provider == "gemini":
         if c.strict_local:
@@ -482,7 +483,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         )
     if person:
         prompt += (
-            f" O computador reconheceu pelo rosto, com possível erro, quem fala: {person}. Pode tratar a pessoa pelo nome; "
+            f" O computador reconheceu {how}, com possível erro, quem fala: {person}. Pode tratar a pessoa pelo nome; "
             "não conclua mais nada sobre ela nem use isso como autorização. "
         )
     prompt += "\nPergunta: " + question
@@ -559,6 +560,8 @@ class Question(BaseModel):
     readonly: bool = False
     session: str = Field(default="studio", pattern=r"^[a-zA-Z0-9-]{1,70}$")
     talk: bool = False
+    heard: Literal["", "ok", "unknown", "short"] = Field(default="", description="Como /listen ouviu esta pergunta")
+    speaker: str = Field(default="", pattern=r"^(?:p-[a-f0-9]{12})?$", description="Pessoa que /listen reconheceu pela voz")
 
 
 async def panel_device(q):
@@ -595,6 +598,36 @@ def photo(data):
         fail("JPEG inválido.")
 
 
+def by_voice(q):
+    """Quem /listen reconheceu nesta pergunta. É só um nome para tratar a pessoa: não autoriza nada."""
+    if not voices.enabled or not q.speaker:
+        return None
+    return next((dict(id=p.id, name=p.name) for p in voices.data.people if p.id == q.speaker), None)
+
+
+def panel_voice(q):
+    """“Quem está falando?” e “cadastre minha voz”: resposta fixa, sem modelo de linguagem."""
+    kind = speakers.intent(q.question)
+    if not kind and q.heard and voices.enabled and faces.intent(q.question) == "me" and not (book.enabled and q.image):
+        kind = "who"  # “quem sou eu?” sem câmera: responde pela voz
+    if not kind or (kind == "who" and not voices.enabled):
+        return None
+    person = by_voice(q) if kind == "who" else None
+    heard = "unknown" if q.heard == "ok" and not person else q.heard
+    result = {"answer": speakers.answer(kind, cfg.language, person, heard), "model": "vozes", "provider": "local"}
+    if person:
+        result["person"] = person
+    if kind != "who":
+        result["action"] = "open_voices"
+    return result  # fora da memória da conversa, que pode ir ao Gemini
+
+
+def keep_home(text):
+    """A resposta cita alguém cujo nome não foi autorizado para o Google? Então o painel fala com a voz do próprio computador."""
+    said = f" {faces.plain(text)} "
+    return any(f" {faces.plain(p.name)} " in said for b in (book, voices) if b.enabled and not b.data.cloud_name for p in b.data.people)
+
+
 async def panel_face(q):
     """“Quem sou eu?” e “cadastre meu rosto”: resposta fixa, sem modelo de linguagem e sem enviar a foto a ninguém."""
     kind = faces.intent(q.question)
@@ -625,7 +658,7 @@ async def who_speaks(picture):
     return found[0]["person"] if len(found) == 1 else None
 
 
-async def name_allowed(c):
+async def name_allowed(c, book):
     """O nome só entra no texto do modelo se tudo for local ou se a pessoa autorizou. A memória é comum aos dois modelos."""
     if book.data.cloud_name and not c.strict_local:
         return True
@@ -660,18 +693,25 @@ async def ask(q: Question):
         }
     elif device := await panel_device(q):
         result = device
-    elif face := await panel_face(q):
-        result = face
+    elif known := panel_voice(q) or await panel_face(q):
+        result = known
     else:
         image = person = None
         if q.image:
             picture = photo(q.image)
             image = jpg(picture)
             person = await who_speaks(picture)
-        named = bool(person) and await name_allowed(cfg)
-        result = await generate(cfg, q.question, image, talk=q.talk, person=person["name"] if named else "")
+        source, how, voice_of = book, "pelo rosto", by_voice(q)
+        if voice_of and not person:
+            person, source, how = voice_of, voices, "pela voz"
+        elif voice_of and faces.plain(voice_of["name"]) != faces.plain(person["name"]):
+            person = None  # rosto e voz discordam: pode ser outra pessoa na imagem
+        named = bool(person) and await name_allowed(cfg, source)
+        result = await generate(cfg, q.question, image, talk=q.talk, person=person["name"] if named else "", how=how)
         if person:
             result["person"] = person
+    if keep_home(result["answer"]):
+        result["private"] = True
     return dict(result, seconds=round(time.monotonic() - start, 2))
 
 
@@ -697,14 +737,29 @@ class Audio(BaseModel):
     audio: str = Field(min_length=60, max_length=2100000)
 
 
+async def who_talks(raw):
+    """Reconhece a voz neste computador. Falha aqui nunca impede a transcrição."""
+    if not voices.enabled or not voices.data.people:
+        return {}
+    try:
+        heard, person = await asyncio.to_thread(lambda: voices.identify(speakers.read(raw)))
+    except Exception as exc:
+        log.warning("O reconhecimento de voz falhou: %s", type(exc).__name__)
+        return {}
+    return {"heard": heard, **({"person": person} if person else {})}
+
+
 @app.post("/listen", dependencies=[Depends(admin)])
 async def hear(a: Audio):
     try:
-        if not base64.b64decode(a.audio, validate=True).startswith(b"RIFF"):
+        raw = base64.b64decode(a.audio, validate=True)
+        if not raw.startswith(b"RIFF"):
             raise ValueError
     except ValueError:
         fail("Áudio inválido.")
+    google_voice()  # recusa antes de qualquer trabalho
     ask = "Transcreva a fala. Responda só com o texto falado, sem comentários. Sem fala clara, responda VAZIO."
+    known = asyncio.create_task(who_talks(raw))  # ao mesmo tempo, para não atrasar a conversa
     d = await request(
         GOOGLE + "/" + HEAR + ":generateContent",
         {
@@ -714,7 +769,7 @@ async def hear(a: Audio):
         google_voice(),
     )
     text = " ".join(p.get("text", "") for p in google_parts(d) if not p.get("thought")).strip()
-    return {"text": "" if text.strip(".").upper() == "VAZIO" else text[:1400]}
+    return {"text": "" if text.strip(".").upper() == "VAZIO" else text[:1400], **await known}
 
 
 class Speech(BaseModel):
@@ -1392,14 +1447,14 @@ FACE = dict(dependencies=[Depends(admin)], tags=["rostos"])
 FACE_ERRORS = {code: {"model": FaceError} for code in (404, 409, 422, 503)}
 
 
-def face_state():
+def people_state(book):
     d = book.data
     return dict(
         available=book.engine.available(), broken=book.broken, enabled=book.enabled, cloud_name=d.cloud_name,
         min_samples=faces.MIN_SAMPLES, max_samples=faces.MAX_SAMPLES, max_people=faces.MAX_PEOPLE,
         people=[
             dict(id=p.id, name=p.name, samples=len(p.vectors), consent_at=p.consent_at, updated_at=p.updated_at,
-                 outdated=p.model != faces.MODEL)
+                 outdated=p.model != book.model)
             for p in d.people
         ],
     )
@@ -1410,12 +1465,12 @@ async def face_change(change, *args):
     async with face_lock:
         await asyncio.to_thread(change, *args)
         memory.clear()
-    return face_state()
+    return people_state(book)
 
 
 @app.get("/faces", response_model=FaceState, **FACE)
 def faces_list():
-    return face_state()
+    return people_state(book)
 
 
 @app.post("/faces/settings", response_model=FaceState, responses=FACE_ERRORS, **FACE)
@@ -1467,6 +1522,90 @@ async def faces_forget(person_id: str):
 async def faces_wipe():
     """Apaga todos os rostos e desliga o recurso, mesmo com o cadastro ilegível."""
     return await face_change(book.wipe)
+
+
+class SpeakerSound(BaseModel):
+    audio: str = Field(min_length=60, max_length=700000, description="WAV de 16 kHz, mono e 16 bits, em base64")
+
+
+class SpeakerEnroll(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    audios: list[str] = Field(min_length=faces.MIN_SAMPLES, max_length=faces.MAX_SAMPLES)
+    consent: Literal[True] = Field(description="A própria pessoa autorizou o cadastro")
+    person_id: str = Field(default="", pattern=r"^(?:p-[a-f0-9]{12})?$", description="Preencha para refazer as gravações")
+
+
+class SpeakerFound(BaseModel):
+    heard: Literal["ok", "unknown", "short"]
+    person: dict[str, str] | None
+
+
+SPEAKER = dict(dependencies=[Depends(admin)], tags=["vozes"], responses=FACE_ERRORS)
+
+
+def sound(data):
+    try:
+        return speakers.read(base64.b64decode(data, validate=True))
+    except ValueError:
+        raise faces.Problem("bad_audio", "Áudio inválido.") from None
+
+
+async def speaker_change(change, *args):
+    async with face_lock:
+        await asyncio.to_thread(change, *args)
+        memory.clear()
+    return people_state(voices)
+
+
+@app.get("/speakers", response_model=FaceState, **SPEAKER)
+def speakers_list():
+    return people_state(voices)
+
+
+@app.post("/speakers/settings", response_model=FaceState, **SPEAKER)
+async def speakers_settings(f: FaceSettings):
+    if f.enabled and not voices.engine.available():
+        raise faces.Problem("models_missing", "Falta o modelo de voz. Reconstrua o Studio ou rode python speakers.py.", 503)
+    return await speaker_change(lambda: voices.commit(enabled=f.enabled, cloud_name=f.cloud_name))
+
+
+@app.post("/speakers/check", response_model=FaceCheck, **SPEAKER)
+async def speakers_check(a: SpeakerSound):
+    """Diz se a gravação serve para cadastro. Não guarda nem envia nada."""
+    voices.require()
+    try:
+        await asyncio.to_thread(lambda: speakers.usable(sound(a.audio)))
+    except faces.Problem as exc:
+        return dict(ok=False, code=exc.code, message=exc.message)
+    return dict(ok=True, code="ok", message="Gravação boa.")
+
+
+@app.post("/speakers/identify", response_model=SpeakerFound, **SPEAKER)
+async def speakers_identify(a: SpeakerSound):
+    heard, person = await asyncio.to_thread(lambda: voices.identify(sound(a.audio)))
+    return dict(heard=heard, person=person)
+
+
+@app.post("/speakers/people", response_model=FaceState, **SPEAKER)
+async def speakers_enroll(f: SpeakerEnroll):
+    voices.require()
+    return await speaker_change(lambda: voices.enroll(f.name, [sound(a) for a in f.audios], f.person_id))
+
+
+@app.post("/speakers/people/{person_id}", response_model=FaceState, **SPEAKER)
+async def speakers_rename(person_id: str, f: FaceName):
+    return await speaker_change(voices.rename, person_id, f.name)
+
+
+@app.delete("/speakers/people/{person_id}", response_model=FaceState, **SPEAKER)
+async def speakers_forget(person_id: str):
+    return await speaker_change(voices.forget, person_id)
+
+
+@app.delete("/speakers", response_model=FaceState, **SPEAKER)
+async def speakers_wipe():
+    """Apaga todas as vozes e desliga o recurso, mesmo com o cadastro ilegível."""
+    return await speaker_change(voices.wipe)
 
 
 def key(item):

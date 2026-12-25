@@ -83,6 +83,22 @@ async def preview(db: Db, who: Person):
     return Preview(items=items)
 
 
+class SummaryIn(BaseModel):
+    language: Literal["pt", "en", "es"] = "pt"
+
+
+class Summary(BaseModel):
+    text: str = Field(description="Texto simples; nunca HTML")
+    source: Literal["rules", "local_ai"] = Field(description="local_ai pode errar: mostre os avisos junto")
+    count: int
+
+
+@router.post("/summary", response_model=Summary)
+async def summary(payload: SummaryIn, db: Db, who: Person):
+    """Resume os avisos não lidos. Só usa modelo deste computador ou da rede local."""
+    return await alerts.summary(db, who, payload.language)
+
+
 @router.get("", response_model=list[AlertOut])
 async def list_alerts(db: Db, who: Person):
     return (await db.execute(select(Alert).where(Alert.user_id == who.id).order_by(Alert.created_at.desc()).limit(100))).scalars().all()

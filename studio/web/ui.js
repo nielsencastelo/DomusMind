@@ -385,7 +385,9 @@ async function ask() {
       core: mode === "core" || mode === "query",
       readonly: mode === "query",
       session,
+      ...(dictated.text === q && heardAs(dictated)),
     });
+    dictated = {};
     if (view !== facePanel.revision()) return;
     facePanel.reply(r);
     el("question").value = "";
@@ -422,12 +424,16 @@ task("clear", async () => {
 });
 task("mic", async () => {
   if (talking) throw Error("A conversa por voz já está ouvindo.");
+  dictated = {};
   if (config.speech === "gemini") {
     el("mic").textContent = "Ouvindo…";
     try {
       await openMic();
       const wav = await record(() => true, 8000);
-      if (wav) el("question").value = (await api("/listen", { audio: wav })).text;
+      if (wav) {
+        dictated = await api("/listen", { audio: wav });
+        el("question").value = dictated.text;
+      }
       if (!wav || !el("question").value) notice("Não ouvi nenhuma fala. Confira o microfone.");
     } finally {
       closeMic();
@@ -452,6 +458,8 @@ task("mic", async () => {
 });
 
 // ---- conversa por voz: ouvir, entender, responder e falar, em turnos
+let dictated = {}; // última fala ditada, com quem falou
+const heardAs = (r) => ({ heard: r.heard || "", speaker: r.person?.id || "" });
 let talking = 0,
   mic = null,
   audio = null,
@@ -517,7 +525,7 @@ async function wav16(blob, from) {
   return btoa(s);
 }
 // Grava até a pessoa parar de falar. Devolve "" se ninguém falou.
-async function record(alive, patience) {
+async function record(alive, patience, limit = 25000) {
   while (alive() && !mic) await pause(50); // trocando de microfone
   if (!alive()) return "";
   const rec = new MediaRecorder(mic),
@@ -545,7 +553,7 @@ async function record(alive, patience) {
       loud = 0;
       floor = Math.min(0.03, floor * 0.95 + rms * 0.05);
     }
-    if (spoke ? now - last > 1000 || now - spoke > 25000 : now - began > patience) break;
+    if (spoke ? now - last > 1000 || now - spoke > limit : now - began > patience) break;
   }
   src.disconnect();
   if (rec.state !== "inactive") rec.stop();
@@ -648,7 +656,8 @@ async function talkLoop(id) {
     if (!wav) continue;
     try {
       state("Entendendo…");
-      const q = (await api("/listen", { audio: wav })).text;
+      const heard = await api("/listen", { audio: wav }),
+        q = heard.text;
       if (!on() || !q) continue;
       bubble(t("Você"), q, true);
       localStorage.setItem("domus_talked", "yes");
@@ -658,7 +667,7 @@ async function talkLoop(id) {
         break;
       }
       state("Pensando…");
-      const r = await api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, session });
+      const r = await api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, session, ...heardAs(heard) });
       if (!on()) return;
       facePanel.reply(r);
       state("Falando…");
@@ -918,8 +927,10 @@ for (const b of document.querySelectorAll("[data-go]"))
     for (const x of document.querySelectorAll("[data-go]")) x.classList.toggle("on", x === b);
     for (const m of document.querySelectorAll(".screen")) m.hidden = m.dataset.view !== b.dataset.go;
     facePanel.leave();
+    voicePanel.leave();
     if (b.dataset.go !== "desk") talkEnd(), reset(), refresh();
     if (b.dataset.go === "vision") facePanel.enter();
+    if (b.dataset.go === "assistant") voicePanel.enter();
     try {
       if (b.dataset.go === "terminals" || b.dataset.go === "vision") render(await api("/registry"));
       if (b.dataset.go === "help") await setup();

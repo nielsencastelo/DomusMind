@@ -4,10 +4,10 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DM_HOME=/data
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* && useradd -u 10001 -m studio && mkdir /data && chown studio /data
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-# Modelos de rosto: baixados só na construção, com SHA-256 conferido. Em uso, nada é baixado.
+# Modelos de rosto e de voz: baixados sÃ³ na construÃ§Ã£o, com SHA-256 conferido. Em uso, nada Ã© baixado.
 ENV DM_FACES=/srv/.modelos
-COPY faces.py store.py models.py ./
-RUN python faces.py
+COPY faces.py speakers.py store.py models.py ./
+RUN python faces.py && python speakers.py
 COPY *.py ./
 COPY integrations/lambda_function.py integrations/pt-BR.json integrations/
 COPY web web

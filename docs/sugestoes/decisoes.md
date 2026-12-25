@@ -13,7 +13,8 @@
 ## Limites
 
 - 🔴 Falta testar com Home Assistant real e com o Celery no Docker.
-- 🔴 Só uma regra de sugestão. Cada regra nova precisa caber em `allowed` ou ampliar a política com teste.
+- 🟡 São duas regras de sugestão. Cada regra nova precisa caber em `allowed` ou ampliar a política com teste.
 - 🟡 Reiniciar o worker por mais de 5 minutos reinicia a contagem de "luz ligada".
-- 🟡 Os avisos não são resumidos por IA; o texto é fixo e em português.
+- 🟡 O texto dos avisos é fixo e em português; o resumo segue o idioma da tela.
+- 🔴 O resumo foi testado com modelo simulado; a qualidade com modelo real não foi medida.
 - 🟡 "Área externa" é reconhecida por palavras no nome do cômodo ou do aparelho (`OUTDOOR`).

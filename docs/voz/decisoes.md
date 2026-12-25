@@ -36,7 +36,7 @@ A imagem fixa favorece o cache do Ollama.
 | Caminho local com [Wyoming](https://www.home-assistant.io/integrations/wyoming/) | O componente do Home Assistant já recebe texto do Assist. Whisper e Piper entram pelo pipeline do Assist, sem código aqui. 🔴 Falta testar com um aparelho |
 | Segundo agente em consultas ambíguas | Não adotado. Pedir o cômodo ou o período por regra resolve, sem outra chamada ao modelo |
 | Atalhos locais | Adotados para luzes |
-| Identificação de quem fala | Não implementada. Exigiria consentimento, perfil apagável e "não sei quem é", e mesmo assim não poderia liberar nada |
+| Identificação de quem fala | Feita no Studio: [vozes/](../vozes/README.md). A Platform não identifica, pois lá a conta já diz quem é |
 
 ## Falta testar com aparelhos
 

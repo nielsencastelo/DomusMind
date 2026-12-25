@@ -226,6 +226,34 @@
       </section>
       <p>A skill da Alexa e o ditado do navegador passam pela internet mesmo no modo local estrito.</p>
       <div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div>
+      <section id="voices" aria-labelledby="voiceTitle">
+        <h2 tabindex="-1" id="voiceTitle">Vozes</h2>
+        <p>Experimental. O Domus reconhece quem fala para tratar pelo nome. Pode errar, e uma gravação engana: nunca libera acesso nem ação. O Studio guarda só assinaturas cifradas neste computador.</p>
+        <div id="voiceSettings" hidden>
+          <label class="check"><input type="checkbox" id="voiceOn" />Reconhecer vozes localmente</label>
+          <label class="check"><input type="checkbox" id="voiceCloud" />Permitir enviar ao Google o nome reconhecido pela voz</label>
+          <p>A conversa por voz continua enviando o áudio ao Google para transcrever. Esta tela não envia nada.</p>
+          <div id="voiceList"></div>
+          <div class="buttons">
+            <button id="voiceAdd">Cadastrar voz</button>
+            <button id="voiceTry">Testar minha voz</button>
+            <button id="voiceWipe">Apagar todas as vozes</button>
+          </div>
+        </div>
+        <form id="voiceForm" hidden autocomplete="off">
+          <label>Nome da pessoa<input id="voiceName" maxlength="40" required /></label>
+          <p>Cadastre apenas quem autorizou. Não cadastre visitantes ou menores sem autorização do responsável. As gravações são processadas localmente e descartadas.</p>
+          <label class="check"><input id="voiceConsent" type="checkbox" required />Autorizo o cadastro da minha voz para reconhecimento local.</label>
+          <p aria-live="polite"><span id="voiceCount"></span> <span>Leia em voz alta:</span> <strong id="voicePhrase"></strong></p>
+          <div class="buttons">
+            <button type="button" id="voiceRecord">Gravar frase</button>
+            <button id="voiceSave">Salvar cadastro</button>
+            <button type="button" id="voiceCancel">Cancelar cadastro</button>
+          </div>
+        </form>
+        <div id="voiceStatus" role="status"></div>
+        <button id="voiceRetry" hidden>Recarregar vozes</button>
+      </section>
     </main>
     <main class="screen" data-view="vision" hidden>
       <div class="eyebrow">VISÃO</div>
@@ -368,5 +396,6 @@
     <script src="/assets/i18n.js"></script>
     <script src="/assets/ui.js"></script>
     <script src="/assets/faces.js"></script>
+    <script src="/assets/speakers.js"></script>
   </body>
 </html>

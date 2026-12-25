@@ -18,7 +18,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "studio"))
 import testkit as k
 import faces
+import speakers
 from test_faces import Fake, face, vec, ANA
+from test_speakers import Fake as FakeVoice
 import httpx
 import uvicorn
 from playwright.sync_api import sync_playwright
@@ -32,6 +34,9 @@ s, net = k.s, k.Net()
 k.reset(k.config(host="192.168.0.9", username="u", password="p"))
 engine = Fake()
 s.book = faces.Book(s.DATA / "faces.bin", s.vault, engine)
+s.voices = speakers.Book(s.DATA / "speakers.bin", s.vault, FakeVoice())
+speakers.MIN_ENROLL = speakers.MIN_SPEECH = 0.4  # o microfone falso só faz 1 s de som
+speakers.CLIP = 1  # e o ganho automático do Chrome estoura o tom puro
 net.patch().start()
 s.unknown("9" * 32, "assist")
 server = uvicorn.Server(uvicorn.Config(s.app, log_level="error"))
@@ -50,7 +55,7 @@ mic = Path(folder.name) / "mic.wav"
 with wave.open(str(mic), "wb") as w:
     w.setnchannels(1), w.setsampwidth(2), w.setframerate(48000)
     w.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(i / 60) * math.sin(i / 3800) ** 2) if 24000 < i < 72000 else 0) for i in range(192000)))
-spoken, asked = [], []
+spoken, asked, dictation = [], [], []
 
 
 def gemini(body):
@@ -60,7 +65,7 @@ def gemini(body):
         part = {"inlineData": {"data": base64.b64encode(b"\0\0" * 2400).decode()}}
         return httpx.Response(200, text="data: " + json.dumps({"candidates": [{"content": {"parts": [part]}}]}) + "\n\n")
     elif any(p.get("inline_data", {}).get("mime_type") == "audio/wav" for p in parts):
-        part = {"text": "Encerrar conversa." if asked else "O que você vê?"}
+        part = {"text": dictation.pop() if dictation else "Encerrar conversa." if asked else "O que você vê?"}
     else:
         asked.append([p.get("inline_data", {}).get("mime_type") for p in parts])
         part = {"text": "Vejo uma caixa."}
@@ -79,7 +84,7 @@ def wait(page, js, seconds=10):
         if page.evaluate(js):
             return
         page.wait_for_timeout(100)
-    raise TimeoutError(js + " | " + page.inner_text("#talkState") + " | " + page.inner_text("#toast"))
+    raise TimeoutError(js + " | " + page.inner_text("#voiceStatus") + " | " + page.inner_text("#talkState") + " | " + page.inner_text("#toast"))
 
 
 # Trechos visíveis que têm tradução ou letras só do português e não foram traduzidos.
@@ -157,6 +162,61 @@ def check_faces(page, name):
     page.click("#faceWipe")
     wait(page, "!faceOn.checked && faceList.textContent.includes('Nenhuma')")
     check(not s.book.enabled, f"{name}: apagar todos desliga o recurso")
+
+
+def check_voices(page, name, talk):
+    def record(n):
+        page.click("#voiceRecord")
+        wait(page, "voiceStatus.textContent.includes('Ouvindo')")
+        page.evaluate("window.vtrack = mic.getAudioTracks()[0]")
+        wait(page, f"voiceCount.textContent.startsWith('{n} /') && !voiceRecord.disabled", 20)
+
+    before = len(net.calls)
+    page.click("[data-go=desk]")
+    page.fill("#question", "cadastre minha voz")
+    page.click("#send")
+    wait(page, "document.activeElement.id === 'voiceTitle' && !voiceSettings.hidden")
+    check(page.is_disabled("#voiceAdd") and not page.is_checked("#voiceOn") and not page.is_checked("#voiceCloud"), f"{name}: pedido só abre a tela de vozes, desligada")
+    page.check("#voiceOn")
+    page.click("#voiceAdd")
+    page.fill("#voiceName", "Ana")
+    check(not page.is_checked("#voiceConsent") and page.is_disabled("#voiceRecord"), f"{name}: voz com autorização em branco")
+    page.check("#voiceConsent")
+    for n in (1, 2, 3):
+        record(n)
+    check(page.evaluate("vtrack.readyState") == "ended", f"{name}: microfone desligado após gravar")
+    page.click("#voiceSave")
+    wait(page, "voiceList.textContent.includes('Ana')")
+    page.screenshot(path=str(out / f"{name}-vozes.png"), full_page=True)
+    page.click("#voiceTry")
+    wait(page, "voiceStatus.textContent.includes('Parece ser Ana')", 20)
+    check(len(net.calls) == before, f"{name}: cadastro e teste de voz não saem do computador")
+    page.click("#voiceAdd")
+    page.fill("#voiceName", "Bia")
+    page.check("#voiceConsent")
+    page.click("#voiceRecord")
+    wait(page, "voiceStatus.textContent.includes('Ouvindo')")
+    page.evaluate("window.vtrack = mic.getAudioTracks()[0]")
+    page.click("[data-go=desk]")
+    check(page.evaluate("vtrack.readyState === 'ended' && !voiceList.textContent && voiceForm.hidden"), f"{name}: sair da tela desliga o microfone e descarta")
+    before = s.cfg
+    s.cfg = k.config(**{**before.model_dump(), "speech": "gemini", "gemini": "g" * 30, "text": "gemini", "vision": "gemini", "allow_cloud": True, "strict_local": False})
+    page.evaluate("async () => apply(await api('/settings'))")
+    talk.append("Quem está falando?")
+    page.click("#mic")
+    wait(page, "question.value === 'Quem está falando?'", 20)
+    page.click("#send")
+    wait(page, "feed.textContent.includes('Pela voz, parece ser Ana.')")
+    check(page.evaluate("!JSON.stringify(localStorage).includes('Ana')"), f"{name}: voz reconhecida, sem nome guardado no navegador")
+    s.cfg = before
+    page.evaluate("async () => apply(await api('/settings'))")
+    page.click("[data-go=assistant]")
+    wait(page, "voiceList.textContent.includes('Ana')")
+    wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    check(wide <= 0, f"{name}: tela de vozes sem rolagem lateral ({wide}px)")
+    page.click("#voiceWipe")
+    wait(page, "!voiceOn.checked && voiceList.textContent.includes('Nenhuma')")
+    check(not s.voices.enabled, f"{name}: apagar todas desliga o recurso de voz")
 
 
 with sync_playwright() as p:
@@ -281,6 +341,7 @@ with sync_playwright() as p:
                 page.screenshot(path=str(out / f"{name}-{view}-{language}.png"), full_page=True)
             check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
         check_faces(page, name)
+        check_voices(page, name, dictation)
         check(not errors, f"{name}: sem erro no console {errors[:3]}")
         ctx.close()
     browser.close()

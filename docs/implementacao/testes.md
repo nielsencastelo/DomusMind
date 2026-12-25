@@ -40,8 +40,8 @@ Em 25/12/2026, Windows 11 com WSL2, tudo com dados sintéticos:
 
 | Comando | Resultado |
 |---|---|
-| `tests/run_wsl.sh` | 16 de 16 suítes |
-| `tests/isolated_wsl.sh`, sem rede externa | 16 de 16 suítes e reversão da 1.0 |
+| `tests/run_wsl.sh` | 17 de 17 suítes |
+| `tests/isolated_wsl.sh`, sem rede externa | 17 de 17 suítes e reversão da 1.0 |
 | `tests/cx/check_browser.py`, com e sem `--history` | passou em 1280 e 390 px |
 | `tests/cx/check_home.py` | passou em 1280 e 390 px |
 | `tests/panel/check_panel.py` | passou |
@@ -58,6 +58,7 @@ Em 25/12/2026, Windows 11 com WSL2, tudo com dados sintéticos:
 | Pessoa errada ou terminal revogado | `test_two_people_and_a_shared_terminal`, `check_home.py`, `check_browser.py --history` (duas casas) | integração simulada |
 | Memória corrigida ou apagada | `test_changed_or_erased_leaves_no_trace` | integração simulada |
 | Rostos: desligado, desconhecido, sem autorização, apagado, Gemini e ação | `studio/test_faces.py` | motor simulado; modelos reais em [rostos](../rostos/decisoes.md) |
+| Vozes: desligado, desconhecido, sem autorização, apagada, Gemini e ação | `studio/test_speakers.py` | motor simulado; modelo real em [vozes](../vozes/decisoes.md) |
 | Sugestão aprovada duas vezes | `test_dawn_proposal_from_simulation_to_export`, `check_home.py` | integração simulada |
 | Reversão | `test_migration.py`, `upgrade_rollback.sh` | bancos e servidores reais, dados sintéticos |
 
@@ -81,4 +82,5 @@ Use somente um ambiente de teste autorizado e dispositivos simulados para qualqu
 - **Assist local** exige terminal já configurado com reconhecimento, modelo e síntese locais. Verifique microfone, alto-falante e interrupção. Repita sem acesso à internet e confira o provedor. Revogue só o terminal descartável e confirme recusa de uma nova pergunta e ausência de histórico.
 - **Interrupção e ruído** — Fale durante a resposta e teste com TV ligada. Silêncio não pode gerar comando.
 - **Histórico e avisos** — Com um Frigate e um Home Assistant de teste, confira horário, cobertura ao desligar a câmera e o aviso de luz ligada.
+- **Vozes** — Cadastre duas pessoas que autorizaram, de preferência parentes. Teste perto, longe, com TV e com uma gravação tocada no celular.
 - **Rostos** — Com pessoas que autorizaram, em luz boa e ruim. Nunca autorize uma ação com base no rosto.

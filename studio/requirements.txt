@@ -3,5 +3,6 @@ uvicorn==0.34.3
 pydantic==2.11.7
 httpx==0.28.1
 numpy==2.2.6
+onnxruntime==1.22.1
 opencv-python-headless==4.11.0.86
 cryptography>=46.0.5,<49

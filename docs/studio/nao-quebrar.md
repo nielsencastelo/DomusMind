@@ -30,4 +30,4 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | O token do `INICIAR` só vai após o `#` e some do endereço | Não ir a log nem a histórico | `ui.js` · `check_panel.py` |
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |
 
-Rosto tem lista própria: [../rostos/nao-quebrar.md](../rostos/nao-quebrar.md).
+Rosto e voz têm listas próprias: [rostos](../rostos/nao-quebrar.md) e [vozes](../vozes/nao-quebrar.md).
