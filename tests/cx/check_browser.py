@@ -1,6 +1,7 @@
 """Windows Chrome + Next production build + WSL ASGI. All data synthetic, no home services."""
 import json
 import os
+import sys
 import subprocess
 from contextlib import contextmanager
 from pathlib import Path
@@ -9,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[2]
+LIVE = "--history" in sys.argv
 FIXTURE = json.loads((ROOT / "docs/implementacao/eventos.exemplo.json").read_text(encoding="utf8"))
 SERVER = """
 const app = require('next')({dev:false});
@@ -78,7 +80,17 @@ def test(browser, origin, api, width):
         data = dict(url=req.url, method=req.method, headers=headers, content=req.post_data)
         api.stdin.write(json.dumps(data) + "\n")
         api.stdin.flush()
-        r.fulfill(**json.loads(api.stdout.readline()))
+        reply = json.loads(api.stdout.readline())
+        if LIVE and "/events" in url.path and reply["status"] == 200:
+            body = json.loads(reply["body"])
+            assert "private_neighbor" not in reply["body"] and "dog" not in reply["body"]
+            assert body["coverage"] == "partial"
+            rows = body.get("items", body.get("evidence"))
+            assert [item["source_event_id"] for item in rows] == ["demo_381"]
+            if "answer" in body:
+                assert "13h15" in body["answer"] and "incompleto" in body["answer"]
+                assert body["interval"] == FIXTURE["resposta"]["interval"]
+        r.fulfill(**reply)
 
     sockets = []
 
@@ -102,8 +114,14 @@ def test(browser, origin, api, width):
     expect(submit).to_be_visible(timeout=10000)
     assert "domus_session" not in page.evaluate("document.cookie")
     submit.click()
-    expect(page.locator("p[role=alert]")).to_contain_text("desligado")
-    print(width, "ASGI real: login, cookie HttpOnly, histórico desligado")
+    if LIVE:
+        expect(page.locator("summary")).to_contain_text("13:15")
+        expect(page.get_by_text("Cobertura parcial")).to_be_visible()
+        assert "private_neighbor" not in page.content()
+        print(width, "PostgreSQL: duas casas, uma evidência, cobertura parcial, atualização sem duplicata")
+    else:
+        expect(page.locator("p[role=alert]")).to_contain_text("desligado")
+        print(width, "ASGI real: login, cookie HttpOnly, histórico desligado")
     mode = "delay"
     with page.expect_request("**/events?*"):
         submit.click()
@@ -126,12 +144,17 @@ def test(browser, origin, api, width):
     for mode, text in [("lista_vazia_incerta","Não dá para afirmar"),("forbidden","Sem permissão"),("offline","Serviço indisponível")]:
         submit.click()
         expect(page.get_by_text(text)).to_be_visible()
-    mode = "lista"
+    mode = "real" if LIVE else "lista"
     page.goto(origin + "/chat")
     page.get_by_label("Pergunta sobre eventos").fill(FIXTURE["pergunta"]["question"])
     submit.click()
     expect(page.get_by_text("Cobertura parcial")).to_be_visible()
     expect(page.locator("summary")).to_contain_text("Simulação")
+    if LIVE:
+        page.locator("summary").click()
+        expect(page.get_by_text("13h15",exact=False)).to_be_visible()
+        assert "private_neighbor" not in page.content() and "cachorro" not in page.content().lower()
+        print(width, "PostgreSQL: chat às 13h15, sem evento da outra casa")
     assert "gato" not in page.evaluate("JSON.stringify(localStorage)")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for text in ("primeiro teste","segundo teste"):
@@ -145,7 +168,7 @@ def test(browser, origin, api, width):
             expect(page.get_by_text("Provedor · ollama")).to_be_visible()
             assert len(sockets) == 2
     print(width, "WebSocket simulado: 1008 sem repetição, nova pergunta reconecta")
-    print(width,"contrato simulado: data, cobertura, atraso, teclado, paginação, erros e pergunta")
+    print(width,"contrato simulado: data, cobertura, atraso, teclado, paginação e erros")
     mode = "real"
     if width == 1280:
         page.get_by_role("button",name="Sair",exact=True).click()
@@ -164,6 +187,10 @@ if __name__ == "__main__":
         site = next(line.strip() for line in web.stdout if line.startswith("http://"))
         cmd = ["wsl.exe","--","unshare","--user","--map-root-user","--net","bash","-c",
                "exec ~/dm11/backend/bin/python -B tests/cx/browser_api.py " + site]
+        if LIVE or (ROOT / "backend/tests/pg.py").exists():
+            flags = " --history --measure" if LIVE else " --disabled"
+            cmd = ["wsl.exe","--","bash","-c",
+                   "exec ~/dm11/backend/bin/python -B tests/cx/browser_api.py " + site + flags]
         with process(cmd) as backend:
             assert backend.stdout.readline().strip() == "ready"
             chrome = pw.chromium.launch(channel="chrome")
