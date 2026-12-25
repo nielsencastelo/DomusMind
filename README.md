@@ -88,6 +88,7 @@ With the hosted relay, the agent at home initiates the HTTPS connection. The rel
 - **Local inference** — Ollama handles text and vision. Studio’s strict local mode blocks its own outbound internet requests. Gemini image sharing requires separate permission.
 - **Device access** — Assign cameras and permissions to each voice terminal. Revoke a terminal without changing the others.
 - **[Optional face recognition](docs/rostos/uso.md)** — Enroll with consent, review the list and delete a profile at any time. Studio stores encrypted face templates locally. Recognition never grants access.
+- **[Optional speaker recognition](docs/vozes/README.md)** — Experimental. Enroll by reading three sentences aloud and Domus can call you by name in the voice conversation. Voice templates are encrypted and stay local. A recognized voice never grants access.
 
 ## Platform
 
@@ -97,8 +98,8 @@ Use the full stack when you want the assistant to work with records collected ov
 | --- | --- |
 | [**“What happened in the yard?”**](docs/eventos/README.md) | The history service looks up authorized Frigate events, shows local times and flags gaps in coverage. |
 | [**“Remember that I prefer the office lights dim.”**](docs/memoria/README.md) | Review, correct or erase personal facts. Shared terminals cannot retrieve personal memories. |
-| [**Review a rule to switch off outdoor lights at dawn.**](docs/sugestoes/README.md) | Inspect the affected devices, simulate the rule, then approve or reject it. Approval lets you export a proposal. It never installs or runs it. |
-| [**Preview an alert.**](docs/sugestoes/README.md) | Choose whether to receive alerts and configure quiet hours before enabling them. |
+| [**Review a rule for outdoor lights at dawn or dusk.**](docs/sugestoes/README.md) | Inspect the affected devices, simulate the rule, then approve or reject it. Approval lets you export a proposal. It never installs or runs it. |
+| [**Preview an alert.**](docs/sugestoes/README.md) | Choose whether to receive alerts and configure quiet hours before enabling them. A local model can summarize unread alerts. |
 
 <details>
 <summary><strong>Run Platform with Docker Compose</strong></summary>
@@ -139,8 +140,9 @@ These are [recorded Studio bridge measurements](docs/voice-1.1/VALIDACAO.md#medi
 | **Platform** | Chrome at 390 and 1280 pixels, temporary PostgreSQL, two simulated homes and simulated Frigate and Home Assistant data. |
 | **Voice** | Home Assistant Core without audio. The relay was exercised with a simulated Alexa and a real local model. |
 | **Face recognition** | Real models on a public dataset and a simulated enrollment flow in the browser. |
+| **Speaker recognition** | Real model on public Portuguese speech and a simulated enrollment flow in the browser. |
 
-**Physical validation still pending** includes an Echo, RTSP cameras, live household devices and face enrollment with consenting participants. See the [test report and five-minute demo](docs/implementacao/testes.md).
+**Physical validation still pending** includes an Echo, RTSP cameras, live household devices and face and voice enrollment with consenting participants. See the [test report and five-minute demo](docs/implementacao/testes.md).
 
 ## Security
 
@@ -174,6 +176,7 @@ docs/                 Guides, invariants and design decisions
 | [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md) | Installation and upgrade, in Portuguese |
 | [docs/alexa](docs/alexa/README.md) | Setting up and using Alexa, in Portuguese |
 | [docs/README.md](docs/README.md) | Documentation index |
+| [docs/rostos](docs/rostos/README.md), [docs/vozes](docs/vozes/README.md) | Face and speaker recognition |
 | [docs/memoria](docs/memoria/README.md), [docs/sugestoes](docs/sugestoes/README.md), [docs/eventos](docs/eventos/README.md) | Memory, suggestions and alerts, event history |
 | [CONTRATO_V2.md](docs/voice-1.1/CONTRATO_V2.md) | Voice bridge API |
 | [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md) | Returning to 1.0 |

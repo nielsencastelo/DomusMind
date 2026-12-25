@@ -193,7 +193,7 @@ def check(browser, origin, api, width):
     expect(ana.get_by_text("Approved only")).to_be_visible()
     shot(ana, "suggestions-en", width)
     ana_context.clear_cookies()
-    ana.get_by_role("button", name="Simulate", exact=True).click()
+    ana.get_by_role("button", name="Simulate", exact=True).first.click()
     expect(ana.locator("input[name=password]")).to_be_visible()
     problems = [c for c in calls if c[0] in ("ERRO", "FORA") or (len(c) == 3 and c[2] >= 500)]
     assert not problems, problems

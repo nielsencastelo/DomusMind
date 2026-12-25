@@ -40,3 +40,12 @@
 - **Permissões e retenção:** [memoria/](../memoria/README.md) e [sugestoes/](../sugestoes/README.md). Avisos por 30 dias. Nenhuma dependência nova em produção.
 - **Reversão:** migrações desfeitas até a 003 e refeitas com os dados antigos intactos.
 - **Pendências:** Docker, Home Assistant, Frigate e áudio reais.
+
+## 25/12/2026 · Vozes no Studio, segunda sugestão e resumo dos avisos
+
+- **Contrato:** v5.
+- **Arquivos:** `studio/speakers.py`, `studio/web/speakers.js`, `studio/server.py`, `studio/faces.py` (cadastro compartilhado), `backend/app/services/proposals.py`, `alerts.py`.
+- **Testes:** `studio/test_speakers.py` (14), `test_home.py` (13), `check_panel.py` e `check_home.py`. Modelo real em [vozes](../vozes/decisoes.md).
+- **Permissões e retenção:** vozes desligadas por padrão, em `speakers.bin` cifrado, sem gravações. Dependência nova: `onnxruntime`.
+- **Reversão:** voltar a versão basta; o arquivo novo é ignorado e `settings.bin` não mudou.
+- **Pendências:** Docker, pessoas ao microfone.
