@@ -19,7 +19,8 @@ RUNNING = 4
 
 def site(url):
     p = urlsplit(url.strip())
-    local = p.hostname in ("127.0.0.1", "localhost")
+    # host.docker.internal: ponte rodando em outro contêiner deste mesmo computador.
+    local = p.hostname in ("127.0.0.1", "localhost", "host.docker.internal")
     if not p.hostname or p.username or p.query or (p.scheme != "https" and not local):
         raise SystemExit("RELAY_URL precisa ser o endereço https do site, sem senha.")
     return url.strip().rstrip("/")

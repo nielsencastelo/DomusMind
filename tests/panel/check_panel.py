@@ -3,13 +3,21 @@
 Requer playwright e o Google Chrome instalado. O Studio roda aqui com câmeras sintéticas e Ollama simulado.
 """
 
+import base64
+import json
+import json
+import math
+import struct
 import sys
+import tempfile
 import threading
 import time
+import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "studio"))
 import testkit as k
+import httpx
 import uvicorn
 from playwright.sync_api import sync_playwright
 
@@ -23,6 +31,28 @@ threading.Thread(target=lambda: uvicorn.run(s.app, port=PORT, log_level="error")
 time.sleep(1)
 failed = []
 
+# Microfone falso: 1 s de som em "sílabas" e silêncio, em laço. Um tom contínuo seria apagado pelo redutor de ruído. A voz devolvida pelo Gemini falso é um som curto.
+folder = tempfile.TemporaryDirectory()
+mic = Path(folder.name) / "mic.wav"
+with wave.open(str(mic), "wb") as w:
+    w.setnchannels(1), w.setsampwidth(2), w.setframerate(48000)
+    w.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(i / 60) * math.sin(i / 3800) ** 2) if 24000 < i < 72000 else 0) for i in range(192000)))
+spoken, asked = [], []
+
+
+def gemini(body):
+    parts = body["contents"][0]["parts"]
+    if "responseModalities" in body.get("generationConfig", {}):
+        spoken.append(parts[0]["text"])
+        part = {"inlineData": {"data": base64.b64encode(b"\0\0" * 2400).decode()}}
+        return httpx.Response(200, text="data: " + json.dumps({"candidates": [{"content": {"parts": [part]}}]}) + "\n\n")
+    elif any(p.get("inline_data", {}).get("mime_type") == "audio/wav" for p in parts):
+        part = {"text": "Encerrar conversa." if asked else "O que você vê?"}
+    else:
+        asked.append([p.get("inline_data", {}).get("mime_type") for p in parts])
+        part = {"text": "Vejo uma caixa."}
+    return httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]})
+
 
 def check(ok, what):
     print("ok   " if ok else "FALHOU", what)
@@ -30,19 +60,20 @@ def check(ok, what):
         failed.append(what)
 
 
-def wait(page, js):
+def wait(page, js, seconds=10):
     """wait_for_function usa eval, que a CSP do painel bloqueia; aqui a CSP fica ligada."""
-    for _ in range(100):
+    for _ in range(seconds * 10):
         if page.evaluate(js):
             return
         page.wait_for_timeout(100)
-    raise TimeoutError(js)
+    raise TimeoutError(js + " | " + page.inner_text("#talkState") + " | " + page.inner_text("#toast"))
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+    browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+                                                       f"--use-file-for-fake-audio-capture={mic}"])
     for name, size in (("desktop", (1280, 900)), ("celular", (390, 844))):
-        ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera"])
+        ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera", "microphone"])
         page, errors = ctx.new_page(), []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -80,6 +111,33 @@ with sync_playwright() as p:
         page.click("#describe")
         wait(page, "document.querySelector('#feed').innerText.includes('Vejo uma caixa.')")
         check(True, f"{name}: análise da webcam respondida")
+        page.click("#talkGo")
+        wait(page, "document.querySelector('#talkState').textContent.includes('escolha a voz do Gemini')")
+        check(page.inner_text("#talkGo") == "Conversar por voz", f"{name}: conversa explica o que falta configurar")
+        before = s.cfg
+        page.click("[data-go=assistant]")
+        page.fill("[name=gemini]", "k")
+        for field in ("text", "vision", "speech"):
+            page.select_option(f"[name={field}]", "gemini")
+        page.check("[name=allow_cloud]")
+        page.uncheck("[name=strict_local]")
+        page.locator("[data-view=assistant] .save button").click()
+        wait(page, "document.querySelector('#toast').innerText.includes('salva')")
+        page.click("[data-go=desk]")
+        net.gemini = gemini
+        spoken.clear(), asked.clear()
+        page.click("#talkGo")
+        wait(page, "document.querySelector('#talkState').textContent.includes('Ouvindo')")
+        check(page.is_visible("#mics"), f"{name}: escolha de microfone visível")
+        page.evaluate("window.voz = mic.getAudioTracks()[0]")
+        wait(page, "document.querySelector('#feed').innerText.includes('Vejo uma caixa.') && document.querySelector('#feed').innerText.includes('O que você vê?')", 40)
+        wait(page, "document.querySelector('#talkState').textContent.includes('encerrada')", 40)
+        check(asked == [[None, "image/jpeg"]] and "Até logo!" in spoken and "Vejo uma caixa." in spoken,
+              f"{name}: conversa ouve, vê, responde e encerra por voz")
+        check(page.evaluate("voz.readyState") == "ended", f"{name}: microfone desligado ao encerrar")
+        page.click("#stop")
+        s.cfg = before
+        page.evaluate("async () => apply(await api('/settings'))")
         for view in ("desk", "terminals", "assistant", "vision", "automation", "diagnostics", "help"):
             page.click(f"[data-go={view}]")
             if view == "vision":

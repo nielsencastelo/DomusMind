@@ -110,6 +110,13 @@
             <h2>Assistente</h2>
             <button id="clear">Limpar</button>
           </div>
+          <div id="talkBox">
+            <button id="talkGo" class="accent">Conversar por voz</button>
+            <span id="talkState" role="status">Fale com o Domus sem usar o teclado.</span>
+            <meter id="talkLevel" min="0" max="1" value="0" hidden aria-label="Volume do microfone"></meter>
+            <select id="mics" hidden aria-label="Escolha o microfone"></select>
+            <label class="check"><input id="talkSee" type="checkbox" checked />Mostrar a webcam ao Domus na conversa</label>
+          </div>
           <div id="feed" aria-live="polite"></div>
           <div class="buttons">
             <button id="describe">Descrever cena</button
@@ -191,6 +198,9 @@
         <datalist id="locals"></datalist><datalist id="visions"></datalist><datalist id="clouds"></datalist>
         <div class="buttons full"><button type="button" id="checkLocal">Listar Ollama</button><button type="button" id="checkCloud">Listar Gemini</button></div>
         <div id="list" class="full"></div>
+        <label>Voz do painel<select form="options" name="speech"><option value="browser">Do navegador</option><option value="gemini">Gemini, natural (envia áudio ao Google)</option></select></label>
+        <label>Timbre da voz Gemini<select form="options" name="speech_voice"><option>Kore</option><option>Aoede</option><option>Leda</option><option>Zephyr</option><option>Puck</option><option>Charon</option><option>Fenrir</option><option>Orus</option></select></label>
+        <label class="full">Modelo de voz Gemini<input form="options" name="speech_model" required /></label>
         <label>Idioma da resposta<select form="options" name="language"><option value="pt-BR">Português</option><option value="en-US">English</option><option value="es-ES">Español</option></select></label>
         <label>Trocas lembradas por conversa<input form="options" name="memory_turns" type="number" min="0" max="10" required /></label>
         <label class="full">Estilo de resposta<textarea form="options" name="persona" maxlength="500"></textarea></label>

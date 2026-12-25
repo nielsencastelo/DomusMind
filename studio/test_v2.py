@@ -296,6 +296,39 @@ class V2(unittest.TestCase):
         self.assertIn("central domus", self.ui.get("/alexa/setup").json()["skill"])
         s.relay.clear()
 
+    def test_talk_speech_and_hearing(self):
+        import base64
+        wav = base64.b64encode(b"RIFF" + b"\0" * 100).decode()
+        part = lambda p: self.set_gemini(httpx.Response(200, json={"candidates": [{"content": {"parts": [p]}}]}))
+        self.set(gemini="k")
+        for route, body in (("/speak", dict(text="oi")), ("/listen", dict(audio=wav))):
+            self.assertEqual(self.v.post(route, json=body).status_code, 404)  # nunca na ponte
+            self.assertEqual(self.ui.post(route, json=body).status_code, 403)  # voz do navegador: nada sai
+        self.assertFalse(self.net.calls)
+        self.set(gemini="k", speech="gemini", strict_local=True)
+        self.assertEqual(self.ui.post("/speak", json=dict(text="oi")).status_code, 403)
+        self.assertFalse(self.net.calls)
+        self.set(gemini="k", speech="gemini", text="gemini", vision="gemini", allow_cloud=True)
+        for raw in (b"\1\0" * 50, b"\2\0" * 9):
+            sse = {"candidates": [{"content": {"parts": [{"inlineData": {"data": base64.b64encode(raw).decode()}}]}}]}
+            self.set_gemini(httpx.Response(200, text="data: " + json.dumps(sse) + "\n\n"))
+            self.assertEqual(self.ui.post("/speak", json=dict(text="oi")).content, raw)
+        self.set_gemini(httpx.Response(429))
+        self.assertIn("429", self.ui.post("/speak", json=dict(text="oi")).json()["detail"])
+        part({"text": "x"})
+        self.assertEqual(self.ui.post("/speak", json=dict(text="oi")).status_code, 502)
+        self.assertEqual(self.ui.post("/listen", json=dict(audio=wav)).json(), {"text": "x"})
+        part({"text": "VAZIO."})
+        self.assertEqual(self.ui.post("/listen", json=dict(audio=wav)).json(), {"text": ""})
+        self.assertEqual(self.ui.post("/listen", json=dict(audio="A" * 80)).status_code, 400)
+        part({"text": "resposta"})
+        for q, image in (("primeira", s.synthetic()), ("segunda", "")):
+            self.assertEqual(self.ui.post("/ask", json=dict(question=q, image=image, talk=True)).status_code, 200)
+        self.assertIn("primeira", self.net.calls[-1][2]["contents"][0]["parts"][0]["text"])  # lembra da pergunta com imagem
+
+    def set_gemini(self, response):
+        self.net.gemini = lambda body: response
+
     def test_v1_uses_registry(self):
         v1 = lambda dev, action="ask": self.v.post("/voice", headers=H(s.VOICE), json=dict(action=action, device=dev, question="oi"))
         self.assertEqual(v1("d" * 64).status_code, 200)  # legado: nenhum terminal Alexa

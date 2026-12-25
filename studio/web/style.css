@@ -496,3 +496,24 @@ td {
   width: auto;
   flex: 1;
 }
+
+#talkBox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin: 12px 0;
+}
+#talkState {
+  flex: 1 1 180px;
+}
+#talkBox[data-on^="Ouvindo"] #talkState {
+  color: #5eead4;
+}
+#talkLevel {
+  width: 90px;
+}
+#talkBox select {
+  flex: 1 1 100%;
+  margin: 0;
+}

@@ -9,7 +9,7 @@ import time
 import unittest
 
 import apoio as a
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test import Client
 from ponte import assinatura, views
@@ -153,6 +153,23 @@ class Conversa(Base):
         Estado.objects.update(casa_vista=time.time() - 60)
         self.assertEqual(self.dizer('PerguntaIntent', 'oi'), views.DESLIGADO)
         self.assertFalse(Pedido.objects.exists())
+
+    def test_simulated_question(self):
+        saida = io.StringIO()
+        with self.assertRaises(CommandError):
+            call_command('simular', 'oi', stdout=saida)  # computador desligado
+        self.casa('buscar')
+        t = threading.Thread(target=lambda: (call_command('simular', 'oi', camera=True, stdout=saida), connection.close()))
+        t.start()
+        for _ in range(50):
+            pedidos = self.casa('buscar').json()['pedidos']
+            if pedidos:
+                break
+            time.sleep(0.05)
+        self.assertEqual((pedidos[0]['action'], pedidos[0]['question']), ('camera', 'oi'))
+        self.casa('responder', {'request_id': pedidos[0]['request_id'], 'speech': 'tudo certo'})
+        t.join(5)
+        self.assertIn('tudo certo', saida.getvalue())
 
     def test_old_question_is_not_delivered(self):
         self.autorizar()

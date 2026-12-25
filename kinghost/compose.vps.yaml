@@ -1,0 +1,17 @@
+# HTTPS automático com Let's Encrypt. Precisa das portas 80 e 443 livres e de DOMUS_SITE em .env desta pasta.
+services:
+  https:
+    image: caddy:2-alpine
+    environment:
+      DOMUS_SITE: ${DOMUS_SITE:?Informe o endereço do site}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+    depends_on:
+      - ponte
+    restart: unless-stopped
+volumes:
+  certificados:

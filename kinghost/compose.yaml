@@ -1,0 +1,22 @@
+# Ponte da Alexa em Docker. Neste computador, só para testes: docker compose up -d --build
+# Na VPS, com HTTPS: bash vps.sh   (usa também o compose.vps.yaml)
+name: domus-ponte
+services:
+  ponte:
+    build: .
+    env_file: domus/.env
+    ports:
+      - "127.0.0.1:8090:8000"
+    volumes:
+      - dados:/site/dados
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket;socket.create_connection(('127.0.0.1',8000),3)"]
+      interval: 25s
+      timeout: 5s
+      retries: 4
+volumes:
+  dados:

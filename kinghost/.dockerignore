@@ -1,0 +1,5 @@
+*
+!domus
+domus/.env
+domus/dados/*
+**/__pycache__

@@ -1,0 +1,6 @@
+{$DOMUS_SITE} {
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy ponte:8000
+}

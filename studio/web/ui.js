@@ -224,15 +224,19 @@ function reset() {
   el("mode").value = "text";
   refresh();
 }
-window.addEventListener("pagehide", closeStream);
+window.addEventListener("pagehide", () => (talkEnd(), closeStream()));
 for (let id of ["ip", "usb"])
   el(id).onclick = () => {
+    talkEnd();
     usb = id === "usb";
     el("usb").classList.toggle("on", usb);
     el("ip").classList.toggle("on", !usb);
     reset();
   };
-el("stop").onclick = reset;
+el("stop").onclick = () => {
+  talkEnd();
+  reset();
+};
 el("cameraPick").onchange = reset;
 async function webcam() {
   if (!navigator.mediaDevices)
@@ -260,17 +264,21 @@ async function webcam() {
   refresh();
 }
 task("devices", webcam, "onchange");
+function grab() {
+  const video = el("video"),
+    canvas = document.createElement("canvas");
+  if (!stream || !video.videoWidth) return "";
+  canvas.width = Math.min(1024, video.videoWidth);
+  canvas.height = (canvas.width * video.videoHeight) / video.videoWidth;
+  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
+}
 task("capture", async () => {
   let origin = "Webcam";
   if (usb && !stream) return webcam();
   if (usb) {
-    const video = el("video"),
-      canvas = document.createElement("canvas");
-    if (!video.videoWidth) throw Error("Aguarde a prévia.");
-    canvas.width = Math.min(1024, video.videoWidth);
-    canvas.height = (canvas.width * video.videoHeight) / video.videoWidth;
-    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-    picture = canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
+    if (!el("video").videoWidth) throw Error("Aguarde a prévia.");
+    picture = grab();
     closeStream();
     el("devices").hidden = true;
   } else {
@@ -322,12 +330,7 @@ async function ask() {
     });
     bubble(r.provider + " · " + r.model + " · " + r.seconds + " s", r.answer);
     el("question").value = "";
-    if (el("talk").checked && window.speechSynthesis) {
-      const s = new SpeechSynthesisUtterance(r.answer);
-      s.lang = "pt-BR";
-      speechSynthesis.cancel();
-      speechSynthesis.speak(s);
-    }
+    if (el("talk").checked) say(r.answer);
   } finally {
     loading.remove();
     busy = false;
@@ -353,11 +356,25 @@ for (const [id, q] of [
 task("clear", async () => {
   await api("/clear", {});
   session = crypto.randomUUID();
-  window.speechSynthesis?.cancel();
+  talkEnd();
   welcome();
   reset();
 });
-task("mic", () => {
+task("mic", async () => {
+  if (talking) throw Error("A conversa por voz já está ouvindo.");
+  if (config.speech === "gemini") {
+    el("mic").textContent = "Ouvindo…";
+    try {
+      await openMic();
+      const wav = await record(() => true, 8000);
+      if (wav) el("question").value = (await api("/listen", { audio: wav })).text;
+      if (!wav || !el("question").value) notice("Não ouvi nenhuma fala. Confira o microfone.");
+    } finally {
+      closeMic();
+      el("mic").textContent = "Ditar";
+    }
+    return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) throw Error("Ditado indisponível neste navegador. Use o teclado.");
   if (
@@ -373,6 +390,252 @@ task("mic", () => {
   sr.start();
   el("mic").textContent = "Ouvindo…";
 });
+
+// ---- conversa por voz: ouvir, entender, responder e falar, em turnos
+let talking = 0,
+  mic = null,
+  audio = null,
+  hush = null;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+function closeMic() {
+  mic?.getTracks().forEach((t) => t.stop());
+  mic = null;
+  el("talkLevel").hidden = true;
+}
+async function openMic(want = el("mics").value) {
+  if (!navigator.mediaDevices) throw Error("Abra em localhost ou HTTPS para usar o microfone.");
+  const open = (id) =>
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(id && { deviceId: { exact: id } }) },
+    });
+  closeMic();
+  try {
+    mic = await open(want);
+  } catch {
+    throw Error("Sem acesso ao microfone. Libere a permissão no navegador e confira se ele está conectado.");
+  }
+  const found = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput"),
+    cam = stream?.getVideoTracks()[0],
+    // Sem escolha do usuário, prefere o microfone da própria webcam em uso.
+    pair = cam && found.find((d) => d.label && d.label.includes(cam.label.replace(/ *\(.*/, "")));
+  el("mics").replaceChildren(...found.map((d) => new Option(d.label || "Microfone", d.deviceId)));
+  if (!want && pair && pair.deviceId !== mic.getAudioTracks()[0].getSettings().deviceId) {
+    closeMic();
+    mic = await open(pair.deviceId);
+  }
+  el("mics").value = mic.getAudioTracks()[0].getSettings().deviceId;
+  el("mics").hidden = false;
+  audio = audio || new AudioContext();
+  await audio.resume();
+}
+async function wav16(blob, from) {
+  const src = await audio.decodeAudioData(await blob.arrayBuffer()),
+    off = new OfflineAudioContext(1, Math.max(1, Math.ceil((src.duration - from) * 16000)), 16000),
+    node = off.createBufferSource();
+  node.buffer = src;
+  node.connect(off.destination);
+  node.start(0, from);
+  const pcm = (await off.startRendering()).getChannelData(0),
+    v = new DataView(new ArrayBuffer(44 + pcm.length * 2)),
+    put = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  put(0, "RIFF");
+  v.setUint32(4, 36 + pcm.length * 2, true);
+  put(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true);
+  v.setUint32(28, 32000, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  put(36, "data");
+  v.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+  const bytes = new Uint8Array(v.buffer);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(s);
+}
+// Grava até a pessoa parar de falar. Devolve "" se ninguém falou.
+async function record(alive, patience) {
+  while (alive() && !mic) await pause(50); // trocando de microfone
+  if (!alive()) return "";
+  const rec = new MediaRecorder(mic),
+    parts = [],
+    node = audio.createAnalyser(),
+    src = audio.createMediaStreamSource(mic),
+    data = new Float32Array(1024),
+    began = performance.now();
+  let floor = 0.01, loud = 0, spoke = 0, last = 0;
+  node.fftSize = 1024;
+  src.connect(node);
+  rec.ondataavailable = (e) => parts.push(e.data);
+  const ended = new Promise((r) => (rec.onstop = r));
+  rec.start();
+  el("talkLevel").hidden = false;
+  while (alive() && mic?.active) {
+    await pause(40);
+    const now = performance.now();
+    node.getFloatTimeDomainData(data);
+    const rms = Math.sqrt(data.reduce((a, x) => a + x * x, 0) / data.length);
+    el("talkLevel").value = Math.min(1, rms * 8);
+    if (rms > Math.max(0.012, floor * 3)) {
+      if (++loud >= 3) spoke = spoke || now, (last = now);
+    } else {
+      loud = 0;
+      floor = Math.min(0.03, floor * 0.95 + rms * 0.05);
+    }
+    if (spoke ? now - last > 1000 || now - spoke > 25000 : now - began > patience) break;
+  }
+  src.disconnect();
+  if (rec.state !== "inactive") rec.stop();
+  await ended;
+  if (!spoke || !alive()) return "";
+  return wav16(new Blob(parts, { type: rec.mimeType }), Math.max(0, (spoke - began) / 1000 - 0.5));
+}
+function browserVoice(text) {
+  return new Promise((done) => {
+    if (!window.speechSynthesis) return done();
+    const s = new SpeechSynthesisUtterance(text);
+    s.lang = config.language || "pt-BR";
+    s.onend = s.onerror = hush = done;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(s);
+  });
+}
+let turn = 0;
+function quiet() {
+  turn++;
+  window.speechSynthesis?.cancel();
+  hush?.();
+  hush = null;
+}
+async function say(text) {
+  quiet();
+  const mine = turn;
+  if (config.speech !== "gemini") return browserVoice(text);
+  const sources = new Set();
+  let at = 0, reader = null;
+  try {
+    audio = audio || new AudioContext();
+    await audio.resume();
+    hush = () => (reader?.cancel().catch(() => {}), sources.forEach((x) => x.stop()));
+    const res = await fetch("/speak", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text.slice(0, 1500) }),
+    });
+    if (!res.ok) throw Error((await res.json()).detail);
+    reader = res.body.getReader();
+    // Toca cada pedaço de PCM (16 bits, 24 kHz) logo após o anterior.
+    let rest = new Uint8Array(0);
+    while (mine === turn) {
+      const { done, value } = await reader.read();
+      if (done || mine !== turn) break;
+      const all = new Uint8Array(rest.length + value.length);
+      all.set(rest);
+      all.set(value, rest.length);
+      const n = all.length >> 1,
+        view = new DataView(all.buffer);
+      rest = all.slice(n * 2);
+      if (!n) continue;
+      const buf = audio.createBuffer(1, n, 24000),
+        out = buf.getChannelData(0),
+        src = audio.createBufferSource();
+      for (let i = 0; i < n; i++) out[i] = view.getInt16(i * 2, true) / 32768;
+      src.buffer = buf;
+      src.connect(audio.destination);
+      src.onended = () => sources.delete(src);
+      sources.add(src);
+      at = Math.max(at, audio.currentTime + 0.12);
+      src.start(at);
+      at += buf.duration;
+    }
+  } catch (err) {
+    if (mine !== turn) return;
+    if (!at) {
+      notice((err.message || "A voz do Gemini falhou.") + " Usei a voz do navegador.");
+      return browserVoice(text);
+    }
+  }
+  while (mine === turn && audio.currentTime < at) await pause(50);
+}
+function talkEnd() {
+  if (talking) el("talkState").textContent = "Conversa encerrada.";
+  talking = 0;
+  quiet();
+  closeMic();
+  el("talkGo").textContent = "Conversar por voz";
+  el("capture").disabled = false;
+  el("talkBox").dataset.on = "";
+}
+async function talkLoop(id) {
+  const on = () => talking === id,
+    state = (s) => on() && ((el("talkState").textContent = s), (el("talkBox").dataset.on = s));
+  state("Falando…");
+  await say("Oi! Eu sou o Domus. Pode falar.");
+  let errors = 0;
+  while (on()) {
+    state("Ouvindo… pode falar");
+    const wav = await record(on, 15000);
+    if (!wav) continue;
+    try {
+      state("Entendendo…");
+      const q = (await api("/listen", { audio: wav })).text;
+      if (!on() || !q) continue;
+      bubble("Você", q, true);
+      if (/^(encerrar|encerre|parar|tchau|até logo)( a)?( conversa)?( domus)?[.!]?$/i.test(q.replace(/,/g, ""))) {
+        state("Falando…");
+        await say("Até logo!");
+        break;
+      }
+      state("Pensando…");
+      const r = await api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, session });
+      if (!on()) return;
+      bubble(r.provider + " · " + r.model + " · " + r.seconds + " s", r.answer);
+      state("Falando…");
+      await say(r.answer);
+      errors = 0;
+    } catch (err) {
+      if (!on()) return;
+      bubble("Domus", err.message);
+      if (++errors >= 3) throw err;
+      await pause(1500);
+    }
+  }
+  if (on()) talkEnd();
+}
+el("talkGo").onclick = async () => {
+  if (talking) return talkEnd();
+  const id = (talking = Date.now());
+  el("talkGo").textContent = "Encerrar conversa";
+  try {
+    if (config.speech !== "gemini") throw Error("Em Assistente, escolha a voz do Gemini e salve para conversar por voz.");
+    if (el("talkSee").checked) {
+      if (!usb) {
+        usb = true;
+        el("usb").classList.add("on");
+        el("ip").classList.remove("on");
+      }
+      if (!stream) await webcam();
+    }
+    await openMic();
+    if (talking !== id) return closeMic();
+    el("capture").disabled = true;
+    await talkLoop(id);
+  } catch (err) {
+    if (talking === id) talkEnd();
+    el("talkState").textContent = err.message;
+    notice(err.message);
+  }
+};
+el("mics").onchange = () => {
+  if (talking)
+    openMic().catch((err) => {
+      talkEnd();
+      notice(err.message);
+    });
+};
 
 // ---- telas da 1.1
 function node(tag, text = "", cls = "") {
@@ -565,7 +828,7 @@ for (const b of document.querySelectorAll("[data-go]"))
   b.onclick = async () => {
     for (const x of document.querySelectorAll("[data-go]")) x.classList.toggle("on", x === b);
     for (const m of document.querySelectorAll(".screen")) m.hidden = m.dataset.view !== b.dataset.go;
-    if (b.dataset.go !== "desk") closeStream(), refresh();
+    if (b.dataset.go !== "desk") talkEnd(), closeStream(), refresh();
     try {
       if (b.dataset.go === "terminals" || b.dataset.go === "vision") render(await api("/registry"));
       if (b.dataset.go === "help") await setup();
