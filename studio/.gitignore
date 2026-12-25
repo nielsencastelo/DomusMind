@@ -1,3 +1,4 @@
 .env
 .state/
 __pycache__/
+.modelos/

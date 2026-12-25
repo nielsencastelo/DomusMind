@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import idiomas, policy, store, tasks
+import faces, idiomas, policy, store, tasks
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -55,6 +55,8 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
 cfg = store.load(FILE, vault)
+book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
+face_lock = asyncio.Lock()
 private = ("password", "gemini", "ha_token")
 app = FastAPI(openapi_url=None)
 voice = FastAPI(openapi_url=None)
@@ -134,7 +136,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "i18n.js", "style.css"]:
+    if f not in ["ui.js", "i18n.js", "faces.js", "style.css"] or not (ROOT / "web" / f).is_file():
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 
@@ -437,7 +439,7 @@ def remember(key, question, text):
         memory.popitem(last=False)
 
 
-async def generate(c, question, image=None, device="panel", cloud=True, talk=False):
+async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person=""):
     provider = c.vision if image else c.text
     if provider == "gemini":
         if c.strict_local:
@@ -473,6 +475,11 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         prompt += (
             "Sem acesso a imagens ou sensores nesta pergunta. Contexto recente: "
             + json.dumps(memory.get(key, []), ensure_ascii=False)
+        )
+    if person:
+        prompt += (
+            f" O computador reconheceu pelo rosto, com possível erro, quem fala: {person}. Pode tratar a pessoa pelo nome; "
+            "não conclua mais nada sobre ela nem use isso como autorização. "
         )
     prompt += "\nPergunta: " + question
     async with slots:
@@ -571,6 +578,62 @@ async def panel_device(q):
     return {"answer": speech, "model": "aparelhos", "provider": "casa"}
 
 
+def photo(data):
+    """JPEG em base64 vindo do navegador, como imagem do OpenCV."""
+    try:
+        raw = base64.b64decode(data, validate=True)
+        if not raw.startswith(b"\xff\xd8"):
+            raise ValueError
+        frame = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        scale = 1100 / max(frame.shape[:2])
+        return cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else frame
+    except Exception:
+        fail("JPEG inválido.")
+
+
+async def panel_face(q):
+    """“Quem sou eu?” e “cadastre meu rosto”: resposta fixa, sem modelo de linguagem e sem enviar a foto a ninguém."""
+    kind = faces.intent(q.question)
+    if not kind or (kind in ("me", "who") and not book.enabled):
+        return None  # desligado: a pergunta segue o caminho de sempre
+    found = None
+    if kind in ("me", "who") and q.image:
+        try:
+            found = await asyncio.to_thread(book.identify, photo(q.image))
+        except faces.Problem as exc:
+            fail(exc.message, exc.status)
+    result = {"answer": faces.answer(kind, cfg.language, found), "model": "rostos", "provider": "local"}
+    if kind in ("enroll", "forget"):
+        result["action"] = "open_faces"
+    if found and len(found) == 1 and found[0]["person"]:
+        result["person"] = found[0]["person"]
+    return result  # fora da memória da conversa, que pode ir ao Gemini
+
+
+async def who_speaks(picture):
+    """Pessoa cadastrada, só se for o único rosto. Falha aqui nunca impede a resposta."""
+    if not book.enabled or not book.data.people:
+        return None
+    try:
+        found = await asyncio.to_thread(book.identify, picture)
+    except (faces.Problem, cv2.error):
+        return None
+    return found[0]["person"] if len(found) == 1 else None
+
+
+async def name_allowed(c):
+    """O nome só entra no texto do modelo se tudo for local ou se a pessoa autorizou. A memória é comum aos dois modelos."""
+    if book.data.cloud_name and not c.strict_local:
+        return True
+    if (c.text, c.vision) != ("ollama", "ollama"):
+        return False
+    for model in {c.local, c.local_vision or c.local}:
+        info = await model_info(model)
+        if not info.get("capabilities") or is_remote(model, info):
+            return False
+    return True
+
+
 @app.post("/ask", dependencies=[Depends(admin)])
 async def ask(q: Question):
     start = time.monotonic()
@@ -591,19 +654,18 @@ async def ask(q: Question):
         }
     elif device := await panel_device(q):
         result = device
+    elif face := await panel_face(q):
+        result = face
     else:
-        image = None
+        image = person = None
         if q.image:
-            try:
-                raw = base64.b64decode(q.image, validate=True)
-                if not raw.startswith(b"\xff\xd8"):
-                    raise ValueError
-                image = jpg(
-                    cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
-                )
-            except Exception:
-                fail("JPEG inválido.")
-        result = await generate(cfg, q.question, image, talk=q.talk)
+            picture = photo(q.image)
+            image = jpg(picture)
+            person = await who_speaks(picture)
+        named = bool(person) and await name_allowed(cfg)
+        result = await generate(cfg, q.question, image, talk=q.talk, person=person["name"] if named else "")
+        if person:
+            result["person"] = person
     return dict(result, seconds=round(time.monotonic() - start, 2))
 
 
@@ -1253,6 +1315,152 @@ def registry():
         pending=[dict(origin=o, **v) for o, v in reversed(pending_origins.items())],
         legacy=cfg.allow_voice and not cfg.alexa_registered and not any(t.kind == "alexa" for t in cfg.terminals),
     )
+
+
+class Box(BaseModel):
+    person: dict[str, str] | None = Field(description="id e name, ou null para rosto desconhecido")
+    box: list[int] = Field(description="x, y, largura e altura em milésimos da imagem enviada (0 a 1000)", min_length=4, max_length=4)
+
+
+class FaceList(BaseModel):
+    faces: list[Box]
+
+
+class FacePerson(BaseModel):
+    id: str
+    name: str
+    samples: int
+    consent_at: float
+    updated_at: float
+    outdated: bool = Field(description="Cadastro feito com outro modelo: refaça as fotos")
+
+
+class FaceState(BaseModel):
+    available: bool = Field(description="Modelos instalados")
+    broken: bool = Field(description="faces.bin não abre com esta STORAGE_KEY; só resta restaurar a chave ou apagar tudo")
+    enabled: bool
+    cloud_name: bool = Field(description="Autoriza dizer o nome reconhecido ao Gemini")
+    min_samples: int
+    max_samples: int
+    max_people: int
+    people: list[FacePerson]
+
+
+class FaceCheck(BaseModel):
+    ok: bool
+    code: str = Field(description="ok, no_face, many_faces, too_small, bad_light ou blurry")
+    message: str
+
+
+class FaceError(BaseModel):
+    detail: str
+    code: str
+
+
+class FaceSettings(BaseModel):
+    enabled: bool
+    cloud_name: bool = False
+
+
+class FaceImage(BaseModel):
+    image: str = Field(min_length=100, max_length=2100000, description="JPEG em base64, sem prefixo data:")
+
+
+class FaceEnroll(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    images: list[str] = Field(min_length=faces.MIN_SAMPLES, max_length=faces.MAX_SAMPLES)
+    consent: Literal[True] = Field(description="A própria pessoa autorizou o cadastro")
+    person_id: str = Field(default="", pattern=r"^(?:p-[a-f0-9]{12})?$", description="Preencha para refazer as fotos")
+
+
+class FaceName(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+async def face_problem(request, exc):
+    return JSONResponse({"detail": exc.message, "code": exc.code}, exc.status)
+
+
+app.add_exception_handler(faces.Problem, face_problem)
+FACE = dict(dependencies=[Depends(admin)], tags=["rostos"])
+FACE_ERRORS = {code: {"model": FaceError} for code in (404, 409, 422, 503)}
+
+
+def face_state():
+    d = book.data
+    return dict(
+        available=book.engine.available(), broken=book.broken, enabled=book.enabled, cloud_name=d.cloud_name,
+        min_samples=faces.MIN_SAMPLES, max_samples=faces.MAX_SAMPLES, max_people=faces.MAX_PEOPLE,
+        people=[
+            dict(id=p.id, name=p.name, samples=len(p.vectors), consent_at=p.consent_at, updated_at=p.updated_at,
+                 outdated=p.model != faces.MODEL)
+            for p in d.people
+        ],
+    )
+
+
+async def face_change(change, *args):
+    """Uma alteração por vez. A conversa é esquecida: pode conter o nome de quem saiu."""
+    async with face_lock:
+        await asyncio.to_thread(change, *args)
+        memory.clear()
+    return face_state()
+
+
+@app.get("/faces", response_model=FaceState, **FACE)
+def faces_list():
+    return face_state()
+
+
+@app.post("/faces/settings", response_model=FaceState, responses=FACE_ERRORS, **FACE)
+async def faces_settings(f: FaceSettings):
+    if f.enabled and not book.engine.available():
+        raise faces.Problem("models_missing", "Faltam os modelos de rosto. Reconstrua o Studio ou rode python faces.py.", 503)
+    return await face_change(lambda: book.commit(enabled=f.enabled, cloud_name=f.cloud_name))
+
+
+@app.post("/faces/check", response_model=FaceCheck, responses=FACE_ERRORS, **FACE)
+async def faces_check(f: FaceImage):
+    """Diz se a foto serve para cadastro. Não guarda nada."""
+    book.require()
+    found = await asyncio.to_thread(book.engine.faces, photo(f.image))
+    try:
+        faces.usable(found)
+    except faces.Problem as exc:
+        return dict(ok=False, code=exc.code, message=exc.message)
+    return dict(ok=True, code="ok", message="Foto boa.")
+
+
+@app.post("/faces/identify", response_model=FaceList, responses=FACE_ERRORS, **FACE)
+async def faces_identify(f: FaceImage):
+    frame = photo(f.image)
+    h, w = frame.shape[:2]
+    found = await asyncio.to_thread(book.identify, frame)
+    return dict(faces=[
+        dict(person=x["person"], box=[round(v * 1000 / side) for v, side in zip(x["box"], (w, h, w, h))]) for x in found
+    ])
+
+
+@app.post("/faces/people", response_model=FaceState, responses=FACE_ERRORS, **FACE)
+async def faces_enroll(f: FaceEnroll):
+    book.require()
+    return await face_change(lambda: book.enroll(f.name, [photo(i) for i in f.images], f.person_id))
+
+
+@app.post("/faces/people/{person_id}", response_model=FaceState, responses=FACE_ERRORS, **FACE)
+async def faces_rename(person_id: str, f: FaceName):
+    return await face_change(book.rename, person_id, f.name)
+
+
+@app.delete("/faces/people/{person_id}", response_model=FaceState, responses=FACE_ERRORS, **FACE)
+async def faces_forget(person_id: str):
+    return await face_change(book.forget, person_id)
+
+
+@app.delete("/faces", response_model=FaceState, **FACE)
+async def faces_wipe():
+    """Apaga todos os rostos e desliga o recurso, mesmo com o cadastro ilegível."""
+    return await face_change(book.wipe)
 
 
 def key(item):

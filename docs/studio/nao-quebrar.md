@@ -29,3 +29,5 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | "Não", "don't", "no", "como", "how" nunca viram ordem | Não acionar por engano | `idiomas.py` · `test_devices_in_english_and_spanish` |
 | O token do `INICIAR` só vai após o `#` e some do endereço | Não ir a log nem a histórico | `ui.js` · `check_panel.py` |
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |
+
+Rosto tem lista própria: [../rostos/nao-quebrar.md](../rostos/nao-quebrar.md).
