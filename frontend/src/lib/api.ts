@@ -168,8 +168,20 @@ export type HaState = {
   last_updated?: string;
 };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public retryAfter: string | null) {
+    super(message);
+  }
+}
+
+async function authenticatedFetch(url: string, init: RequestInit) {
+  const response = await fetch(url, { ...init, credentials: "include", cache: "no-store" });
+  if (response.status === 401 && !url.endsWith("/auth/login")) window.dispatchEvent(new Event("domus-expired"));
+  return response;
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authenticatedFetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -180,7 +192,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(detail || `Request failed with ${response.status}`);
+    let code = "";
+    try { code = JSON.parse(detail).code; } catch { /* non-JSON gateway response */ }
+    throw new ApiError(response.status, code, detail || response.statusText, response.headers.get("Retry-After"));
   }
 
   return response.json() as Promise<T>;
@@ -237,7 +251,7 @@ export const api = {
       body: JSON.stringify({ text }),
     }),
   speechAudio: async (text: string) => {
-    const response = await fetch(`${API_URL}/api/v1/chat/speech-audio`, {
+    const response = await authenticatedFetch(`${API_URL}/api/v1/chat/speech-audio`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
@@ -253,7 +267,7 @@ export const api = {
     const form = new FormData();
     form.append("file", file, "audio.webm");
     form.append("language", language);
-    const response = await fetch(`${API_URL}/api/v1/chat/transcribe-file`, {
+    const response = await authenticatedFetch(`${API_URL}/api/v1/chat/transcribe-file`, {
       method: "POST",
       body: form,
       cache: "no-store",

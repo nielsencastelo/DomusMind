@@ -1,4 +1,5 @@
 "use client";
+import { HistoryPanel } from "@/components/history";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Mic, MicOff, Send, Trash2, Volume2 } from "lucide-react";
@@ -24,15 +25,31 @@ export default function ChatPage() {
   const addMessage = useDomusStore((state) => state.addMessage);
   const appendAssistantToken = useDomusStore((state) => state.appendAssistantToken);
   const setRunMeta = useDomusStore((state) => state.setRunMeta);
+  const provider = useDomusStore(state => state.lastProvider);
   const clearMessages = useDomusStore((state) => state.clearMessages);
-  const { t } = useI18n();
+  const { t,locale } = useI18n();
+  const active = useRef(true);
+  const playback = useRef<HTMLAudioElement | null>(null);
+  const [opening, setOpening] = useState(false);
+  function stopAudio() {
+    const player = playback.current;
+    playback.current = null;
+    if (player) {
+      player.pause();
+      URL.revokeObjectURL(player.src);
+    }
+    setSpeaking(false);
+  }
 
   useEffect(() => {
     setSessionId(sessionId);
   }, [sessionId, setSessionId]);
 
   useEffect(() => {
+    active.current = true;
     return () => {
+      active.current = false;
+      stopAudio();
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== "inactive") {
         recorder.onstop = null;
@@ -50,7 +67,7 @@ export default function ChatPage() {
         const provider = payload.data.provider || "n/d";
         setBusy(false);
         setRunMeta(intent, provider);
-        setMeta(`intencao: ${intent} | provedor: ${provider}`);
+        setMeta("");
       }
       if (payload.type === "error") {
         setBusy(false);
@@ -62,6 +79,13 @@ export default function ChatPage() {
 
   const socket = useWebSocket({ sessionId, onEvent: handleStreamEvent });
 
+  useEffect(() => {
+    if (socket.error) {
+      setBusy(false);
+      setMeta("");
+    }
+  }, [socket.error]);
+
   const sendText = useCallback(
     (text: string) => {
       const clean = text.trim();
@@ -70,10 +94,10 @@ export default function ChatPage() {
       addMessage({ role: "assistant", content: "" });
       setInput("");
       setBusy(true);
-      setMeta("processando...");
-      socket.send(clean);
+      setMeta("");
+      try { socket.send(clean); } catch { setBusy(false); setMeta(t("voice.offline")); }
     },
-    [addMessage, busy, socket],
+    [addMessage, busy, socket, t],
   );
 
   function send(event: FormEvent) {
@@ -87,17 +111,19 @@ export default function ChatPage() {
     if (recording) {
       recorderRef.current?.stop();
       setRecording(false);
-      setMeta("transcrevendo audio...");
+      setTranscribing(true);
       return;
     }
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setMeta("Gravacao de audio nao esta disponivel neste navegador.");
+      setMeta(t("voice.error"));
       return;
     }
 
     try {
+      setOpening(true);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!active.current) return stream.getTracks().forEach(track => track.stop());
       streamRef.current = stream;
       chunksRef.current = [];
       const recorder = new MediaRecorder(stream);
@@ -113,16 +139,17 @@ export default function ChatPage() {
         streamRef.current = null;
         setTranscribing(true);
         try {
-          const result = await api.transcribeAudio(blob, "pt");
+          const result = await api.transcribeAudio(blob, locale);
+          if (!active.current) return;
           if (!result.text.trim()) {
-            setMeta("Nao consegui identificar fala no audio.");
+            setMeta(t("voice.error"));
             return;
           }
           setInput(result.text);
-          setMeta("audio transcrito, enviando...");
+
           sendText(result.text);
         } catch (err) {
-          setMeta(err instanceof Error ? err.message : "Nao foi possivel transcrever o audio.");
+          setMeta(t("voice.error"));
         } finally {
           setTranscribing(false);
         }
@@ -130,41 +157,45 @@ export default function ChatPage() {
 
       recorder.start();
       setRecording(true);
-      setMeta("gravando... clique novamente para parar.");
+      setMeta("");
     } catch (err) {
-      setMeta(err instanceof Error ? err.message : "Nao foi possivel acessar o microfone.");
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      setMeta(t("voice.error"));
+    } finally {
+      setOpening(false);
     }
   }
 
   async function speakLastResponse() {
     const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant" && message.content.trim());
+    if (playback.current) return stopAudio();
     if (!lastAssistant || speaking) return;
     setSpeaking(true);
-    setMeta("gerando audio...");
     try {
       const blob = await api.speechAudio(lastAssistant.content);
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onended = () => URL.revokeObjectURL(url);
-      audio.onerror = () => URL.revokeObjectURL(url);
+      if (!active.current) return;
+      const audio = new Audio(URL.createObjectURL(blob));
+      playback.current = audio;
+      audio.onended = stopAudio;
+      audio.onerror = () => { stopAudio(); setMeta(t("voice.error")); };
       await audio.play();
-      setMeta("audio reproduzido no navegador.");
-    } catch (err) {
-      setMeta(err instanceof Error ? err.message : "Nao foi possivel reproduzir audio.");
-    } finally {
-      setSpeaking(false);
+    } catch {
+      stopAudio();
+      setMeta(t("voice.error"));
     }
   }
 
   return (
-    <section className="grid min-h-[calc(100vh-3rem)] gap-4 lg:grid-cols-[1fr_18rem]">
-      <div className="flex min-h-[34rem] flex-col border border-[var(--line)] bg-[var(--panel)]">
+    <section className="grid grid-cols-1 min-h-[calc(100vh-3rem)] gap-4 lg:grid-cols-[1fr_18rem]">
+      <div className="flex min-w-0 min-h-[34rem] flex-col border border-[var(--line)] bg-[var(--panel)]">
         <div className="border-b border-[var(--line)] px-4 py-3">
           <h1 className="text-xl font-semibold">{t("chat.title")}</h1>
-          <p className="text-sm text-[var(--muted)]">
-            {meta || (socket.connected ? "WebSocket conectado." : socket.error || "WebSocket pronto para streaming.")}
+          <p role="status" className="text-sm text-[var(--muted)]">
+            {recording ? t("voice.listening") : busy || transcribing || opening ? t("voice.processing") :
+              speaking ? t("voice.speaking") : socket.error ? t("voice.offline") : meta || t("voice.ready")}
           </p>
         </div>
+        <HistoryPanel chat />
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {messages.map((message, index) => (
             <div key={index} className={message.role === "user" ? "ml-auto max-w-[80%]" : "mr-auto max-w-[80%]"}>
@@ -181,27 +212,29 @@ export default function ChatPage() {
             type="button"
             className={`btn btn-secondary ${recording ? "border-red-400 text-red-300" : ""}`}
             onClick={toggleRecording}
-            disabled={transcribing || busy}
-            title={recording ? "Parar gravacao" : "Gravar audio"}
+            disabled={transcribing || opening || busy || speaking}
+            aria-label={recording ? t("voice.stop") : t("voice.start")}
           >
             {recording ? <MicOff size={16} /> : <Mic size={16} />}
           </button>
-          <button className="btn" disabled={busy} title={t("chat.send")}>
+          <button className="btn" disabled={busy || recording || transcribing || opening} aria-label={t("chat.send")}>
             <Send size={16} />
           </button>
         </form>
       </div>
 
       <aside className="panel p-4">
-        <h2 className="mb-3 font-semibold">Sessao</h2>
+        <h2 className="mb-3 font-semibold">{t("voice.session")}</h2>
+        <p className="mb-3 text-sm">{t("voice.paths")}</p>
+        {provider && <p>{t("voice.provider")} · {provider}</p>}
         <p className="break-all text-xs text-[var(--muted)]">{sessionId}</p>
         <button className="btn btn-secondary mt-5 w-full" onClick={clearMessages}>
           <Trash2 size={16} />
           {t("chat.clear")}
         </button>
-        <button className="btn btn-secondary mt-2 w-full" onClick={speakLastResponse} disabled={speaking || !messages.some((message) => message.role === "assistant" && message.content.trim())}>
+        <button className="btn btn-secondary mt-2 w-full" onClick={speakLastResponse} disabled={busy || recording || transcribing || !messages.some((message) => message.role === "assistant" && message.content.trim())}>
           <Volume2 size={16} />
-          {t("chat.speak")}
+          {speaking ? t("voice.stop") : t("chat.speak")}
         </button>
       </aside>
     </section>

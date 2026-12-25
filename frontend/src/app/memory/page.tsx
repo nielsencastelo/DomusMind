@@ -10,14 +10,22 @@ export default function MemoryPage() {
   const [filename, setFilename] = useState("");
   const [content, setContent] = useState("");
   const [message, setMessage] = useState("");
-  const { t } = useI18n();
+  const [state,setState] = useState<"loading" | "failed" | "ready">("loading");
+  const { t,locale } = useI18n();
 
   async function load() {
-    setMemories(await api.memories());
+    setState("loading");
+    try {
+      setMemories(await api.memories());
+      setState("ready");
+    } catch {
+      setMemories([]);
+      setState("failed");
+    }
   }
 
   useEffect(() => {
-    load().catch(() => setMemories([]));
+    void load();
   }, []);
 
   async function submit(event: FormEvent) {
@@ -42,7 +50,7 @@ export default function MemoryPage() {
             <h1 className="page-title">{t("memory.title")}</h1>
             <p className="mt-2 text-sm text-[var(--muted)]">{t("memory.subtitle")}</p>
           </div>
-          <button className="btn btn-secondary h-fit" onClick={load}>
+          <button className="btn btn-secondary h-fit" onClick={load} disabled={state==="loading"} aria-label={t("history.retry")}>
             <RefreshCw size={16} />
           </button>
         </div>
@@ -51,12 +59,14 @@ export default function MemoryPage() {
             <article key={memory.id} className="panel p-4">
               <div className="mb-2 flex items-center justify-between gap-3 text-sm">
                 <strong>{memory.title || memory.source}</strong>
-                <span className="text-xs text-[var(--muted)]">{new Date(memory.created_at).toLocaleString("pt-BR")}</span>
+                <span className="text-xs text-[var(--muted)]">{new Date(memory.created_at).toLocaleString(locale)}</span>
               </div>
               <p className="text-sm leading-6 text-[var(--muted)]">{memory.content}</p>
             </article>
           ))}
-          {memories.length === 0 && <div className="panel p-6 text-sm text-[var(--muted)]">{t("memory.noMemories")}</div>}
+          {state === "loading" && <p role="status">{t("history.loading")}</p>}
+          {state === "failed" && <p role="alert">{t("history.offline")}</p>}
+          {state === "ready" && memories.length === 0 && <div className="panel p-6 text-sm text-[var(--muted)]">{t("memory.noMemories")}</div>}
         </div>
       </div>
 

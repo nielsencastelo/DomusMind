@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WS_URL } from "@/lib/api";
 import type { StreamEvent } from "@/types";
 
@@ -14,6 +14,12 @@ export function useWebSocket({ sessionId, onEvent }: UseWebSocketOptions) {
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => () => {
+    const old = socketRef.current;
+    socketRef.current = null;
+    old?.close();
+  }, [sessionId]);
+
   const connect = useCallback(() => {
     if (socketRef.current?.readyState === WebSocket.OPEN) return socketRef.current;
 
@@ -24,18 +30,29 @@ export function useWebSocket({ sessionId, onEvent }: UseWebSocketOptions) {
       setConnected(true);
       setError("");
     };
-    socket.onclose = () => setConnected(false);
+    socket.onclose = (event) => {
+      if (socketRef.current !== socket) return;
+      socketRef.current = null;
+      setConnected(false);
+      setError("offline");
+      if (event.code === 1008) window.dispatchEvent(new Event("domus-verify"));
+    };
     socket.onerror = () => {
       setConnected(false);
-      setError("WebSocket indisponivel.");
+      setError("offline");
     };
-    socket.onmessage = (event) => onEvent(JSON.parse(event.data) as StreamEvent);
+    socket.onmessage = (event) => {
+      if (socketRef.current !== socket) return;
+      try { onEvent(JSON.parse(event.data) as StreamEvent); }
+      catch { socket.close(); }
+    };
 
     return socket;
   }, [onEvent, sessionId]);
 
   const send = useCallback(
     (message: string) => {
+      setError("");
       const socket = connect();
       const payload = JSON.stringify({ message });
       if (socket.readyState === WebSocket.OPEN) {
@@ -43,6 +60,7 @@ export function useWebSocket({ sessionId, onEvent }: UseWebSocketOptions) {
         return;
       }
       socket.onopen = () => {
+        if (socketRef.current !== socket) return;
         setConnected(true);
         setError("");
         socket.send(payload);

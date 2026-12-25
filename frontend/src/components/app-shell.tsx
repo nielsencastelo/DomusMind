@@ -9,7 +9,7 @@ import {
   CircuitBoard,
   Cpu,
   Database,
-  Home,
+  Home, History,
   FlaskConical,
   MessageSquare,
   Settings,
@@ -20,9 +20,12 @@ import { api, type ServiceStatus } from "@/lib/api";
 import { useDomusStore } from "@/lib/store";
 import { useI18n } from "@/hooks/useI18n";
 
-const navItems = [
+import { useAccess, AccountBar } from "./access";
+
+const items = [
   { href: "/",         key: "nav.dashboard" as const, icon: Home },
   { href: "/chat",     key: "nav.chat"      as const, icon: MessageSquare },
+  { href: "/history", key: "nav.history" as const, icon: History },
   { href: "/vision",   key: "nav.vision"    as const, icon: Camera },
   { href: "/lab",      key: "nav.lab"       as const, icon: FlaskConical },
   { href: "/devices",  key: "nav.devices"   as const, icon: CircuitBoard },
@@ -40,6 +43,10 @@ const FRONTEND_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "2.0.0";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const {user} = useAccess();
+  const restricted = user && user.role !== "admin";
+  const allowed = (path: string) => !restricted || !["/lab","/memory","/settings"].some(p => path.startsWith(p));
+  const navItems = items.filter(item => allowed(item.href) && (user || item.href !== "/history"));
   const [compute, setCompute] = useState<ServiceStatus | null>(null);
   const [backendVersion, setBackendVersion] = useState<string | null>(null);
   const { t, locale } = useI18n();
@@ -289,7 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={`grid h-11 min-w-12 place-items-center rounded-xl transition-all ${
                   active ? "nav-active" : "text-[var(--muted)]"
                 }`}
-                title={t(item.key)}
+                aria-label={t(item.key)} title={t(item.key)}
               >
                 <Icon size={18} />
               </Link>
@@ -310,7 +317,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* ── Main Content ──────────────────────────────────── */}
       <main className="lg:pl-64">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          {children}
+          <AccountBar />
+          {allowed(pathname) ? children : <p role="alert">{t("access.denied")}</p>}
         </div>
       </main>
     </div>

@@ -77,7 +77,7 @@ export default function VisionPage() {
   const [streamModal, setStreamModal] = useState<{ source: string; name: string } | null>(null);
   const [selectedRoom, setSelectedRoom] = useState("");
   const [liveCameraId, setLiveCameraId] = useState("");
-  const [liveEnabled, setLiveEnabled] = useState(true);
+  const [liveEnabled, setLiveEnabled] = useState(false);
   const [liveError, setLiveError] = useState("");
   const [description, setDescription] = useState("");
   const [analyzeBusy, setAnalyzeBusy] = useState(false);
@@ -117,7 +117,6 @@ export default function VisionPage() {
 
   useEffect(() => {
     load();
-    scanLocal();
   }, []);
 
   const previewUrl = buildHikvisionUrl(form.ip, form.port, form.username, form.password, form.channel);
