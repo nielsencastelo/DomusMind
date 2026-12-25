@@ -36,6 +36,7 @@ conta no Home Assistant.
 |---|---|
 | "Ligue a luz do escritório" ou "Quero ligar a luz do escritório" | liga e confirma o estado |
 | "Apague a luz" | desliga |
+| "Agora desliga", "liga ela de novo", "ela está ligada?" | continua com o último aparelho citado, por alguns minutos |
 | "A luz está ligada?" | consulta |
 
 Um aparelho por pedido. Portas, portões, fechaduras e alarmes são recusados. Não use com aquecedor, bomba ou equipamento que

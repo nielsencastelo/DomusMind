@@ -161,6 +161,12 @@ def resolve_camera(q, terminal, cameras, camera_id="", question=""):
     return Decision("camera", question=question, camera=options[0])
 
 
+def spoken_target(match):
+    """O que vem depois do verbo, sem palavras de cortesia."""
+    target = re.sub(r"\b(?:pra mim|para mim|por favor|agora|aqui|ai|meu|minha|domus|obrigad[ao])\b", " ", match.group(2))
+    return " ".join(target.split())
+
+
 def resolve_action(q, terminal, entities, enabled, on, question):
     allowed = [
         e
@@ -175,10 +181,7 @@ def resolve_action(q, terminal, entities, enabled, on, question):
         )
     # Aceita apenas um alvo completo. Citar o cômodo de uma luz não autoriza
     # ligar um aparelho diferente, nem executar parte de um comando composto.
-    target = SWITCH.match(q).group(2).strip()
-    target = re.sub(r"(?: (?:por favor|pra mim|para mim|agora|ai|aqui|domus|obrigado|obrigada))+$", "", " " + target)
-    target = re.sub(r"\b(?:pra mim|para mim|por favor|aqui|ai|meu|minha)\b", " ", target)
-    target = " ".join(target.split())
+    target = spoken_target(SWITCH.match(q))
     target = re.sub(r"^(?:a|o|as|os) ", "", target)
     options = []
     for item in allowed:
@@ -226,8 +229,17 @@ def answer_waiting(q, waiting, terminal, cameras, entities, enabled):
 PANEL = Terminal(id="painel", name="Painel", entities=True, actions=True)
 
 
-def panel(question, entities, enabled, waiting):
-    """Ordem ou consulta de aparelho feita no painel. None: é uma pergunta comum, vai para o modelo."""
+# Fala que só faz sentido com o que veio antes: "agora desliga", "liga ela de novo", "ela está acesa?".
+IT = r"(?:a|o|as|os|ela|ele|elas|eles|isso|essa|esse|essa luz|esse aparelho)"
+SAME_DEVICE = re.compile(rf"^(?:{IT})?(?: ?(?:de novo|novamente|outra vez|tambem))*$")
+SAME_STATE = re.compile(rf"^(?:e |agora |mas |entao )*(?:{IT} )?(?:esta|ta|ficou|continua) (?:mesmo )?(?:ligad|desligad|aces|apagad)[ao]s?(?: agora| mesmo)?$")
+
+
+def panel(question, entities, enabled, waiting, last=""):
+    """Ordem ou consulta de aparelho feita no painel. None: é uma pergunta comum, vai para o modelo.
+
+    last é o entity_id do último aparelho citado nesta conversa.
+    """
     q = norm(question)
     if waiting and (found := answer_waiting(q, waiting, PANEL, [], entities, enabled)):
         return found
@@ -239,7 +251,17 @@ def panel(question, entities, enabled, waiting):
             return Decision("say", "Ainda não estou ligado a nenhum aparelho da casa. Cadastre um em Automação.", refused=True)
         if not enabled:
             return Decision("say", "Ligar e desligar está desativado. Ative a permissão em Assistente.", refused=True)
-        found = resolve_action(q, PANEL, entities, enabled, not m.group(1).startswith(OFF), question)
+        on = not m.group(1).startswith(OFF)
+        if SAME_DEVICE.match(spoken_target(m)):
+            same = [e for e in usable if e.entity_id == last]
+            if same:
+                return Decision("action", question=question, entity=same[0], on=on)
+            return Decision(
+                "say",
+                f"Qual aparelho? Posso controlar: {choices(usable).replace(' ou ', ' e ')}.",
+                waiting=("action", [e.entity_id for e in usable], on),
+            )
+        found = resolve_action(q, PANEL, entities, enabled, on, question)
         if found.refused:
             found.speech = f"Não encontrei esse aparelho. Posso controlar: {choices(usable).replace(' ou ', ' e ')}."
         return found
@@ -247,6 +269,8 @@ def panel(question, entities, enabled, waiting):
         if len(found) > 1:
             return Decision("say", f"Qual deles: {choices(found)}? Repita com o nome.")
         return Decision("state", entity=found[0])
+    if SAME_STATE.match(q) and (same := [e for e in entities if e.entity_id == last]):
+        return Decision("state", entity=same[0])
     return None
 
 

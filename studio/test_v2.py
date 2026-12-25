@@ -347,6 +347,15 @@ class V2(unittest.TestCase):
         for q in ("Não ligue a luz", "Não quero ligar a luz do escritório", "Como ligar a luz?", "Quanto custa ligar a luz?",
                   "Quando ligar a luz?", "Quero saber por que o céu é azul"):
             self.assertEqual(ask(q), self.net.text, q)
+        for q, text in (("Agora liga de novo", "Luz: ligado"), ("Ela está ligada?", "Luz: ligado"), ("Pode desligar.", "Luz: desligado"),
+                        ("liga ela", "Luz: ligado"), ("Desligue-a, por favor", "Luz: desligado")):
+            self.assertIn(text, ask(q), q)
+        self.assertEqual(ask("O que você acabou de fazer?"), self.net.text)
+        prompt = self.net.paths("/api/chat")[-1][2]["messages"][0]["content"]
+        self.assertIn("Luz: desligado", prompt)  # o modelo sabe o que já foi feito
+        self.assertIn("Qual aparelho?", ask("Desliga", session="outra"))  # sem contexto, pergunta
+        self.assertIn("Luz: desligado", ask("a luz", session="outra"))
+        self.assertEqual(len(services()), 14)
         self.assertIn("Posso controlar: Luz", ask("Desligue o freezer"))
         self.assertIn("Não encontrei", ask("Ligue a luz da cozinha"))
         self.assertIn("fora do meu alcance", ask("Abra o portão"))
@@ -354,7 +363,7 @@ class V2(unittest.TestCase):
         self.assertEqual(ask("Quem inventou a luz elétrica?"), self.net.text)
         self.net.text = "Ligue a luz"  # o que o modelo diz nunca aciona
         ask("O que está escrito na imagem?", image=s.synthetic())
-        self.assertEqual(len(services()), 9)
+        self.assertEqual(len(services()), 14)
 
     def test_talk_thinks_less(self):
         for model, talk, less in (("gemini-3.6-flash", True, True), ("gemini-3.6-flash", False, False), ("gemini-2.5-flash", True, False)):

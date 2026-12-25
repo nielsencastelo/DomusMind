@@ -396,6 +396,15 @@ LANGUAGE = {
 MEMORY_KEYS = 64
 
 
+def remember(key, question, text):
+    if not cfg.memory_turns:
+        return
+    memory[key] = (memory.get(key, []) + [[question[:500], text[:800]]])[-cfg.memory_turns :]
+    memory.move_to_end(key)
+    while len(memory) > MEMORY_KEYS:
+        memory.popitem(last=False)
+
+
 async def generate(c, question, image=None, device="panel", cloud=True, talk=False):
     provider = c.vision if image else c.text
     if provider == "gemini":
@@ -413,6 +422,11 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
     prompt = c.persona + f" {LANGUAGE[c.language]} Não afirme ter executado ações. "
     if device != "panel" or talk:
         prompt += "Use no máximo duas frases curtas, sem Markdown. "
+    if talk and (usable := [e for e in c.entities if e.actions]):
+        prompt += (
+            f"O painel liga e desliga: {policy.choices(usable)}. Você não aciona nada nesta resposta; se for um pedido "
+            "para acionar, peça que a pessoa repita com o verbo e o nome, como “ligue a luz”. "
+        )
     # Na conversa falada a memória continua entre perguntas com e sem imagem.
     key = (device, "talk") if talk else (device, provider, model)
     if image and talk:
@@ -486,12 +500,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
     if not text.strip():
         fail("Resposta vazia. Verifique o modelo e a modalidade.", 502)
     if (talk or not image) and c is cfg and c.memory_turns:
-        memory[key] = (memory.get(key, []) + [[question[:500], text[:800]]])[
-            -c.memory_turns :
-        ]
-        memory.move_to_end(key)
-        while len(memory) > MEMORY_KEYS:
-            memory.popitem(last=False)
+        remember(key, question, text)
     return {
         "answer": text.strip()[:4000],
         "model": model,
@@ -512,17 +521,21 @@ class Question(BaseModel):
 async def panel_device(q):
     """Liga, desliga ou consulta um aparelho cadastrado. Regras fixas: o modelo e a imagem não participam."""
     ctx = context("painel", q.session)
-    found = policy.panel(q.question, cfg.entities, cfg.allow_actions, ctx.pop("waiting", None))
+    found = policy.panel(q.question, cfg.entities, cfg.allow_actions, ctx.pop("waiting", None), ctx.get("device", ""))
     if not found:
         return None
     if found.waiting:
         ctx["waiting"] = found.waiting
     speech = found.speech
+    if found.entity:
+        ctx["device"] = found.entity.entity_id
     if found.kind == "action":
         _, speech = await switch(cfg, found.entity, found.on)
     elif found.kind == "state":
         state = await ha_state(cfg, found.entity.entity_id)
         speech = f"{found.entity.name}: {STATES.get(state, state)}."
+    if q.talk:
+        remember(("panel", "talk"), q.question, speech)
     return {"answer": speech, "model": "aparelhos", "provider": "casa"}
 
 

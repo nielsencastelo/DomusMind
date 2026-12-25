@@ -8,6 +8,7 @@ Origem: o usuário pediu, por voz, para ligar a luz da Sonoff, e o Domus não ti
 |---|---|
 | Ordens reconhecidas por regras (`policy.py:panel`), antes do modelo | O modelo e textos na imagem nunca acionam nada |
 | Aceita pedidos indiretos ("quero ligar…", "dá pra ligar…"); "não", "como" e "quando" nunca acionam | No uso real, "quero ligar a luz" não era entendido |
+| Lembra o último aparelho da conversa e conta ao modelo o que foi feito | "Agora desliga" se perdia; sem contexto, pergunta qual aparelho |
 | Exige aparelho cadastrado com ação e a permissão geral | Mesmo critério da ponte de voz |
 | Quando não há ligação, a resposta diz o que falta | Antes o modelo improvisava uma resposta |
 | Sonoff pelo Home Assistant com SonoffLAN 3.13.3, fixado por SHA-256 | Não troca firmware nem tira o aparelho da Alexa; o código só contata a eWeLink |
