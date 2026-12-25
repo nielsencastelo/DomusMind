@@ -1,4 +1,6 @@
 import { HistoryPanel } from "@/components/history";
-export default function History() {
-  return <HistoryPanel />;
+import { HistorySettings } from "@/components/history-settings";
+
+export default function HistoryPage() {
+  return <><HistoryPanel /><HistorySettings /></>;
 }

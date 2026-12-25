@@ -59,7 +59,7 @@ def test(browser, origin, api, width):
         if "/events" in url.path and mode != "real":
             assert "domus_session=" in req.all_headers().get("cookie","")
             if req.method == "POST":
-                assert req.post_data_json == FIXTURE["pergunta"]
+                assert req.post_data_json == {**FIXTURE["pergunta"], "language": "pt"}
                 return r.fulfill(json=FIXTURE["resposta"])
             args = parse_qs(url.query)
             assert args["from"] == ["2026-12-25T15:00:00.000Z"]
@@ -141,7 +141,7 @@ def test(browser, origin, api, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.get_by_text("Próxima página").click()
     expect(page.get_by_text("Nenhum evento registrado.")).to_be_visible()
-    for mode, text in [("lista_vazia_incerta","Não dá para afirmar"),("forbidden","Sem permissão"),("offline","Serviço indisponível")]:
+    for mode, text in [("lista_vazia_incerta","Não dá para afirmar"),("forbidden","Sem permissão"),("offline","A fonte de eventos está fora do ar")]:
         submit.click()
         expect(page.get_by_text(text)).to_be_visible()
     mode = "real" if LIVE else "lista"
@@ -183,7 +183,7 @@ def test(browser, origin, api, width):
 
 
 if __name__ == "__main__":
-    with process(["node","-e",SERVER],ROOT/"frontend") as web, sync_playwright() as pw:
+    with process(["node","-e",SERVER],Path(os.environ.get("DM_FRONTEND", ROOT/"frontend"))) as web, sync_playwright() as pw:
         site = next(line.strip() for line in web.stdout if line.startswith("http://"))
         cmd = ["wsl.exe","--","unshare","--user","--map-root-user","--net","bash","-c",
                "exec ~/dm11/backend/bin/python -B tests/cx/browser_api.py " + site]

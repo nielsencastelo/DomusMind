@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { API_URL, api, Camera as CameraType, CameraTestResult, LocalCamera, Room } from "@/lib/api";
 import { useI18n } from "@/hooks/useI18n";
+import { useAccess } from "@/components/access";
 
 function buildHikvisionUrl(ip: string, port: number, username: string, password: string, channel: string) {
   const user = encodeURIComponent(username.trim());
@@ -93,6 +94,8 @@ export default function VisionPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const { t } = useI18n();
+  const { user } = useAccess();
+  const admin = !user || user.role === "admin";
 
   async function load() {
     try {
@@ -236,14 +239,14 @@ export default function VisionPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button className="btn btn-secondary" onClick={() => { load(); scanLocal(); }}>
+          <button className="btn btn-secondary" onClick={() => { load(); if (admin) scanLocal(); }}>
             <RefreshCw size={16} />
             {t("vision.reload")}
           </button>
-          <button className="btn" onClick={() => setFormOpen((v) => !v)}>
+          {admin && <button className="btn" onClick={() => setFormOpen((v) => !v)}>
             <Plus size={16} />
             {t("vision.addCamera")}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -452,14 +455,14 @@ export default function VisionPage() {
                         </div>
                       </div>
                       <div className="flex shrink-0 gap-2">
-                        <button
+                        {admin && <button
                           className="btn btn-secondary px-3 py-1.5 text-xs"
                           disabled={testBusy}
                           onClick={() => testExistingCamera(cam)}
                         >
                           <Play size={13} />
                           {t("vision.test")}
-                        </button>
+                        </button>}
                         <button
                           className="btn btn-secondary px-3 py-1.5 text-xs"
                           onClick={() => setStreamModal({
@@ -470,13 +473,13 @@ export default function VisionPage() {
                           <MonitorPlay size={13} />
                           {t("vision.stream")}
                         </button>
-                        <button
+                        {admin && <button
                           className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 transition-colors"
                           disabled={deleteId === cam.id}
                           onClick={() => deleteCamera(cam.id)}
                         >
                           <Trash2 size={13} />
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   );
@@ -486,7 +489,7 @@ export default function VisionPage() {
           </div>
 
           {/* Local cameras */}
-          <div className="panel overflow-hidden">
+          {admin && <div className="panel overflow-hidden">
             <div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-3">
               <div className="flex items-center gap-2 font-semibold">
                 <Cpu size={16} />
@@ -520,7 +523,7 @@ export default function VisionPage() {
                 ))}
               </div>
             )}
-          </div>
+          </div>}
         </div>
 
         {/* Scene analysis sidebar */}

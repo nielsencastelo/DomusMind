@@ -12,8 +12,10 @@ import {
   Home, History,
   FlaskConical,
   MessageSquare,
+  Lightbulb,
   Settings,
   SlidersHorizontal,
+  UserRound,
   Zap,
 } from "lucide-react";
 import { api, type ServiceStatus } from "@/lib/api";
@@ -30,6 +32,8 @@ const items = [
   { href: "/lab",      key: "nav.lab"       as const, icon: FlaskConical },
   { href: "/devices",  key: "nav.devices"   as const, icon: CircuitBoard },
   { href: "/memory",   key: "nav.memory"    as const, icon: Database },
+  { href: "/suggestions", key: "nav.suggestions" as const, icon: Lightbulb },
+  { href: "/account", key: "nav.account" as const, icon: UserRound },
   { href: "/settings", key: "nav.settings"  as const, icon: Settings },
 ];
 
@@ -45,8 +49,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const {user} = useAccess();
   const restricted = user && user.role !== "admin";
-  const allowed = (path: string) => !restricted || !["/lab","/memory","/settings"].some(p => path.startsWith(p));
-  const navItems = items.filter(item => allowed(item.href) && (user || item.href !== "/history"));
+  const allowed = (path: string) => !restricted || !["/lab","/settings"].some(p => path.startsWith(p));
+  const navItems = items.filter(item => allowed(item.href) && (user || !["/history","/suggestions","/account"].includes(item.href)));
   const [compute, setCompute] = useState<ServiceStatus | null>(null);
   const [backendVersion, setBackendVersion] = useState<string | null>(null);
   const { t, locale } = useI18n();

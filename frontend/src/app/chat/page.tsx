@@ -1,5 +1,8 @@
 "use client";
+import Link from "next/link";
+import { Avatar } from "@/components/avatar";
 import { HistoryPanel } from "@/components/history";
+import { useAccess } from "@/components/access";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Mic, MicOff, Send, Trash2, Volume2 } from "lucide-react";
@@ -21,12 +24,16 @@ export default function ChatPage() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const [failed, setFailed] = useState(false);
   const messages = useDomusStore((state) => state.messages);
   const setSessionId = useDomusStore((state) => state.setSessionId);
   const addMessage = useDomusStore((state) => state.addMessage);
   const appendAssistantToken = useDomusStore((state) => state.appendAssistantToken);
   const setRunMeta = useDomusStore((state) => state.setRunMeta);
   const provider = useDomusStore(state => state.lastProvider);
+  const intent = useDomusStore(state => state.lastIntent);
+  const { avatar, setAvatar } = useDomusStore();
+  const { user } = useAccess();
   const clearMessages = useDomusStore((state) => state.clearMessages);
   const { t,locale } = useI18n();
   const active = useRef(true);
@@ -72,6 +79,7 @@ export default function ChatPage() {
       }
       if (payload.type === "error") {
         setBusy(false);
+        setFailed(true);
         setMeta(payload.data);
       }
     },
@@ -95,6 +103,7 @@ export default function ChatPage() {
       addMessage({ role: "assistant", content: "" });
       setInput("");
       setBusy(true);
+      setFailed(false);
       setMeta("");
       try { socket.send(clean); } catch { setBusy(false); setMeta(t("voice.offline")); }
     },
@@ -189,12 +198,19 @@ export default function ChatPage() {
     }
   }
 
+  const where = !provider ? undefined : ["historico", "memoria", "atalho"].includes(provider) ? "voice.rules" as const :
+    provider === "local" ? "voice.local" as const : ["gemini", "openai", "claude"].includes(provider) ? "voice.cloud" as const : undefined;
+  const phase = recording ? "listening" : busy || transcribing || opening || preparing ? "processing" : speaking ? "speaking" :
+    socket.error || failed || meta === t("voice.error") ? "error" : "ready";
+
   return (
     <section className="grid grid-cols-1 min-h-[calc(100vh-3rem)] gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 min-h-[34rem] flex-col border border-[var(--line)] bg-[var(--panel)]">
         <div className="border-b border-[var(--line)] px-4 py-3">
           <h1 className="text-xl font-semibold">{t("chat.title")}</h1>
-          <p role="status" className="text-sm text-[var(--muted)]">
+          <p role="status" data-phase={phase} className={`flex items-center gap-2 text-sm ${phase === "error" ? "text-[var(--bad)]" : "text-[var(--muted)]"}`}>
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: phase === "error" ? "var(--bad)" :
+              phase === "listening" ? "var(--good)" : phase === "ready" ? "var(--muted)" : "var(--accent)" }} />
             {recording ? t("voice.listening") : busy || transcribing || opening || preparing ? t("voice.processing") :
               speaking ? t("voice.speaking") : socket.error ? t("voice.offline") : meta || t("voice.ready")}
           </p>
@@ -210,6 +226,8 @@ export default function ChatPage() {
           ))}
           {messages.length === 0 && <div className="text-sm text-[var(--muted)]">{t("chat.empty")}</div>}
         </div>
+        {user && (intent === "historico" || intent === "memoria") && !busy && <p className="px-4 pb-2 text-sm">
+          <Link className="underline" href={intent === "historico" ? "/history" : "/memory"}>{t(intent === "historico" ? "chat.seeHistory" : "chat.seeMemory")}</Link></p>}
         <form onSubmit={send} className="flex gap-2 border-t border-[var(--line)] p-3">
           <input className="control min-w-0" aria-label={t("chat.placeholder")} value={input} onChange={(event) => setInput(event.target.value)} placeholder={t("chat.placeholder")} />
           <button
@@ -231,6 +249,14 @@ export default function ChatPage() {
         <h2 className="mb-3 font-semibold">{t("voice.session")}</h2>
         <p className="mb-3 text-sm">{t("voice.paths")}</p>
         {provider && <p>{t("voice.provider")} · {provider}</p>}
+        {where && <p className="mb-3 text-sm">{t(where)}</p>}
+        {user && <p className="mb-3 text-sm"><Link className="underline" href="/memory">{t("chat.fixMemory")}</Link></p>}
+        <label className="mb-3 block text-sm">{t("avatar.label")}
+          <select className="control" value={avatar} disabled={speaking} onChange={(event) => setAvatar(event.target.value as typeof avatar)}>
+            <option value="off">{t("avatar.off")}</option><option value="on">{t("avatar.on")}</option><option value="still">{t("avatar.still")}</option>
+          </select></label>
+        {avatar !== "off" && <Avatar state={phase} audio={playback.current} label={t("avatar.label")}
+          still={avatar === "still" || matchMedia("(prefers-reduced-motion: reduce)").matches} />}
         <p className="break-all text-xs text-[var(--muted)]">{sessionId}</p>
         <button className="btn btn-secondary mt-5 w-full" onClick={clearMessages}>
           <Trash2 size={16} />

@@ -53,6 +53,29 @@ async def seed(folder):
         assert next(r for r in rows if r.home == "casa").ended_at is not None
 
 
+async def seed_home():
+    """Two people, outdoor lights and a Home Assistant that refuses writes."""
+    from app.models.db_models import Device, Room
+    from app.services import facts, ha_reader
+
+    await accounts.run("criar", "Bia", password="uma senha longa", admin=False)
+    async with database.AsyncSessionLocal() as db:
+        db.add_all([
+            Room(name="quintal", devices=[Device(name="Refletor", entity_id="light.quintal", domain="light", device_type="light")]),
+            Room(name="sala", devices=[Device(name="Lustre", entity_id="light.sala", domain="light", device_type="light")]),
+        ])
+        await db.commit()
+
+    def answer(req):
+        assert req.method == "GET", "write attempted"
+        return httpx.Response(200, json=dict(state="on"))
+
+    real = httpx.AsyncClient
+    ha_reader.httpx = type("H", (), dict(AsyncClient=staticmethod(lambda **k: real(transport=httpx.MockTransport(answer), **k))))
+    settings.hass_url, settings.hass_token = "http://homeassistant:8123", "synthetic"
+    facts.embedding = AsyncMock(return_value=None)
+
+
 async def main(out, pg, folder):
     if pg:
         engine = create_async_engine(pg.url)
@@ -68,7 +91,9 @@ async def main(out, pg, folder):
     settings.allowed_origins = sys.argv[1]
     settings.cookie_secure = False
     try:
-        await accounts.run("criar", "Ana", password="uma senha longa", admin=False)
+        await accounts.run("criar", "Ana", password="uma senha longa", admin="--home" in sys.argv)
+        if "--home" in sys.argv:
+            await seed_home()
         if "--history" in sys.argv:
             await seed(folder)
         transport = httpx.ASGITransport(app=create_app())
@@ -103,7 +128,7 @@ if __name__ == "__main__":
     output = sys.stdout
     with redirect_stdout(sys.stderr), TemporaryDirectory() as folder:
         pg = None
-        if "--history" in sys.argv or "--disabled" in sys.argv:
+        if {"--history", "--disabled", "--home"} & set(sys.argv):
             from tests.pg import Postgres
             pg = Postgres()
         try:

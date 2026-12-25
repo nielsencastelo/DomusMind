@@ -54,7 +54,7 @@ export function useWebSocket({ sessionId, onEvent }: UseWebSocketOptions) {
     (message: string) => {
       setError("");
       const socket = connect();
-      const payload = JSON.stringify({ message });
+      const payload = JSON.stringify({ message, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       if (socket.readyState === WebSocket.OPEN) {
         socket.send(payload);
         return;

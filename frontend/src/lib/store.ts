@@ -12,6 +12,8 @@ type DomusState = {
   lastIntent: string;
   lastProvider: string;
   locale: Locale;
+  avatar: "off" | "on" | "still";
+  setAvatar: (avatar: DomusState["avatar"]) => void;
   setSessionId: (sessionId: string) => void;
   addMessage: (message: ChatMessage) => void;
   appendAssistantToken: (token: string) => void;
@@ -28,6 +30,8 @@ export const useDomusStore = create<DomusState>()(
       lastIntent: "",
       lastProvider: "",
       locale: "pt",
+      avatar: "off",
+      setAvatar: (avatar) => set({ avatar }),
       setSessionId: (sessionId) => set({ sessionId }),
       addMessage: (message) => set((state) => ({ messages: [...state.messages, message] })),
       appendAssistantToken: (token) =>
@@ -45,7 +49,7 @@ export const useDomusStore = create<DomusState>()(
     }),
     {
       name: "domusmind-store",
-      partialize: (state) => ({ locale: state.locale }),
+      partialize: (state) => ({ locale: state.locale, avatar: state.avatar }),
     }
   )
 );

@@ -4,8 +4,17 @@ import { FormEvent, useEffect, useState } from "react";
 import { FilePlus, RefreshCw } from "lucide-react";
 import { api, Memory } from "@/lib/api";
 import { useI18n } from "@/hooks/useI18n";
+import { FactsPanel } from "@/components/facts";
+import { useAccess } from "@/components/access";
 
 export default function MemoryPage() {
+  const { t } = useI18n();
+  const { user } = useAccess();
+  return <div className="grid min-w-0 grid-cols-1 gap-8"><h1 className="page-title">{t("memory.title")}</h1>
+    <FactsPanel />{(!user || user.role === "admin") && <Documents />}</div>;
+}
+
+function Documents() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [filename, setFilename] = useState("");
   const [content, setContent] = useState("");
@@ -47,8 +56,8 @@ export default function MemoryPage() {
       <div className="space-y-5">
         <div className="flex justify-between gap-4">
           <div>
-            <h1 className="page-title">{t("memory.title")}</h1>
-            <p className="mt-2 text-sm text-[var(--muted)]">{t("memory.subtitle")}</p>
+            <h2 className="text-xl font-semibold">{t("memory.common")}</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">{t("memory.commonHelp")}</p>
           </div>
           <button className="btn btn-secondary h-fit" onClick={load} disabled={state==="loading"} aria-label={t("history.retry")}>
             <RefreshCw size={16} />

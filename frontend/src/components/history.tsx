@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccess } from "./access";
 import { useI18n } from "@/hooks/useI18n";
 import { ApiError, request } from "@/lib/api";
+import { errorKey } from "@/lib/errors";
 import type { components } from "@/types/events.generated";
 
 type Schema = components["schemas"];
@@ -14,7 +15,7 @@ function local(hours: number) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0,16);
 }
 
-function Results({result}: {result:Result}) {
+function Results({result, refine}: {result:Result; refine:(extra:string)=>void}) {
   const {t,locale} = useI18n();
   const format = (time:string) => new Date(time).toLocaleString(locale, {dateStyle:"short", timeStyle:"medium", hourCycle:"h23"});
   const events = "items" in result ? result.items : result.evidence;
@@ -23,7 +24,10 @@ function Results({result}: {result:Result}) {
     <div role="status">
       {range && <p>{format(range.from)} – {format(range.to)}</p>}
       {"answer" in result && <p className="my-2 font-medium">{result.answer}</p>}
-      {"needs" in result && result.needs ? <p>{result.options.join(" · ")}</p> : <>
+      {"needs" in result && result.needs ? <div className="flex flex-wrap gap-2">
+        {(result.needs === "area" ? result.options : [t("history.last2h"), t("history.last24h")]).map(option =>
+          <button key={option} type="button" className="btn btn-secondary" onClick={() => refine(option.replaceAll("_", " "))}>{option.replaceAll("_", " ")}</button>)}
+      </div> : <>
         <strong>{t(result.coverage === "complete" ? "history.complete" :
           result.coverage === "partial" ? "history.partial" : "history.unknown")}</strong>
         {!events.length && <p>{t(result.coverage === "complete" ? "history.empty" : "history.uncertain")}</p>}
@@ -42,7 +46,7 @@ function Results({result}: {result:Result}) {
 }
 
 export function HistoryPanel({chat=false}: {chat?:boolean}) {
-  const {t} = useI18n();
+  const {t,locale} = useI18n();
   const {user} = useAccess();
   const [from,setFrom] = useState(() => local(2));
   const [to,setTo] = useState(() => local(0));
@@ -59,7 +63,7 @@ export function HistoryPanel({chat=false}: {chat?:boolean}) {
     setFailure(undefined);
     setBusy(false);
   }
-  async function search(cursor?:string) {
+  async function search(cursor?:string, asked = question) {
     clear();
     setBusy(true);
     const controller = new AbortController();
@@ -77,14 +81,11 @@ export function HistoryPanel({chat=false}: {chat?:boolean}) {
         params.set("limit","20");
       }
       const data = chat ? await request<Schema["EventAnswer"]>("/api/v1/events/query", {
-        method:"POST", signal, body:JSON.stringify({question:question.trim(),timezone})
+        method:"POST", signal, body:JSON.stringify({question:asked.trim(),timezone,language:locale})
       }) : await request<Schema["EventPage"]>("/api/v1/events?" + params, {signal});
       if (!signal.aborted) setResult(data);
     } catch (e) {
-      if (!signal.aborted) setFailure(e instanceof ApiError ?
-        e.status === 403 ? "access.denied" : e.code === "history_disabled" ? "history.disabled" :
-        e.status === 422 ? "history.invalid" : e.status === 501 ? "history.notReady" : "history.offline"
-        : "history.offline");
+      if (!signal.aborted) setFailure(errorKey(e, "history.invalid"));
     } finally {
       if (!signal.aborted) setBusy(false);
     }
@@ -105,7 +106,11 @@ export function HistoryPanel({chat=false}: {chat?:boolean}) {
     </form>
     {busy && <p role="status">{t("history.loading")}</p>}
     {failure && <p role="alert">{t(failure)}</p>}
-    {result && <Results result={result} />}
+    {result && <Results result={result} refine={extra => {
+      const next = `${question.trim().replace(/[?.!]+$/, "")} ${extra}?`.slice(0,400);
+      setQuestion(next);
+      void search(undefined, next);
+    }} />}
     {result && "next_cursor" in result && result.next_cursor &&
       <button className="btn btn-secondary" onClick={()=>search(result.next_cursor!)}>{t("history.next")}</button>}
   </section>;

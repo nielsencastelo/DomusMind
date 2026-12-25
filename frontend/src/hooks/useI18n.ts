@@ -7,7 +7,7 @@ import es from "@/i18n/es.json";
 
 type Locale = "pt" | "en" | "es";
 type Translations = typeof pt;
-type TranslationKey = keyof Translations;
+export type TranslationKey = keyof Translations;
 
 const dictionaries: Record<Locale, Translations> = { pt, en, es };
 
