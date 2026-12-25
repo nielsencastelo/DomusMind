@@ -10,6 +10,7 @@ celery_app = Celery(
     include=[
         "app.workers.ha_sync_worker",
         "app.workers.history_worker",
+        "app.workers.home_worker",
         "app.workers.memory_consolidation_worker",
         "app.workers.vision_worker",
     ],
@@ -34,6 +35,12 @@ celery_app.conf.update(
     task_default_queue="default",
     beat_schedule={
         **_history,
+        "check-alerts": {
+            "task": "app.workers.home_worker.check_alerts",
+            "schedule": 60.0,
+            "options": {"expires": 60.0},
+        },
+        "purge-personal-hourly": {"task": "app.workers.home_worker.purge_personal", "schedule": 3600.0},
         "sync-ha-states-every-30-seconds": {
             "task": "app.workers.ha_sync_worker.sync_ha_states",
             "schedule": 30.0,

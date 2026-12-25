@@ -84,7 +84,7 @@ class HAService:
         ok, msg = await self.call_service(domain, service, entity_id)
         if ok:
             action = "ligada" if turn_on else "desligada"
-            return True, f"Dispositivo {action} com sucesso."
+            return True, f"Luz {action}."
         return False, msg
 
     async def get_state(self, entity_id: str) -> dict[str, Any] | None:

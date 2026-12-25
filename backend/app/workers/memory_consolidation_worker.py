@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.celery import celery_app
 from app.core.database import WorkerSessionLocal
+from app.core.settings import settings
 from app.models.db_models import Conversation
 from app.repositories.memory_repo import MemoryRepository
 from app.services.llm_router import LLMRouter
@@ -17,6 +18,10 @@ def consolidate_recent_conversations() -> dict[str, int | str]:
 
 
 async def _consolidate_recent_conversations() -> dict[str, int | str]:
+    if settings.auth_required:
+        # Summaries have no owner, so with accounts they could show one person's talk to another.
+        return {"status": "skipped", "created": 0}
+
     since = datetime.now(timezone.utc) - timedelta(hours=1)
 
     async with WorkerSessionLocal() as db:
@@ -31,7 +36,10 @@ async def _consolidate_recent_conversations() -> dict[str, int | str]:
         return {"status": "ok", "created": 0}
 
     grouped: dict[str, list[Conversation]] = {}
+    private = {row.session_id for row in rows if (row.metadata_ or {}).get("facts")}
     for row in rows:
+        if row.session_id in private:
+            continue
         grouped.setdefault(row.session_id, []).append(row)
 
     router = LLMRouter()

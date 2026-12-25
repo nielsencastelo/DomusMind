@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 import tempfile
 import wave
@@ -159,42 +160,60 @@ async def chat_query(payload: ChatRequest, request: Request):
     return await _chat_response(payload, query_graph, request)
 
 
-async def _history_answer(conn, message: str, tz: str | None) -> str | None:
-    """“O que aconteceu no quintal?” responde pelo histórico, por regras. Não vai ao modelo nem fica na conversa salva."""
+async def _person(conn):
+    """Quem fala. Com o acesso desligado, a pessoa pode ter entrado mesmo assim."""
+    from app.core.auth import identify
+
+    try:
+        return await identify(conn)
+    except Exception:
+        return None
+
+
+async def _ready_answer(who, message: str, tz: str | None) -> tuple[str, str] | None:
+    """Memória e “O que aconteceu no quintal?” respondem por regras. Não vão ao modelo nem ficam na conversa salva."""
     from zoneinfo import ZoneInfo
 
-    from app.core.auth import identify
     from app.core.database import AsyncSessionLocal
     from app.core.errors import ApiError
-    from app.services import history
+    from app.services import facts, history
     from app.services.history_query import history_language
 
+    if who is None:
+        return None
+    if facts.command(message):
+        try:
+            async with AsyncSessionLocal() as db:
+                if answer := await facts.chat(db, who, message):
+                    return "memoria", answer
+        except ApiError as exc:
+            return "memoria", exc.message
+        except Exception:
+            return "memoria", "Não foi possível acessar as memórias agora. Nada foi alterado."
     lang = history_language(message)
     if not lang:
         return None
     try:
-        who = conn.state.principal if settings.auth_required else await identify(conn)
-        if who is None:
-            return None
         async with AsyncSessionLocal() as db:
             found = await history.ask(db, who, message, ZoneInfo(tz or settings.home_timezone), lang, chat=True)
-        return found and found["answer"]
+        return ("historico", found["answer"]) if found else None
     except ApiError as exc:
-        return exc.message if exc.code == "source_unavailable" else None
+        return ("historico", exc.message) if exc.code == "source_unavailable" else None
     except Exception:
         return None
 
 
 async def _chat_response(payload: ChatRequest, graph, request: Request) -> ChatResponse:
     session_id = own_session(request, payload.session_id)
-    if answer := await _history_answer(request, payload.message, payload.timezone):
-        return ChatResponse(
-            session_id=payload.session_id, intent="historico", response=answer, provider_used="historico", history=[]
-        )
+    who = await _person(request)
+    if ready := await _ready_answer(who, payload.message, payload.timezone):
+        kind, answer = ready
+        return ChatResponse(session_id=payload.session_id, intent=kind, response=answer, provider_used=kind, history=[])
     initial_state: AgentState = {
         "session_id": session_id,
         "user_input": payload.message,
         "no_memory": is_terminal(request),
+        "person": who,
         "intent": "",
         "vision_context": None,
         "search_results": None,
@@ -314,9 +333,14 @@ async def chat_ws(websocket: WebSocket, session_id: str):
             if not message:
                 continue
 
-            if answer := await _history_answer(websocket, message, data.get("timezone")):
+            who = await _person(websocket)
+            if settings.auth_required and (who is None or who.role == "terminal"):
+                await websocket.close(1008)  # the access ended while the page was open
+                return
+            if ready := await _ready_answer(who, message, data.get("timezone")):
+                kind, answer = ready
                 await websocket.send_json({"type": "token", "data": answer})
-                await websocket.send_json({"type": "done", "data": {"intent": "historico", "provider": "historico"}})
+                await websocket.send_json({"type": "done", "data": {"intent": kind, "provider": kind}})
                 continue
 
             # Run classification + context gathering (non-streaming part)
@@ -324,6 +348,7 @@ async def chat_ws(websocket: WebSocket, session_id: str):
                 "session_id": own_session(websocket, session_id),
                 "user_input": message,
                 "no_memory": False,
+                "person": who,
                 "intent": "",
                 "vision_context": None,
                 "search_results": None,
@@ -389,7 +414,9 @@ async def transcribe_file(
             tmp.write(content)
             tmp_path = tmp.name
 
+        from app.repositories.room_repo import RoomRepository
         from app.services.audio_service import AudioService
+        from app.services.vocabulary import hotwords
 
         cfg = await _audio_config(db)
         audio = AudioService(
@@ -397,7 +424,9 @@ async def transcribe_file(
             model_name=cfg.whisper_model,
             compute_type=cfg.whisper_compute_type,
         )
-        text = audio.transcribe_file(tmp_path, language=language)
+        rooms = await RoomRepository(db).get_all()
+        words = hotwords(n for r in rooms for n in (r.friendly_name or r.name, *(x.name for x in (*r.devices, *r.cameras))))
+        text = await asyncio.to_thread(audio.transcribe_file, tmp_path, language=language, hotwords=words)
         return TranscriptionResponse(ok=True, text=text)
     except HTTPException:
         raise

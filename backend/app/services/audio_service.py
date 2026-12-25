@@ -1,9 +1,15 @@
+import threading
+
 import numpy as np
 import torch
 from faster_whisper import WhisperModel
 
 from app.core.compute import torch_device
 from app.core.settings import settings
+from app.services.vocabulary import reliable
+
+_models: dict[tuple, WhisperModel] = {}  # one copy in memory, not one per question
+_loading = threading.Lock()
 
 
 class AudioService:
@@ -21,14 +27,15 @@ class AudioService:
 
     def _get_model(self) -> WhisperModel:
         if self._model is None:
-            self._model = WhisperModel(
-                self.model_name,
-                compute_type=self.compute_type,
-                device=self.device,
-            )
+            key = (self.model_name, self.compute_type, self.device)
+            with _loading:
+                if key not in _models:
+                    _models.clear()
+                    _models[key] = WhisperModel(self.model_name, compute_type=self.compute_type, device=self.device)
+                self._model = _models[key]
         return self._model
 
-    def transcribe_file(self, path: str, language: str = "pt") -> str:
+    def transcribe_file(self, path: str, language: str = "pt", hotwords: str | None = None) -> str:
         model = self._get_model()
         segments, _ = model.transcribe(
             path,
@@ -36,8 +43,9 @@ class AudioService:
             beam_size=5,
             best_of=5,
             vad_filter=True,
+            hotwords=hotwords,
         )
-        return " ".join(s.text for s in segments).strip()
+        return " ".join(s.text for s in segments if reliable(s)).strip()
 
     def transcribe_array(self, audio: np.ndarray, language: str = "pt") -> str:
         model = self._get_model()
@@ -48,7 +56,7 @@ class AudioService:
             best_of=5,
             vad_filter=True,
         )
-        return " ".join(s.text for s in segments).strip()
+        return " ".join(s.text for s in segments if reliable(s)).strip()
 
     def capture_and_transcribe(
         self,

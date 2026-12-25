@@ -32,6 +32,7 @@ from app.prompts.system_prompts import (
     SEARCH_SUMMARY_SYSTEM_PROMPT,
     VISION_RESPONSE_SYSTEM_PROMPT,
 )
+from app.core.settings import settings
 from app.core.redis import session_get, session_append
 from app.repositories.room_repo import CameraLookupError
 from app.services.llm_router import LLMRouter
@@ -71,8 +72,26 @@ def _providers_from_options(options: dict) -> list[str] | None:
 
 # ── Node helpers ───────────────────────────────────────────────────────────────
 
+async def _light_shortcut(text: str) -> tuple[str, str] | None:
+    from sqlalchemy import select
+
+    from app.agents.shortcuts import light
+    from app.core.database import AsyncSessionLocal
+    from app.models.db_models import Room
+
+    try:
+        async with AsyncSessionLocal() as db:
+            rooms = {n: s or n for n, s in await db.execute(select(Room.name, Room.friendly_name))}
+        return light(text, rooms)
+    except Exception:
+        return None
+
+
 async def _classify_intent(state: AgentState) -> AgentState:
     text = state["user_input"]
+    if found := await _light_shortcut(text):
+        state["intent"], state["shortcut"] = "luz", found
+        return state
     messages = _router.build_messages(text, system_prompt=INTENT_SYSTEM_PROMPT)
     options = await _agent_llm_options("intent")
     response, _ = await _router.ainvoke(
@@ -147,16 +166,19 @@ async def _run_ha(state: AgentState) -> AgentState:
     messages = _router.build_messages(command, system_prompt=LIGHT_PARSE_SYSTEM_PROMPT)
 
     try:
-        raw, _ = await _router.ainvoke(messages, temperature=0.0)
+        if state.get("shortcut"):
+            room_name, action = state["shortcut"]
+        else:
+            raw, _ = await _router.ainvoke(messages, temperature=0.0)
 
-        raw = raw.strip()
-        if not raw.startswith("{"):
-            match = re.search(r"\{.*\}", raw, re.DOTALL)
-            raw = match.group(0) if match else "{}"
+            raw = raw.strip()
+            if not raw.startswith("{"):
+                match = re.search(r"\{.*\}", raw, re.DOTALL)
+                raw = match.group(0) if match else "{}"
 
-        parsed = json.loads(raw)
-        room_name = str(parsed.get("room", "")).strip().lower()
-        action = str(parsed.get("action", "unknown")).strip().lower()
+            parsed = json.loads(raw)
+            room_name = str(parsed.get("room", "")).strip().lower()
+            action = str(parsed.get("action", "unknown")).strip().lower()
 
         if not room_name or action not in {"on", "off"}:
             state["ha_result"] = "Não consegui identificar o cômodo ou a ação."
@@ -177,6 +199,9 @@ async def _run_ha(state: AgentState) -> AgentState:
     except Exception as exc:
         state["ha_result"] = f"Erro ao controlar dispositivo: {exc}"
 
+    if state.get("shortcut"):
+        # A known command needs no model, so it works offline and says exactly what happened.
+        state["final_response"], state["provider_used"] = state["ha_result"], "atalho"
     return state
 
 
@@ -200,13 +225,30 @@ async def _fetch_memory(state: AgentState) -> AgentState:
         if embedding:
             async with AsyncSessionLocal() as db:
                 repo = MemoryRepository(db)
-                chunks = await repo.combined_search(embedding, limit=4)
+                chunks = await repo.combined_search(embedding, limit=4, ownerless=not settings.auth_required)
             if chunks:
                 state["memory_context"] = rag.format_context(chunks)
     except Exception:
         pass  # memory is best-effort
 
     return state
+
+
+async def _personal_facts(state: AgentState) -> str:
+    """What this person asked to remember. Call only when the answer stays inside the home."""
+    who = state.get("person")
+    if not who or state.get("no_memory"):
+        return ""
+    try:
+        from app.core.database import AsyncSessionLocal
+        from app.services import facts
+
+        async with AsyncSessionLocal() as db:
+            found = await facts.for_prompt(db, who, state["user_input"])
+        state["facts"] = [(f.id, f.version) for f in found]
+        return facts.prompt(found) if found else ""
+    except Exception:
+        return ""
 
 
 async def _generate_response(state: AgentState) -> AgentState:
@@ -236,11 +278,16 @@ async def _generate_response(state: AgentState) -> AgentState:
     if memory_context:
         system = f"{system}\n\n{memory_context}"
 
+    options = await _agent_llm_options(intent if intent != "outro" else "geral")
     history = state.get("short_term_history", [])
+    if await _router.stays_home(_providers_from_options(options), options.get("model")):
+        if personal := await _personal_facts(state):
+            system = f"{system}\n\n{personal}"
+    else:
+        history = [h for h in history if not h.get("facts")]
     messages = _router.build_messages(user_msg, system_prompt=system, history=history)
 
     try:
-        options = await _agent_llm_options(intent if intent != "outro" else "geral")
         response, provider = await _router.ainvoke(
             messages,
             providers=_providers_from_options(options),
@@ -262,6 +309,17 @@ async def _persist_conversation(state: AgentState) -> AgentState:
     session_id = state["session_id"]
     user_input = state["user_input"]
     response = state.get("final_response", "")
+
+    if state.get("facts") or any(h.get("facts") for h in state.get("short_term_history", [])):
+        try:
+            from app.core.database import AsyncSessionLocal
+            from app.services import facts
+
+            async with AsyncSessionLocal() as db:
+                await facts.save_turn(db, state)
+        except Exception:
+            pass
+        return state
 
     try:
         await session_append(session_id, "user", user_input)
@@ -313,7 +371,11 @@ def build_graph(*, query_only: bool = False):
             lambda state: "persist_conversation" if state.get("final_response") else "fetch_memory",
             ["persist_conversation", "fetch_memory"],
         )
-        graph.add_edge("run_ha", "fetch_memory")
+        graph.add_conditional_edges(
+            "run_ha",
+            lambda state: "persist_conversation" if state.get("final_response") else "fetch_memory",
+            ["persist_conversation", "fetch_memory"],
+        )
     graph.add_node("fetch_memory", _fetch_memory)
     graph.add_node("generate_response", _generate_response)
     graph.add_node("persist_conversation", _persist_conversation)

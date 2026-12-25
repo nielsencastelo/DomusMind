@@ -38,11 +38,14 @@ class MemoryRepository:
         embedding: list[float],
         limit: int = 5,
         threshold: float = 0.7,
+        ownerless: bool = True,
     ) -> list[Memory]:
         """Cosine similarity search via pgvector."""
+        query = select(Memory).where(Memory.embedding.isnot(None))
+        if not ownerless:
+            query = query.where(Memory.source != "conversation")
         result = await self.db.execute(
-            select(Memory)
-            .where(Memory.embedding.isnot(None))
+            query
             .order_by(Memory.embedding.cosine_distance(embedding))
             .limit(limit)
         )
@@ -105,10 +108,10 @@ class MemoryRepository:
         return list(result.scalars().all())
 
     async def combined_search(
-        self, embedding: list[float], limit: int = 5
+        self, embedding: list[float], limit: int = 5, ownerless: bool = True
     ) -> list[str]:
-        """Search memories + documents, return list of content strings."""
-        memories = await self.similarity_search(embedding, limit=limit)
+        """Search memories + documents. ownerless=False leaves out summaries of conversations, which have no owner."""
+        memories = await self.similarity_search(embedding, limit=limit, ownerless=ownerless)
         docs = await self.document_similarity_search(embedding, limit=limit)
         results = [m.content for m in memories] + [d.content for d in docs]
         return results[:limit]

@@ -25,7 +25,7 @@ class Migration(unittest.TestCase):
         asyncio.run(self.use())
         self.alembic("downgrade", "003")
         self.assertIn("sala", self.pg.psql("select name from rooms;"))
-        self.assertIn("(0 rows)", self.pg.psql("select 1 from pg_tables where tablename in ('users', 'auth_tokens', 'events', 'history_settings', 'event_coverage', 'event_sources');"))
+        self.assertIn("(0 rows)", self.pg.psql("select 1 from pg_tables where tablename in ('users', 'auth_tokens', 'events', 'history_settings', 'event_coverage', 'event_sources', 'facts', 'proposals', 'alert_settings', 'alerts', 'device_observations');"))
         self.alembic("upgrade", "head")
         self.assertIn('"a": 1', self.pg.psql("select value from system_config;"))
 

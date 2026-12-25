@@ -1,11 +1,16 @@
 from typing import TypedDict
 
+from app.core.auth import Principal
 
-class AgentState(TypedDict):
+
+class AgentState(TypedDict, total=False):
     # Input
     session_id: str
     user_input: str
     no_memory: bool  # shared terminals never receive stored memories
+    person: Principal | None  # who is signed in, if anyone
+    facts: list[tuple]  # (id, version) of the personal facts shown to the model
+    shortcut: tuple[str, str] | None  # (room, on|off) read by fixed rules
 
     # Routing
     intent: str  # visao | pesquisa | luz | sair | outro

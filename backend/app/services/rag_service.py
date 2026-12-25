@@ -81,6 +81,18 @@ class RAGService:
         except Exception:
             return None
 
+    async def embed_local(self, text: str) -> list[float] | None:
+        """Strictly local: never Google, and only an Ollama inside the home network."""
+        from app.services.event_sources import local_url
+
+        if not local_url(settings.ollama_base_url):
+            return None
+        cfg = await self._embedding_config()
+        model = str(cfg.get("model") or "") if cfg.get("provider") != "google" else ""
+        if model.endswith("cloud"):
+            return None
+        return await self._get_ollama_embedder(model or "nomic-embed-text").aembed_query(text)
+
     async def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Embed multiple texts (for batch indexing)."""
         results = []

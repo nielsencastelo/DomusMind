@@ -149,6 +149,16 @@ class LLMRouter:
 
         raise RuntimeError(f"Nenhum provider respondeu. Ultimo erro: {last_error}")
 
+    async def stays_home(self, providers: Iterable[str] | None = None, model_override: str | None = None) -> bool:
+        """True only if every provider that could answer is an Ollama inside the home network."""
+        from app.services.event_sources import local_url
+
+        chain = list(providers) if providers else self.default_chain
+        config = (await self._runtime_config()).get("local", {})
+        model = model_override or self._config_value(config, "default_model", settings.local_model)
+        url = self._config_value(config, "base_url", settings.ollama_base_url)
+        return bool(chain) and set(chain) == {"local"} and local_url(url) and not model.endswith("cloud")
+
     async def astream(
         self,
         messages: list[BaseMessage],

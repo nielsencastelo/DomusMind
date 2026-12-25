@@ -22,8 +22,8 @@ else:
     from app.main import app
 
     spec = app.openapi()
-    spec["info"]["title"] = "DomusMind Platform · acesso e eventos"
-    keep = ("/api/v1/auth", "/api/v1/events", "/api/v1/integrations")
+    spec["info"]["title"] = "DomusMind Platform · acesso, eventos, memória, sugestões e avisos"
+    keep = ("/api/v1/auth", "/api/v1/events", "/api/v1/integrations", "/api/v1/facts", "/api/v1/proposals", "/api/v1/alerts")
     spec["paths"] = {p: v for p, v in spec["paths"].items() if p.startswith(keep)}
     used, todo = set(), [json.dumps(spec["paths"])]
     schemas = spec["components"]["schemas"]

@@ -32,14 +32,15 @@ async def session_get(session_id: str) -> list[dict]:
     return json.loads(raw)
 
 
-async def session_append(session_id: str, role: str, content: str) -> None:
+async def session_append(session_id: str, role: str, content: str, facts: list[str] | None = None) -> None:
+    """facts: memories this text may repeat ("id:version"), so it never goes to an outside model."""
     r = await get_redis()
     key = f"session:{session_id}"
     history: list[dict] = []
     raw = await r.get(key)
     if raw:
         history = json.loads(raw)
-    history.append({"role": role, "content": content})
+    history.append({"role": role, "content": content, **({"facts": facts} if facts else {})})
     # keep last 20 messages only
     history = history[-20:]
     await r.setex(key, settings.redis_session_ttl, json.dumps(history))

@@ -106,7 +106,10 @@ class Auth(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(allowed["bia"], allowed["echo"] | {
             ("POST", "/chat"), ("POST", "/chat/transcribe-file"), ("POST", "/chat/speech"), ("POST", "/chat/speech-audio"),
             ("POST", "/devices/light"), ("GET", "/devices/rooms"), ("GET", "/devices/cameras"),
-            ("GET", "/auth/sessions"), ("DELETE", f"/auth/sessions/{zero}")})
+            ("GET", "/auth/sessions"), ("DELETE", f"/auth/sessions/{zero}"),
+            ("GET", "/facts"), ("POST", "/facts"), ("DELETE", "/facts"), ("PUT", f"/facts/{zero}"), ("DELETE", f"/facts/{zero}"),
+            ("GET", "/alerts"), ("DELETE", "/alerts"), ("GET", "/alerts/settings"), ("PUT", "/alerts/settings"),
+            ("POST", "/alerts/preview"), ("POST", f"/alerts/{zero}/seen")})
         from app.core.auth import level
         self.assertEqual(level("GET", "/api/v1/rota/nova"), "admin")
         self.assertEqual(level("GET", "/api/v1/vision/stream/default"), "member")
@@ -287,7 +290,7 @@ class Auth(unittest.IsolatedAsyncioTestCase):
         Integration.model_validate(d["integracoes"][0])
         spec = json.loads((folder / "eventos.openapi.json").read_text(encoding="utf8"))
         live = self.app.openapi()["paths"]
-        self.assertEqual(set(spec["paths"]), {p for p in live if re.match("/api/v1/(auth|events|integrations)", p)})
+        self.assertEqual(set(spec["paths"]), {p for p in live if re.match("/api/v1/(auth|events|integrations|facts|proposals|alerts)", p)})
 
 
 if __name__ == "__main__":

@@ -18,3 +18,5 @@ duckduckgo-search>=6
 # Real PostgreSQL with pgvector in a temporary folder, for the migration test (Linux, Python 3.9-3.12).
 pgserver>=0.1.4; sys_platform == "linux"
 alembic>=1.13
+# Only to import the workers; no broker is contacted.
+celery>=5.4

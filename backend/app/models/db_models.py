@@ -239,3 +239,90 @@ class EventSourceState(Base):
     last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     message: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+
+
+class Fact(Base):
+    """O que uma pessoa pediu para lembrar. Pessoal: só quem criou lê, nem o administrador."""
+
+    __tablename__ = "facts"
+    __table_args__ = (Index("ix_facts_home_scope", "home", "scope"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    home: Mapped[str] = mapped_column(String(50), nullable=False)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    scope: Mapped[str] = mapped_column(String(20), nullable=False, default="personal")  # personal | shared
+    content: Mapped[str] = mapped_column(String(500), nullable=False)
+    origin: Mapped[str] = mapped_column(String(20), nullable=False)  # chat | panel
+    evidence: Mapped[str | None] = mapped_column(String(600))  # a frase dita, quando veio da conversa
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    valid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # depois disso não é usada
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # depois disso é apagada
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(768))
+
+
+class Proposal(Base):
+    """Sugestão de automação. Aprovar registra a decisão; nada aqui aciona aparelho."""
+
+    __tablename__ = "proposals"
+    __table_args__ = (UniqueConstraint("home", "key", name="uq_proposals_key"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    home: Mapped[str] = mapped_column(String(50), nullable=False)
+    key: Mapped[str] = mapped_column(String(100), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    rule: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class AlertSetting(Base):
+    """Preferências de uma pessoa. Sem linha ou com enabled=false, nada é observado para ela."""
+
+    __tablename__ = "alert_settings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    home: Mapped[str] = mapped_column(String(50), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    light_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=4)
+    person_seen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    quiet_start: Mapped[str] = mapped_column(String(5), nullable=False, default="22:00")
+    quiet_end: Mapped[str] = mapped_column(String(5), nullable=False, default="07:00")
+    max_per_day: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Alert(Base):
+    """Aviso mostrado só no painel. A chave impede repetir a mesma ocorrência."""
+
+    __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_alerts_key"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    key: Mapped[str] = mapped_column(String(300), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)  # light_on | person_seen
+    message: Mapped[str] = mapped_column(String(300), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeviceObservation(Base):
+    """Estado de um aparelho visto em leituras seguidas. Uma lacuna recomeça a contagem."""
+
+    __tablename__ = "device_observations"
+
+    entity_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    state: Mapped[str] = mapped_column(String(50), nullable=False)
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
