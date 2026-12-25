@@ -34,7 +34,7 @@ conta no Home Assistant.
 
 | Diga ou digite na Central | Resultado |
 |---|---|
-| "Ligue a luz do escritório" | liga e confirma o estado |
+| "Ligue a luz do escritório" ou "Quero ligar a luz do escritório" | liga e confirma o estado |
 | "Apague a luz" | desliga |
 | "A luz está ligada?" | consulta |
 

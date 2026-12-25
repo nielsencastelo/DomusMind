@@ -52,11 +52,13 @@ SAME = re.compile(
     r"\b(?:mesma|ultima|essa|nessa|dessa|nesta|desta|naquela) (?:foto|imagem)\b|\b(?:foto|imagem) anterior\b"
 )
 POLITE = (
-    r"^(?:por favor |oi |ola |ei |domus |voce |pode |consegue |poderia |eu |quero que |gostaria que |agora )*"
+    # Só palavras de pedido. "Não", "como", "quanto" e "quando" ficam de fora: não são ordens.
+    r"^(?:(?:por favor|oi|ola|ei|domus|voce|vc|pode|podia|poderia|consegue|eu|quero|queria|gostaria|preciso|precisava"
+    r"|vamos|vai|que|de|da pra|da para|tem como|agora|entao|ai|e|bom dia|boa tarde|boa noite|pra mim|para mim) )*"
 )
 SWITCH = re.compile(
-    POLITE + r"(ligue|liga|ligar|acenda|acende|acender|ative|ativar"
-    r"|desligue|desliga|desligar|apague|apaga|apagar|desative|desativar)\b(.*)"
+    POLITE + r"(ligue|liga|ligar|acenda|acende|acender|ative|ativar|ligasse|acendesse"
+    r"|desligue|desliga|desligar|apague|apaga|apagar|desative|desativar|desligasse|apagasse)\b(.*)"
 )
 OFF = ("desl", "apag", "desat")
 FORBIDDEN = re.compile(
@@ -174,14 +176,16 @@ def resolve_action(q, terminal, entities, enabled, on, question):
     # Aceita apenas um alvo completo. Citar o cômodo de uma luz não autoriza
     # ligar um aparelho diferente, nem executar parte de um comando composto.
     target = SWITCH.match(q).group(2).strip()
-    target = re.sub(r"(?: (?:por favor|pra mim|para mim|agora|ai|domus))+$", "", target)
-    target = re.sub(r"^(?:a|o) ", "", target)
+    target = re.sub(r"(?: (?:por favor|pra mim|para mim|agora|ai|aqui|domus|obrigado|obrigada))+$", "", " " + target)
+    target = re.sub(r"\b(?:pra mim|para mim|por favor|aqui|ai|meu|minha)\b", " ", target)
+    target = " ".join(target.split())
+    target = re.sub(r"^(?:a|o|as|os) ", "", target)
     options = []
     for item in allowed:
         name, room = norm(item.name), norm(item.room)
         names = {name}
         if item.entity_id.startswith("light.") or "luz" in name.split():
-            names.update(("luz", "lampada"))
+            names.update(("luz", "luzes", "lampada"))
         if room:
             names.update(f"{n}{prep}{room}" for n in tuple(names) for prep in (" ", " da ", " do ", " na ", " no "))
         if target and target in names:

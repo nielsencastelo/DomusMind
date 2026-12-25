@@ -337,11 +337,16 @@ class V2(unittest.TestCase):
         self.set(ha_token="h", entities=[luz, so_ver])
         self.assertIn("desativado", ask("Ligue a luz"))
         self.set(ha_token="h", entities=[luz, so_ver], allow_actions=True)
-        for q in ("Domus, você pode ligar a luz do escritório pra mim, por favor?", "Acende a luz.", "liga a luz escritório"):
+        for q in ("Domus, você pode ligar a luz do escritório pra mim, por favor?", "Acende a luz.", "liga a luz escritório",
+                  "Quero ligar a luz do escritório", "Eu quero que você ligue a luz do meu escritório.", "Domus, eu queria acender a luz",
+                  "Dá pra ligar pra mim a luz aqui do escritório?", "Gostaria de ligar a luz do escritório agora, por favor"):
             self.net.states.clear()
             self.assertIn("Luz: ligado", ask(q, image=s.synthetic()), q)
-        self.assertIn("Luz: desligado", ask("Apaga a luz"))
-        self.assertEqual(len(services()), 4)
+        self.assertIn("Luz: desligado", ask("Quero apagar a luz"))
+        self.assertEqual(len(services()), 9)
+        for q in ("Não ligue a luz", "Não quero ligar a luz do escritório", "Como ligar a luz?", "Quanto custa ligar a luz?",
+                  "Quando ligar a luz?", "Quero saber por que o céu é azul"):
+            self.assertEqual(ask(q), self.net.text, q)
         self.assertIn("Posso controlar: Luz", ask("Desligue o freezer"))
         self.assertIn("Não encontrei", ask("Ligue a luz da cozinha"))
         self.assertIn("fora do meu alcance", ask("Abra o portão"))
@@ -349,7 +354,7 @@ class V2(unittest.TestCase):
         self.assertEqual(ask("Quem inventou a luz elétrica?"), self.net.text)
         self.net.text = "Ligue a luz"  # o que o modelo diz nunca aciona
         ask("O que está escrito na imagem?", image=s.synthetic())
-        self.assertEqual(len(services()), 4)
+        self.assertEqual(len(services()), 9)
 
     def test_talk_thinks_less(self):
         for model, talk, less in (("gemini-3.6-flash", True, True), ("gemini-3.6-flash", False, False), ("gemini-2.5-flash", True, False)):
