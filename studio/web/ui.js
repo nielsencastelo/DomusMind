@@ -122,6 +122,7 @@ task(
     render(await api("/registry"));
     firstUse();
     start();
+    meetPanel.open().catch((err) => notice(err.message));
   },
   "onsubmit",
 );
@@ -295,6 +296,7 @@ async function webcam() {
   if (!navigator.mediaDevices)
     throw Error("Abra em localhost ou HTTPS para acessar a webcam.");
   const id = el("devices").value;
+  meetPanel.stop();
   reset();
   const view = facePanel.revision();
   const media = await navigator.mediaDevices.getUserMedia({
@@ -694,7 +696,7 @@ async function talkLoop(id) {
   const on = () => talking === id,
     state = (s) => on() && ((el("talkState").textContent = s), (el("talkBox").dataset.on = s));
   state("Falando…");
-  await say(t("Oi! Eu sou o Domus. Pode falar.", config.language));
+  const greeted = new Set(await meetPanel.opening(on));
   let errors = 0;
   while (on()) {
     state("Ouvindo… pode falar");
@@ -713,7 +715,13 @@ async function talkLoop(id) {
         break;
       }
       state("Pensando…");
-      const r = await api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, session, ...heardAs(heard) });
+      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, session, ...heardAs(heard) });
+      asking.catch(() => {}); // o erro aparece no await abaixo
+      if (heard.person && !greeted.has(heard.person.name)) {
+        greeted.add(heard.person.name);
+        await meetPanel.voice(heard.person.name);
+      }
+      const r = await asking;
       if (!on()) return;
       facePanel.reply(r);
       state("Falando…");
@@ -731,6 +739,7 @@ async function talkLoop(id) {
 }
 el("talkGo").onclick = async () => {
   if (talking) return talkEnd();
+  meetPanel.stop();
   const id = (talking = Date.now());
   el("talkGo").textContent = "Encerrar conversa";
   try {
@@ -974,6 +983,8 @@ for (const b of document.querySelectorAll("[data-go]"))
     for (const m of document.querySelectorAll(".screen")) m.hidden = m.dataset.view !== b.dataset.go;
     facePanel.leave();
     voicePanel.leave();
+    meetPanel.stop();
+    if (b.dataset.go === "desk") meetPanel.refresh().catch((err) => notice(err.message));
     if (b.dataset.go !== "desk") talkEnd(), reset(), refresh();
     if (b.dataset.go === "vision") facePanel.enter();
     if (b.dataset.go === "assistant") voicePanel.enter();

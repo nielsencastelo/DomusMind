@@ -24,6 +24,7 @@ const voicePanel = (() => {
   }
   function leave() {
     discard();
+    comeBack = false;
     data = null;
     $("List").replaceChildren();
     $("Settings").hidden = $("Retry").hidden = true;
@@ -140,7 +141,11 @@ const voicePanel = (() => {
       listening = false;
     }
   }
-  const enter = () => change("/speakers");
+  let entered, comeBack = false;
+  const enter = () => entered = change("/speakers");
+  const saved = () => {
+    if (comeBack && data && form.hidden) go("desk");
+  };
   $("Retry").onclick = enter;
   $("On").onchange = $("Cloud").onchange = () => {
     const enabled = $("On").checked;
@@ -151,6 +156,7 @@ const voicePanel = (() => {
   };
   $("Add").onclick = () => begin();
   $("Cancel").onclick = () => {
+    comeBack = false;
     draw(data);
     $("Title").focus();
   };
@@ -175,8 +181,21 @@ const voicePanel = (() => {
   form.onsubmit = event => {
     event.preventDefault();
     if (!consent.checked || samples.length < data.min_samples) return;
-    change("/speakers/people", {name: $("Name").value.trim(), audios: samples, consent: consent.checked, person_id: editingId});
+    change("/speakers/people", {name: $("Name").value.trim(), audios: samples, consent: consent.checked, person_id: editingId}).then(saved);
   };
   window.addEventListener("pagehide", leave);
-  return {enter, leave};
+  return {
+    enter, leave,
+    // Botão da Central: liga o recurso, abre o cadastro e, ao salvar, volta para lá.
+    async add() {
+      go("assistant");
+      await entered;
+      if (!data?.available || data.broken) return;
+      if (!data.enabled) await change("/speakers/settings", {enabled: true, cloud_name: false});
+      if (!data?.enabled || $("Add").disabled) return;
+      begin();
+      comeBack = true;
+      form.scrollIntoView({block: "center"});
+    },
+  };
 })();

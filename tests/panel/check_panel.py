@@ -164,6 +164,82 @@ def check_faces(page, name):
     check(not s.book.enabled, f"{name}: apagar todos desliga o recurso")
 
 
+def check_meet(page, name, dictation):
+    engine.queue = []
+    page.click("[data-go=desk]")
+    wait(page, "!meetBox.hidden && meetNow.disabled")
+    check(not page.is_checked("#meetAuto"), f"{name}: cumprimento automático desligado de fábrica")
+    page.click("#meetSteps button:has-text('Cadastrar meu rosto')")
+    wait(page, "!faceForm.hidden && faceOn.checked")
+    check(not page.is_checked("#faceConsent"), f"{name}: atalho do rosto abre o cadastro, sem autorização marcada")
+    page.fill("#faceName", "Ana")
+    page.check("#faceConsent")
+    page.click("#faceStart")
+    wait(page, "faceVideo.videoWidth > 0")
+    engine.queue = [[face(vec(ANA))] for _ in range(40)]
+    for n in range(1, 4):
+        page.click("#faceSnap")
+        wait(page, f"faceCount.textContent.startsWith('{n} /')")
+    page.click("#faceSave")
+    wait(page, "!desk.hidden && meetSteps.textContent.includes('Cadastrados: Ana') && !meetNow.disabled")
+    before = len(net.calls)
+    page.evaluate("""() => { window.said = []; const real = speechSynthesis.speak.bind(speechSynthesis);
+      speechSynthesis.speak = (x) => { said.push(x.text); real(x); }; }""")
+    page.click("#meetNow")
+    wait(page, "/^(Bom dia|Boa tarde|Boa noite), Ana!$/.test(meetStatus.textContent) && meetNow.textContent === 'Me reconheça agora'", 20)
+    check(len(net.calls) == before, f"{name}: saudação pelo rosto, com o nome, sem sair do computador")
+    page.screenshot(path=str(out / f"{name}-saudacao.png"), full_page=True)
+    engine.queue = [[] for _ in range(9)]
+    page.click("#meetNow")
+    wait(page, "meetStatus.textContent.includes('Não reconheci')", 20)
+    check(True, f"{name}: sem rosto, não inventa nome")
+    engine.queue = [[face(vec(ANA))] for _ in range(9)]
+    page.check("#meetAuto")
+    page.reload()
+    page.fill("#token", s.ADMIN)
+    page.click("#auth button")
+    wait(page, "meetStatus.textContent.endsWith(', Ana!')", 20)
+    check(page.evaluate("!JSON.stringify(localStorage).includes('Ana')"), f"{name}: cumprimenta ao abrir, sem guardar o nome no navegador")
+    page.uncheck("#meetAuto")
+    engine.queue = [[] for _ in range(9)]
+    page.click("#meetSteps button:has-text('Cadastrar minha voz')")
+    wait(page, "!voiceForm.hidden")
+    page.fill("#voiceName", "Bia")
+    page.check("#voiceConsent")
+    for n in (1, 2, 3):
+        page.click("#voiceRecord")
+        wait(page, f"voiceCount.textContent.startsWith('{n} /') && !voiceRecord.disabled", 20)
+    page.click("#voiceSave")
+    wait(page, "!desk.hidden && meetSteps.textContent.includes('Cadastrados: Bia')")
+    page.click("#meetNow")
+    wait(page, "meetStatus.textContent.endsWith(', Bia!')", 30)
+    check(True, f"{name}: sem rosto conhecido, reconhece e cumprimenta pela voz")
+    engine.queue = [[] for _ in range(9)]
+    page.click("#meetNow")
+    page.click("[data-go=help]")
+    page.wait_for_timeout(500)
+    check(page.evaluate("mic === null && meetNow.textContent === 'Me reconheça agora'"), f"{name}: sair da Central interrompe o reconhecimento")
+    # Conversa falada: cumprimenta pelo rosto ao abrir e, quando outra pessoa fala, pela voz.
+    before = s.cfg
+    s.cfg = k.config(**{**before.model_dump(), "speech": "gemini", "gemini": "g" * 30, "text": "gemini", "vision": "gemini", "allow_cloud": True, "strict_local": False})
+    page.click("[data-go=desk]")
+    page.evaluate("async () => apply(await api('/settings'))")
+    engine.queue = [[face(vec(ANA))] for _ in range(60)]
+    dictation.append("Qual é a capital da França?")
+    spoken.clear()
+    page.click("#talkGo")
+    wait(page, "feed.textContent.includes(', Ana! Pode falar.')", 20)
+    wait(page, "feed.textContent.includes(', Bia!')", 40)
+    wait(page, "talkState.textContent.includes('encerrada')", 60)
+    check(not any(n in " ".join(spoken) for n in ("Ana", "Bia")) and "Vejo uma caixa." in spoken,
+          f"{name}: conversa cumprimenta pelo rosto e pela voz, sem mandar os nomes ao Google")
+    page.click("#stop")
+    s.cfg = before
+    page.evaluate("async () => apply(await api('/settings'))")
+    engine.queue = []
+    s.book.wipe(), s.voices.wipe()
+
+
 def check_output(page, name):
     page.click("[data-go=desk]")
     page.click("#outputTest")
@@ -356,6 +432,7 @@ with sync_playwright() as p:
                 page.screenshot(path=str(out / f"{name}-{view}-{language}.png"), full_page=True)
             check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
         check_faces(page, name)
+        check_meet(page, name, dictation)
         check_output(page, name)
         check_voices(page, name, dictation)
         check(not errors, f"{name}: sem erro no console {errors[:3]}")

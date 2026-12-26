@@ -21,6 +21,7 @@ const facePanel = (() => {
   }
   function leave() {
     discard();
+    comeBack = false;
     data = null;
     $("List").replaceChildren();
     $("Settings").hidden = $("Retry").hidden = true;
@@ -127,7 +128,11 @@ const facePanel = (() => {
       draw(result);
     });
   }
-  const enter = () => change("/faces");
+  let entered, comeBack = false;
+  const enter = () => entered = change("/faces");
+  const saved = () => {
+    if (comeBack && data && form.hidden) go("desk");
+  };
   $("Retry").onclick = enter;
   $("On").onchange = $("Cloud").onchange = () => {
     const enabled = $("On").checked, cloud_name = enabled && $("Cloud").checked;
@@ -138,6 +143,7 @@ const facePanel = (() => {
   };
   $("Add").onclick = () => begin();
   $("Cancel").onclick = () => {
+    comeBack = false;
     draw(data);
     $("Title").focus();
   };
@@ -177,11 +183,22 @@ const facePanel = (() => {
     if (!consent.checked || samples.length < data.min_samples) return;
     $("Cancel").disabled = consent.disabled = true;
     change("/faces/people", {name: $("Name").value.trim(), images: samples, consent: consent.checked, person_id: editingId})
-      .finally(() => { $("Cancel").disabled = consent.disabled = false; });
+      .finally(() => { $("Cancel").disabled = consent.disabled = false; }).then(saved);
   };
   window.addEventListener("pagehide", leave);
   return {
     enter, leave, revision: () => version,
+    // Botão da Central: liga o recurso, abre o cadastro e, ao salvar, volta para lá.
+    async add() {
+      go("vision");
+      await entered;
+      if (!data?.available || data.broken) return;
+      if (!data.enabled) await change("/faces/settings", {enabled: true, cloud_name: false});
+      if (!data?.enabled || $("Add").disabled) return;
+      begin();
+      comeBack = true;
+      form.scrollIntoView({block: "center"});
+    },
     reply(r) {
       const label = r.person ? " · " + t("Parece ser") + " " + r.person.name : "";
       bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);

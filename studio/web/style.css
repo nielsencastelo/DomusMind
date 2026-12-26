@@ -531,7 +531,7 @@ td {
 #firstUse a {
   color: #5eead4;
 }
-#start {
+#start, #meetBox {
   margin-bottom: 22px;
 }
 
@@ -541,3 +541,7 @@ td {
 #faces .buttons, #voices .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .8rem; }
 #faceVideo { width: min(100%, 32rem); border-radius: .6rem; }
 #faceList article, #voiceList article { padding-block: .6rem; border-top: 1px solid currentColor; }
+#meetBox { overflow-wrap: anywhere; }
+#meetBox .check { display: flex; align-items: center; gap: .6rem; margin-block: .8rem; }
+#meetBox input[type=checkbox] { width: auto; flex: none; }
+#meetStatus:not(:empty) { font-size: 1.2rem; }

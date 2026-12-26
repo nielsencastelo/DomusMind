@@ -58,6 +58,14 @@
           <button class="accent" id="geminiSave">Testar e usar</button>
         </form>
       </div>
+      <section id="meetBox" aria-labelledby="meetTitle" hidden>
+        <h2 id="meetTitle">Domus, sou eu!</h2>
+        <p>Cadastre seu rosto e sua voz para o Domus cumprimentar você pelo nome. Tudo fica neste computador. Pode errar, e nunca libera acesso.</p>
+        <div id="meetSteps" class="cards"></div>
+        <div class="buttons"><button id="meetNow" class="accent" disabled>Me reconheça agora</button></div>
+        <label class="check"><input id="meetAuto" type="checkbox" />Reconhecer e cumprimentar ao abrir o painel. Liga a webcam por alguns segundos e, se preciso, o microfone.</label>
+        <p id="meetStatus" role="status"></p>
+      </section>
       <section id="start" hidden>
         <div class="line"><h2>Primeiros passos</h2><button id="startHide">Já sei usar</button></div>
         <div id="startSteps" class="cards"></div>
@@ -399,5 +407,6 @@
     <script src="/assets/ui.js"></script>
     <script src="/assets/faces.js"></script>
     <script src="/assets/speakers.js"></script>
+    <script src="/assets/meet.js"></script>
   </body>
 </html>
