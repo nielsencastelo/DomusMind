@@ -44,6 +44,7 @@ const facePanel = (() => {
     $("Name").value = person?.name || "";
     $("Settings").hidden = true;
     form.hidden = false;
+    $("Sent").hidden = !data.cloud_name;
     progress();
     $("Name").focus();
   }
@@ -204,7 +205,7 @@ const facePanel = (() => {
       bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
     },
     speak(r) {
-      if (!r.private && !["rostos", "vozes"].includes(r.model)) return say(r.answer);
+      if (!r.private) return say(r.answer); // private: cita um nome que não foi autorizado para o Google
       quiet();
       return browserVoice(r.answer, true);
     },

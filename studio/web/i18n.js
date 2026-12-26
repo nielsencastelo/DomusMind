@@ -6,6 +6,8 @@ const WORDS = [
   ["Cadastre seu rosto e sua voz para o Domus cumprimentar você pelo nome. Tudo fica neste computador. Pode errar, e nunca libera acesso.", "Register your face and voice so Domus can greet you by name. Everything stays on this computer. It can be wrong, and it never grants access.", "Registra tu rostro y tu voz para que Domus te salude por tu nombre. Todo queda en este equipo. Puede fallar y nunca concede acceso."],
   ["Me reconheça agora", "Recognize me now", "Reconóceme ahora"],
   ["Reconhecer e cumprimentar ao abrir o painel, no máximo a cada 30 minutos. Liga a webcam por alguns segundos e, se preciso, o microfone.", "Recognize and greet me when the panel opens, at most every 30 minutes. Turns on the webcam for a few seconds and, if needed, the microphone.", "Reconocer y saludar al abrir el panel, como máximo cada 30 minutos. Enciende la cámara unos segundos y, si hace falta, el micrófono."],
+  ["Reconhecer só pela voz", "Recognize by voice only", "Reconocer solo por la voz"],
+  ["O envio do nome ao Google está autorizado nesta tela e vale também para esta pessoa.", "Sending the name to Google is allowed on this screen and also applies to this person.", "El envío del nombre a Google está autorizado en esta pantalla y vale también para esta persona."],
   ["Seu rosto", "Your face", "Tu rostro"],
   ["Sua voz", "Your voice", "Tu voz"],
   ["Tire três fotos pela webcam. As fotos não ficam guardadas.", "Take three webcam photos. The photos are not kept.", "Toma tres fotos con la cámara. Las fotos no se guardan."],

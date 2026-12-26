@@ -240,6 +240,19 @@ def check_meet(page, name, dictation):
     check(not any(n in " ".join(spoken) for n in ("Ana", "Bia")) and "Vejo uma caixa." in spoken,
           f"{name}: conversa cumprimenta pelo rosto e pela voz, sem mandar os nomes ao Google")
     page.click("#stop")
+    # Com o nome autorizado, tudo sai na voz do Gemini, inclusive "quem sou eu?".
+    s.book.commit(cloud_name=True), s.voices.commit(cloud_name=True)
+    page.evaluate("async () => { await meetPanel.refresh(); said.length = 0; }")
+    spoken.clear()
+    engine.queue = [[face(vec(ANA))] for _ in range(9)]
+    page.click("#meetNow")
+    wait(page, "meetStatus.textContent.endsWith(', Ana!') && meetNow.textContent === 'Me reconheça agora'", 20)
+    page.evaluate("meetStatus.textContent = ''")
+    page.click("#meetVoice")
+    wait(page, "meetStatus.textContent.endsWith(', Bia!') && !meetVoice.disabled", 30)
+    page.evaluate("async () => { await facePanel.speak({answer: 'Você parece ser Ana.', model: 'rostos'}); }")
+    check(len(spoken) == 3 and "Ana!" in spoken[0] and "Bia!" in spoken[1] and page.evaluate("!said.length"),
+          f"{name}: nome autorizado fala tudo na voz do Gemini; botão só de voz ignora o rosto")
     s.cfg = before
     page.evaluate("async () => apply(await api('/settings'))")
     engine.queue = []

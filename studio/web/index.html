@@ -62,7 +62,7 @@
         <h2 id="meetTitle">Domus, sou eu!</h2>
         <p>Cadastre seu rosto e sua voz para o Domus cumprimentar você pelo nome. Tudo fica neste computador. Pode errar, e nunca libera acesso.</p>
         <div id="meetSteps" class="cards"></div>
-        <div class="buttons"><button id="meetNow" class="accent" disabled>Me reconheça agora</button></div>
+        <div class="buttons"><button id="meetNow" class="accent" disabled>Me reconheça agora</button><button id="meetVoice" disabled>Reconhecer só pela voz</button></div>
         <label class="check"><input id="meetAuto" type="checkbox" />Reconhecer e cumprimentar ao abrir o painel, no máximo a cada 30 minutos. Liga a webcam por alguns segundos e, se preciso, o microfone.</label>
         <p id="meetStatus" role="status"></p>
       </section>
@@ -253,6 +253,7 @@
         <form id="voiceForm" hidden autocomplete="off">
           <label>Nome da pessoa<input id="voiceName" maxlength="40" required /></label>
           <p>Cadastre apenas quem autorizou. Não cadastre visitantes ou menores sem autorização do responsável. As gravações são processadas localmente e descartadas.</p>
+          <p id="voiceSent" class="warn" hidden>O envio do nome ao Google está autorizado nesta tela e vale também para esta pessoa.</p>
           <label class="check"><input id="voiceConsent" type="checkbox" required />Autorizo o cadastro da minha voz para reconhecimento local.</label>
           <p aria-live="polite"><span id="voiceCount"></span> <span>Leia em voz alta:</span> <strong id="voicePhrase"></strong></p>
           <div class="buttons">
@@ -284,6 +285,7 @@
         <form id="faceForm" hidden autocomplete="off">
           <label>Nome da pessoa<input id="faceName" maxlength="40" required /></label>
           <p>Cadastre apenas quem autorizou. Não cadastre visitantes ou menores sem autorização do responsável. As fotos de cadastro são processadas localmente e descartadas.</p>
+          <p id="faceSent" class="warn" hidden>O envio do nome ao Google está autorizado nesta tela e vale também para esta pessoa.</p>
           <label class="check"><input id="faceConsent" type="checkbox" required />Autorizo o cadastro do meu rosto para reconhecimento local.</label>
           <video id="faceVideo" playsinline autoplay muted hidden aria-label="Prévia da webcam"></video>
           <div aria-live="polite"><span id="faceCount"></span> <span id="facePose"></span></div>

@@ -13,6 +13,11 @@ const meetPanel = (() => {
     if (listening) closeMic();
     listening = false;
     $("Now").textContent = "Me reconheça agora";
+    ready();
+  }
+  function ready() {
+    $("Now").disabled = !usable(faces) && !usable(voices);
+    $("Voice").disabled = !usable(voices);
   }
   function step(title, d, missing, text, label, add, view) {
     const names = (d?.people || []).map(p => p.name).join(", "), ready = usable(d);
@@ -27,7 +32,7 @@ const meetPanel = (() => {
         "Tire três fotos pela webcam. As fotos não ficam guardadas.", "Cadastrar meu rosto", () => facePanel.add(), "vision"),
       step("Sua voz", voices, "Falta o modelo de voz. Reconstrua o Studio ou rode python speakers.py.",
         "Leia três frases. As gravações não ficam guardadas.", "Cadastrar minha voz", () => voicePanel.add(), "assistant"));
-    $("Now").disabled = !usable(faces) && !usable(voices);
+    if (!media && !listening) ready();
     $("Auto").checked = localStorage.getItem("domus_meet") === "yes";
     $("Box").hidden = false;
   }
@@ -67,13 +72,14 @@ const meetPanel = (() => {
     // Sem nenhum clique na página, o navegador não deixa falar: a saudação fica escrita.
     if (navigator.userActivation?.hasBeenActive !== false) await speak(text, source.cloud_name);
   }
-  async function meet() {
+  async function meet(voiceOnly = false) {
     stop();
     const mine = turn, on = () => mine === turn;
     let seen = [];
     $("Now").textContent = "Parar";
+    $("Voice").disabled = true;
     try {
-      if (usable(faces)) {
+      if (usable(faces) && !voiceOnly) {
         status("Olhe para a webcam…");
         const id = el("devices").value;
         let opened;
@@ -106,7 +112,9 @@ const meetPanel = (() => {
         closeMic();
         listening = false;
         if (!on()) return;
+        if (!audio && voiceOnly) return status("Não ouvi nenhuma fala. Confira o microfone.");
         if (audio) {
+          status("Aguarde…");
           const {person, heard} = await api("/speakers/identify", {audio});
           if (!on()) return;
           if (person) return await greet([person.name], voices, "Reconhecido pela voz");
@@ -128,6 +136,7 @@ const meetPanel = (() => {
     if (talking) return status("A conversa por voz já está ouvindo.");
     return meet();
   };
+  $("Voice").onclick = () => talking ? status("A conversa por voz já está ouvindo.") : meet(true);
   $("Auto").onchange = () => $("Auto").checked ? localStorage.setItem("domus_meet", "yes") : localStorage.removeItem("domus_meet");
   window.addEventListener("pagehide", stop);
   return {

@@ -10,6 +10,8 @@ Origem: pedido do usuário para cadastrar rosto e voz logo no início e ser cump
 | Tenta o rosto; se não reconhecer, a voz | O rosto não pede que a pessoa fale |
 | Ao abrir o painel, só com a caixa marcada, e no máximo a cada 30 minutos | Webcam sem pedido invade; repetir a cada recarga incomoda |
 | O nome é falado pela voz do computador, salvo autorização do cadastro | A voz do Gemini receberia o nome |
+| Com o nome autorizado, toda fala usa a voz do Gemini, inclusive "quem sou eu?" | Pedido do usuário: duas vozes na mesma conversa confundem |
+| Botão **Reconhecer só pela voz** | Testar a voz sem o rosto responder antes |
 | Voz feminina preferida (`ui.js:pickVoice`) | Pedido do usuário; o Windows listava a masculina primeiro |
 | Os testes do painel não usam os alto-falantes | A saudação de teste foi ouvida como se fosse real |
 

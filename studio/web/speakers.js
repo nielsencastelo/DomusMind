@@ -43,6 +43,7 @@ const voicePanel = (() => {
     $("Name").value = person?.name || "";
     $("Settings").hidden = true;
     form.hidden = false;
+    $("Sent").hidden = !data.cloud_name;
     progress();
     $("Name").focus();
   }
