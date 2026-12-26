@@ -1,5 +1,23 @@
 # Decisões
 
+## 26/12/2026 · Câmera de rede ao vivo e conversa que não prende
+
+Origem: uso real do painel. O nome da câmera era mal transcrito, ele dizia não ter acesso a ela, não parava de falar e a conversa caía ao trocar de tela.
+
+| Decisão | Por quê |
+|---|---|
+| A câmera de rede é ativada como a webcam: ao vivo, e a conversa vê por ela | Antes só tirava um quadro por clique, e a conversa ligava sempre a webcam |
+| O painel pede um quadro atrás do outro em `/live` | O navegador não abre RTSP, e assim o token continua no cabeçalho, fora do endereço |
+| Vale a câmera escolhida por último neste navegador; sem escolha, a webcam | Não muda nada para quem só usa a webcam |
+| Câmera de rede fora do ar não impede a conversa | Ela segue só por voz, com o aviso |
+| Quem precisar de um quadro usa o que já está ao vivo | Evita 1,3 s e outra conexão |
+| A transcrição recebe os nomes de aparelhos, cômodos e câmeras | Medição com vozes sintéticas e ruído: acertos de 25 em 43 para 34 em 43; com a instrução nova, 54 em 63 |
+| Resposta formada só por nomes da lista é descartada | Em silêncio, o modelo devolvia a própria lista |
+| O modelo recebe a lista de câmeras a que tem acesso | Ele dizia não ter acesso |
+| A escuta durante a fala mede o eco de cada microfone | Sem isso, a voz dele nas caixas pareceria alguém falando |
+
+🟢 `test_studio.py`, `test_chat.py`, `check_panel.py`; Hikvision DS-2CD3125G0-IS ao vivo nesta rede. 🔴 Interrupção com caixas de som e microfone de verdade.
+
 ## 26/12/2026 · Vários microfones e câmeras Yoosee
 
 | Decisão | Por quê |

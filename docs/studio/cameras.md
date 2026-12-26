@@ -2,6 +2,11 @@
 
 O Domus lê câmeras por **RTSP**, direto na rede da casa. As imagens não passam pelo site do fabricante.
 
+## Ver ao vivo
+
+Em **Central**, aba **Hikvision · IP**, escolha a câmera e clique em **Ativar câmera**. A imagem fica ao vivo, cerca de 8 quadros por segundo, e o Domus
+responde pelo que ela mostra. **Capturar quadro** congela; **Fechar imagem** solta a câmera. 🟢 Testado com uma Hikvision DS-2CD3125G0-IS: 1,2 s até a primeira imagem.
+
 ## Yoosee
 
 1. No aplicativo Yoosee, abra as configurações da câmera e ative **RTSP** ou **conexão NVR**. Crie uma senha ali. O nome muda conforme o modelo.

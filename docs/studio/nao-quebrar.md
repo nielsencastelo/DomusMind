@@ -23,7 +23,11 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | Ollama recebe `think: false` quando o modelo tem raciocínio | Sem isso a resposta sai vazia | `generate` · `test_text_only_and_thinking_models` |
 | O aviso de primeiro uso muda só o modelo; o resto da configuração fica igual | Não perder câmera nem permissões | `ui.js:firstUse` · `check_panel.py` |
 | `/speak` e `/listen` só funcionam com a voz Gemini escolhida e sem modo local estrito; não existem na ponte | Áudio não sai sem escolha | `server.py:google_voice` · `test_talk_speech_and_hearing` |
-| Encerrar a conversa, trocar de tela ou fechar a imagem desliga o microfone, e todos os microfones da casa | Privacidade | `ui.js:talkEnd` · `check_panel.py` (encerrar por voz) |
+| Encerrar a conversa ou fechar a imagem desliga o microfone, e todos os microfones da casa | Privacidade | `ui.js:talkEnd` · `check_panel.py` (encerrar por voz) |
+| Trocar de tela **não** encerra a conversa: fica a barra fixa com o estado, "Parar de falar", "Voltar" e "Encerrar". Se ela termina em outra tela, a câmera também desliga | Pedido do usuário; e microfone aberto nunca fica sem aviso | `ui.js:talkBar`, `talkEnd` · `check_panel.py:check_talk_over` |
+| A fala dele pode ser interrompida por voz, botão ou Esc; barulho só pausa, e a própria voz dele voltando pelo microfone nunca vira ordem | Resposta longa prendia a pessoa; o eco acionaria aparelhos | `ui.js:sayAndListen`, `server.py:cut_in` · `test_talking_over_stops_but_echo_does_not` |
+| `/live` abre uma conexão por câmera, sem limite de quem vê, e a solta 5 s depois do último pedido | Câmera ligada sem ninguém ver; conexões demais derrubam a câmera | `server.py:Live` · `test_live_camera` |
+| Imagem de câmera de rede vai com `view`, e o modelo é avisado de que quem fala pode não estar nela | Trocaria a pessoa | `server.py:panel_reply` · `test_knows_which_cameras_it_has` |
 | No painel, só acionam: as regras de `policy.panel` ou o pedido lido por `chat.plan`. Nos dois, só aparelho cadastrado, com ação e com `allow_actions` | O modelo escolhe em uma lista fechada; quem decide é o servidor | `server.py:panel_device`, `panel_request` · `test_panel_controls_registered_devices`, `test_chat.py` |
 | Quem lê os pedidos recebe só a fala da pessoa e as respostas sobre aparelhos: nunca imagem, página da internet ou outra resposta do modelo | Texto em uma placa ou site não pode acionar | `chat.py:request_text` · `test_reader_never_sees_image_or_answers` |
 | Negação, condição, horário e portas são barrados no servidor, diga o modelo o que disser; portão, bomba e afins pedem confirmação e ficam fora de "tudo" | Erro do modelo não pode mover ou aquecer algo | `chat.py:plan` · `test_locks_do_not_depend_on_the_model` |
@@ -39,7 +43,7 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |
 | O microfone que ouviu só escolhe entre aparelhos iguais; não autoriza nada, e portão ou bomba nunca saem desse palpite | Falar perto não é permissão | `server.py:panel_device` · `test_place_chooses_between_equals` |
 | A opção de transporte RTSP é do processo inteiro: só muda dentro de `rtsp_lock` | Câmeras lidas ao mesmo tempo se atrapalhariam | `server.py:camera` 🟡 |
-| A Central só liga webcam ou microfone por clique ou com "ao abrir o painel" marcado; sair da tela os desliga. Exceção: a vigilância de uma rotina ligada, com o aviso "De olho" sempre visível | Privacidade | `meet.js` · `check_panel.py` |
+| A Central só liga webcam ou microfone por clique ou com "ao abrir o painel" marcado; sair da tela os desliga. Exceções: a conversa por voz em andamento, com a barra fixa, e a vigilância de uma rotina ligada, com o aviso "De olho" sempre visível | Privacidade | `meet.js` · `check_panel.py` |
 | O nome de quem falou antes não chega à resposta de quem não foi reconhecido | Trocar pessoas | `server.py:without_names` · `test_name_does_not_pass_to_the_next_person` |
 | A saudação não guarda o nome no navegador nem o envia ao Google sem autorização | Privacidade | idem |
 

@@ -5,7 +5,10 @@ Tudo abaixo é 🟢, coberto por `studio/test_speakers.py`; a tela, por `tests/p
 | Invariante | Por quê | Teste |
 |---|---|---|
 | Desligado por padrão; desligado, nenhuma voz é analisada | Consentimento | `test_off_by_default_changes_nothing` |
-| Voz não libera permissão, dado nem ação | Gravação e imitação enganam o modelo | `test_voice_gives_no_permission` |
+| Voz reconhecida não libera nada que esteja desligado nas opções nem dispensa confirmação | Gravação e imitação enganam o modelo | `test_voice_gives_no_permission` |
+| Com voz cadastrada e a trava ligada (padrão), fala de quem não é reconhecido não chega a aparelhos, câmeras, internet, rotinas, memória nem cadastros. A conversa é separada e sem dados da casa | Só o dono manda | `server.py:obeys`, `guest_reply` · `test_only_a_registered_voice_gives_orders` |
+| A recusa é do servidor. O modelo só conversa: não recebe imagem nem ferramentas, e se disser que fez algo a frase é trocada | "Eu sou o dono" não pode convencer ninguém | idem |
+| Sem voz cadastrada, ou por texto no painel, nada muda | Quem digita já entrou com o código | idem |
 | As rotas existem só no painel, nunca na ponte de voz | Um Echo diria quem está em casa | `test_only_the_panel_reaches_voices` |
 | Cadastro exige `consent: true` e não sai do computador | Dado biométrico | `test_enroll_needs_consent_and_stays_home`, `check_panel.py` |
 | Só assinaturas cifradas em disco, nunca gravações | Privacidade | idem |

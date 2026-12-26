@@ -16,7 +16,7 @@ Autoridade: testes > código > documentação.
 | `studio/server.py` | Rotas `/speakers…`; `who_talks` no `/listen`; `panel_voice` e `by_voice` no `/ask` |
 | `studio/web/speakers.js` | Tela **Vozes**, em Assistente |
 | `studio/test_speakers.py` | Testes com motor simulado |
-| `tests/bench/bench_speakers.py`, `speakers_real.py` | Medição com o modelo real e fala pública em português |
+| `tests/bench/bench_speakers.py`, `bench_short.py`, `speakers_real.py` | Medição com o modelo real e fala pública em português |
 
 **Situação (25/12/2026):** servidor e tela prontos. 🔴 Faltam a construção no Docker e o teste com pessoas ao microfone.
 
@@ -30,6 +30,7 @@ Autoridade: testes > código > documentação.
 - Fale pelo menos um segundo e meio. Em perguntas mais curtas ele pede uma frase maior.
 - A conversa por voz já envia o áudio ao Google para transcrever, e isso não mudou. O cadastro e o reconhecimento não enviam nada.
 - O nome só vai ao Gemini com a autorização própria desta tela.
+- **Obedecer só às vozes cadastradas** (ligado): os outros podem conversar, mas não usam aparelhos, câmeras, internet, rotinas nem memória. O que é digitado no painel continua valendo.
 - Funciona só no painel. Alexa e Assist não reconhecem quem fala.
 
 **Modelo:** o Docker baixa na construção. Fora dele, `pip install -r requirements.txt` e `python speakers.py` em `studio/`: 28 MB, com SHA-256 conferido.

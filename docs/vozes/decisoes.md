@@ -1,5 +1,28 @@
 # Decisões
 
+## 26/12/2026 · Obedecer só às vozes cadastradas
+
+Origem: pedido do usuário. **Muda** "a voz não libera nem barra ação": agora ela barra. Visitas conversam, mas não mandam.
+
+| Decisão | Por quê |
+|---|---|
+| Ligado por padrão, em `guard.json`; só age com alguém cadastrado | É o que o usuário espera ao cadastrar a voz |
+| Para obedecer, semelhança 0,45; para dizer o nome continua 0,60 | Aqui a pergunta é "é alguém da casa?", e ordens são curtas |
+| 0,35 vale por 120 s depois de uma voz certa, e fala com menos de 0,6 s vale por 60 s | "Sim" e "apaga" são curtos demais para reconhecer. 🟡 Nesse minuto, um estranho dizendo só uma palavra passa |
+| Na dúvida, pede uma frase maior em vez de tratar como estranho | O dono não deve ouvir que não é conhecido |
+
+**Medição** (20 pessoas, português, `bench_short.py`), com 0,45:
+
+| Fala | Recusa o dono, limpo / com ruído | Aceita outra pessoa |
+|---|---|---|
+| 0,9 s | 6% / 24% | 0,3% |
+| 1,2 s | 1% / 9% | até 0,5% |
+| 1,5 s | 1% / 3% | até 0,5% |
+| 2,5 s | não anotado | 0,9% |
+
+🟢 `test_speakers.py`. 🟡 Uma gravação da voz engana: isto evita ordens de visitas, não é segurança contra invasor.
+🔴 Alexa, Echo e satélites do Home Assistant não reconhecem voz e **não** passam por esta trava. 🔴 Falta testar com duas pessoas ao microfone.
+
 ## 25/12/2026 · Reconhecimento de quem fala
 
 | Decisão | Por quê |

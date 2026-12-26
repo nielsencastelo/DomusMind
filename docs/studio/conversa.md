@@ -1,6 +1,6 @@
 # Conversar por voz no painel
 
-O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa a API do Gemini.
+O Domus ouve pelo microfone, vê pela webcam ou por uma câmera de rede e responde falando, sem Alexa. Usa a API do Gemini.
 
 ## Antes, uma única vez
 
@@ -23,6 +23,13 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 | "Quem está falando?" | [reconhecimento de voz](../vozes/README.md), se estiver ligado |
 | "Por que o céu é azul?" | pergunta geral, sem falar da imagem |
 | "Encerrar conversa" | sai e desliga o microfone |
+
+## Interromper, trocar de tela e escolher a câmera
+
+- **Interromper:** fale por cima ("para de falar", ou já a próxima pergunta), clique em **Parar de falar** ou aperte Esc.
+- **Outras telas:** a conversa continua, com um aviso fixo no canto para voltar ou encerrar.
+- **Câmera:** a conversa vê pela aba escolhida, **Hikvision · IP** ou **Webcam · USB**. Quem nunca escolheu usa a webcam.
+- **Quem manda:** com a sua voz cadastrada, só ela dá ordens. [Como funciona](../vozes/README.md).
 
 ## Fale do seu jeito
 
@@ -67,6 +74,6 @@ Em **Central**, clique em **Testar som**: três notas tocam e aparece a lista de
 
 ## Privacidade e custo
 
-- A cada pergunta, a gravação vai ao Google. Se a webcam estiver marcada, vai também uma foto. O painel não grava nada em disco.
+- A cada pergunta, a gravação vai ao Google. Se a câmera estiver marcada, vai também uma foto da que estiver ativa. O painel não grava nada em disco.
 - Avise quem estiver na sala. O uso é cobrado ou descontado da cota da chave.
 - Nada é enviado enquanto ninguém fala.
