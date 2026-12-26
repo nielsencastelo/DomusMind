@@ -9,6 +9,7 @@
 | `studio/idiomas.py` | Ordens e respostas sobre aparelhos em inglês e espanhol |
 | `studio/web/i18n.js` | Textos do painel nos três idiomas |
 | `studio/tasks.py` | Tarefas da v2 em RAM: repetição, limites, expiração e cancelamento |
+| `studio/recall.py`, `bank.py`, `meaning.py` | [Memória](../lembrar/README.md): regras, PostgreSQL e busca por sentido |
 | `studio/web/` | Painel sem etapa de build |
 | `studio/testkit.py` | Rede, câmera e Ollama simulados para os testes |
 | `custom_components/domusmind/` | Agente de conversa do Home Assistant; cliente da v2 |
@@ -28,7 +29,7 @@ Toda saída HTTP passa por `server.py:request`, que aplica o modo local estrito.
 
 ## Configuração
 
-`.env`: `ADMIN_TOKEN`, `VOICE_TOKEN`, `STORAGE_KEY`, `ASSIST_TOKEN` (opcional), `OLLAMA_URL`, `DOMUS_URL` e `HA_URL`. O restante fica
+`.env`: `ADMIN_TOKEN`, `VOICE_TOKEN`, `STORAGE_KEY`, `ASSIST_TOKEN` (opcional), `OLLAMA_URL`, `DOMUS_URL`, `HA_URL` e `DB_PASSWORD`. O restante fica
 cifrado no volume e é editado no painel. `compose.ha.yaml` acrescenta a rede do Home Assistant.
 
 ## Rodar no WSL, sem Docker
@@ -40,6 +41,7 @@ Para testes. No PowerShell, na raiz: `.\RODAR-WSL.ps1`. Para desligar: `.\RODAR-
 | `scripts/studio_wsl.sh` | Inicia o Studio no WSL com as chaves de `studio/.env` |
 | `scripts/ponte_wsl.py` | Leva o WSL ao Ollama, que só escuta em `127.0.0.1` do Windows. Abre só na rede interna do WSL |
 
-- Os dados ficam em `~/.local/share/domusmind`, no WSL, separados dos do Docker. Configurações e cadastros não passam de um para o outro.
+- A memória usa o contêiner `db` do Docker, na porta 5433, o mesmo nos dois modos. Sem Docker, o Studio abre sem memória.
+- Os outros dados ficam em `~/.local/share/domusmind`, no WSL, separados dos do Docker. Configurações e cadastros não passam de um para o outro.
 - Registros em `%LOCALAPPDATA%\DomusMind`. O Studio do Docker e o do WSL usam a mesma porta: ligue um por vez.
 - Use `http://127.0.0.1:8787`. Com `localhost`, o Windows tenta IPv6 antes e cada acesso pode demorar 2 s.
