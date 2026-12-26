@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request, Path as Fl
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import chat, faces, house, idiomas, policy, radar, speakers, store, tasks, web_access
+import chat, faces, house, idiomas, policy, radar, speakers, store, tasks, usage, web_access
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -64,6 +64,7 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 cfg = store.load(FILE, vault)
 book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
 voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
+meter = usage.Meter(DATA / "usage.json")
 web = web_access.Permission(DATA / "web.json")
 face_lock = asyncio.Lock()
 private = ("password", "gemini", "ha_token")
@@ -354,7 +355,10 @@ async def request(url, body=None, headers=None, timeout=45):
                     429: "Confira a cota disponível.",
                 }.get(r.status_code, "Confira o serviço.")
                 fail(f"Serviço retornou {r.status_code}. " + msg, 502)
-            return r.json()
+            found = r.json()
+            if body and url.startswith(GOOGLE + "/"):
+                meter.add(usage.kind(body), found)
+            return found
     except (httpx.HTTPError, ValueError):
         fail(
             "Falha de rede ou tempo excedido. Confira o serviço e a conexão Docker.",
@@ -984,11 +988,17 @@ async def pcm(headers, text):
         async with client.stream("POST", url, json=body, headers=headers) as r:
             if r.status_code != 200:
                 fail(f"A voz do Gemini retornou {r.status_code}. Confira o modelo de voz, a chave e a cota.", 502)
-            async for line in r.aiter_lines():
-                if line.startswith("data:"):
-                    for p in google_parts(json.loads(line[5:])):
-                        if p.get("inlineData"):
-                            yield base64.b64decode(p["inlineData"]["data"])
+            last = {}
+            try:
+                async for line in r.aiter_lines():
+                    if line.startswith("data:"):
+                        piece = json.loads(line[5:])
+                        last = piece if piece.get("usageMetadata") else last  # o total vem no fim
+                        for p in google_parts(piece):
+                            if p.get("inlineData"):
+                                yield base64.b64decode(p["inlineData"]["data"])
+            finally:  # conta também a fala interrompida
+                meter.add("speech", last)
 
 
 @app.post("/speak", dependencies=[Depends(admin)])
@@ -2217,6 +2227,12 @@ class Compare(BaseModel):
     providers: list[Literal["ollama", "gemini"]] = Field(
         default=["ollama"], min_length=1, max_length=2
     )
+
+
+@app.get("/usage", dependencies=[Depends(admin)])
+def usage_summary():
+    """Chamadas e tokens do Gemini hoje e no mês. Só o que passou por este Studio."""
+    return meter.summary()
 
 
 @app.post("/compare", dependencies=[Depends(admin)])

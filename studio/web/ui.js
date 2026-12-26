@@ -991,6 +991,21 @@ for (const [id, provider] of [["compareLocal", "ollama"], ["compareCloud", "gemi
     el("compareResult").prepend(...r.results.map((x) =>
       node("p", x.ok ? x.provider + " · " + x.model + " · " + (x.inference_ms / 1000).toFixed(1) + " s: " + x.answer : x.provider + ": " + x.answer)));
   });
+async function drawUsage() {
+  const u = await api("/usage"), table = node("table"), n = (x) => x.toLocaleString(LANG);
+  const row = (cells, tag = "td") => {
+    const tr = node("tr");
+    tr.append(...cells.map((c) => node(tag, c)));
+    return tr;
+  };
+  const names = { text: "Conversa em texto", image: "Conversa com foto", request: "Entender pedidos sobre aparelhos", listen: "Ouvir a sua fala", speech: "Falar a resposta" };
+  const tokens = (x) => n(x.input + x.output);
+  table.append(row(["O que", "Chamadas hoje", "Tokens hoje", "Chamadas no mês", "Tokens no mês"], "th"),
+    ...Object.entries(names).map(([k, name]) => row([name, n(u.today.kinds[k].calls), tokens(u.today.kinds[k]), n(u.month.kinds[k].calls), tokens(u.month.kinds[k])])),
+    row(["Pesquisas no Google", n(u.today.searches), "—", n(u.month.searches), "—"]));
+  el("usage").replaceChildren(table);
+}
+document.querySelector("[data-go=diagnostics]").addEventListener("click", () => drawUsage().catch((err) => notice(err.message)));
 task("diagRun", async () => {
   const d = await api("/diagnostics");
   el("layers").replaceChildren(...d.layers.map((l) => card(l.name, l.ok ? "ok" : "verificar", l.ok, [l.detail, l.fix])));

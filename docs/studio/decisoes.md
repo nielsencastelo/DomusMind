@@ -1,5 +1,16 @@
 # Decisões
 
+## 26/12/2026 · Uso do Gemini no painel
+
+Origem: o usuário quer economizar e avalia modelos locais. Antes de trocar algo, era preciso saber onde está o gasto.
+
+- **Diagnóstico → Uso do Gemini:** chamadas e tokens por tipo, e pesquisas, no dia e no mês. `usage.py`, em `usage.json`, 31 dias.
+- **Só números.** Nenhuma pergunta, resposta ou nome. Um erro ao contar não interrompe a conversa.
+- **Sem preço:** varia por modelo, chave e data. 🟡 Conta só este Studio, não outros programas com a mesma chave.
+- 🟡 O dia segue o relógio do servidor; no Docker, pode ser UTC.
+
+🟢 `test_usage.py`.
+
 ## 26/12/2026 · Conversa de verdade: contexto e pedidos com qualquer palavra
 
 Origem: pedido do usuário. O Domus deve ser um chat fluido, com câmera, internet e aparelhos, que entende pelo contexto e atende.
