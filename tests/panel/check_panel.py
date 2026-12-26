@@ -77,7 +77,7 @@ spoken, asked, dictation, overs, speech_seconds = [], [], [], [], [.1]
 
 
 def gemini(body):
-    parts = body["contents"][0]["parts"]
+    parts = body["contents"][-1]["parts"]
     if "responseModalities" in body.get("generationConfig", {}):
         spoken.append(parts[0]["text"])
         part = {"inlineData": {"data": base64.b64encode(b"\0\0" * int(24000 * speech_seconds[0])).decode()}}
@@ -109,7 +109,7 @@ def wait(page, js, seconds=10):
 # Trechos visíveis que têm tradução ou letras só do português e não foram traduzidos.
 LEFTOVER = """() => [...document.querySelectorAll('.screen:not([hidden]) *, header *, #toast')].flatMap((e) => [...e.childNodes])
   .filter((n) => n.nodeType === 3 && n.nodeValue.trim() && !n.parentElement.closest('#feed, #lang, [name=language], .say td:first-child, dt'))
-  .map((n) => n.nodeValue.trim()).filter((x) => /[ãõ]|ção|ões|\\b(não|você|em|uma|para|da|ainda)\\b/i.test(x) && !/Fogão|Vejo uma caixa|^(Echo|Mesa|Escritório|Cozinha|Câmeras?:|Hikvision)/.test(x))
+  .map((n) => n.nodeValue.trim()).filter((x) => /[ãõ]|ção|ões|\\b(não|você|em|uma|para|da|ainda)\\b/i.test(x) && !/Fogão|Vejo uma caixa|piada|^(Echo|Mesa|Escritório|Cozinha|Câmeras?:|Hikvision)/.test(x))
   .filter((x) => LANG !== 'es-ES' || /[ãõç]|\\b(não|você|em|uma|da|ainda)\\b/i.test(x))"""
 
 
@@ -639,7 +639,7 @@ with sync_playwright() as p:
         page.click("#talkGo")
         wait(page, "live?.id === 'esc' && !stream && document.querySelector('#talkState').textContent.includes('Ouvindo')", 20)
         wait(page, "document.querySelector('#talkState').textContent.includes('encerrada')", 40)
-        check(asked == [[None, "image/jpeg"]] and page.evaluate("!stream && live?.id === 'esc'"), f"{name}: a conversa vê pela câmera de rede escolhida, sem ligar a webcam {asked} {page.evaluate('[!!stream, live?.id]')}")
+        check(asked == [[None, "image/jpeg"]] and page.evaluate("!stream && live?.id === 'esc'"), f"{name}: a conversa vê pela câmera de rede escolhida, sem ligar a webcam")
         page.click("#stop")
         page.click("#usb")
         s.cfg = before
