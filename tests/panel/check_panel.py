@@ -388,21 +388,30 @@ def check_memory(page, name):
         s.diary.see("webcam", 1, ["Ana"], time.time() - 200 + i * 20)
     page.click("[data-go=memory]")
     wait(page, "memoryPanel.innerText.includes('1 pessoa')")
-    page.click("#keepTalks")
+    page.click("#learn")
     for _ in range(50):
-        if s.diary.data.keep_talks:
+        if not s.diary.data.learn:
             break
         page.wait_for_timeout(100)
-    check(s.diary.data.keep_talks, f"{name}: guardar conversas só depois de marcar")
+    check(s.diary.data.keep_talks and not s.diary.data.learn, f"{name}: aprender sozinho desliga sem mexer no resto")
     page.wait_for_timeout(300)
     page.screenshot(path=str(out / f"{name}-memoria.png"), full_page=True)
+    s.diary.log("painel-1", "liga a <b>luz</b>", "Pronto, liguei a luz.")
+    s.diary.log("painel-1", "que horas são?", "Dez horas.")
+    page.fill("#logFind", "liguei")
+    page.click("#memoryPanel form button:has-text('Procurar')")
+    wait(page, "memoryPanel.innerText.includes('liga a <b>luz</b>') && !memoryPanel.innerText.includes('Dez horas')")
+    with page.expect_download() as sheet:
+        page.click("#memoryPanel button:has-text('Baixar planilha')")
+    check("Pronto, liguei a luz." in Path(sheet.value.path()).read_text(encoding="utf-8-sig"), f"{name}: histórico procurado na tela e baixado em planilha")
+    page.screenshot(path=str(out / f"{name}-historico.png"), full_page=True)
     page.click("#memoryPanel button:has-text('Apagar todas as memórias')")
     wait(page, "memoryPanel.innerText.includes('Nenhuma memória ainda')")
     page.click("#memoryPanel button:has-text('Apagar acontecimentos')")
     wait(page, "memoryPanel.innerText.includes('Nada registrado')")
-    page.click("#keepTalks")
+    page.click("#learn")
     for _ in range(50):
-        if not s.diary.data.keep_talks:
+        if s.diary.data.learn:
             break
         page.wait_for_timeout(100)
 
@@ -560,7 +569,7 @@ with sync_playwright() as p:
                 wait(page, "document.querySelector('#compareResult').innerText.includes('caixa')")
             if view == "diagnostics":
                 page.click("#diagRun")
-                wait(page, "document.querySelector('#layers').children.length === 3")
+                wait(page, "document.querySelector('#layers').children.length === 4")
             if view == "help":
                 wait(page, "document.querySelector('#setupSteps').children.length === 5")
             wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")

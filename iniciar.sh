@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/studio"
 docker info >/dev/null 2>&1 || { echo 'Docker: not running / não está ligado / no está activo. https://docs.docker.com/get-docker/' >&2; exit 1; }
-if [ ! -f .env ]; then
+if ! grep -qs '^DB_PASSWORD=' .env; then
   if command -v python3 >/dev/null; then python3 setup_studio.py >/dev/null
   else docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work python:3.11-slim python setup_studio.py >/dev/null; fi
 fi

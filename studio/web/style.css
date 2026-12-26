@@ -763,3 +763,6 @@ code { display: block; background: #0b0d0c; border: 1px solid var(--stroke); bor
 .memories > .line { padding: 12px 0; border-bottom: 1px solid #ffffff18; gap: 12px; flex-wrap: wrap; }
 .memories p { margin: 0; overflow-wrap: anywhere; }
 .memories > .line > div:first-child { flex: 1 1 220px; }
+
+.memories > article { padding: 12px 0; border-bottom: 1px solid #ffffff18; }
+.memories .asked { font-weight: 600; margin-block: 4px; }

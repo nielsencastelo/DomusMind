@@ -21,7 +21,7 @@ try {
         if (-not (Test-Docker)) { throw (Get-Phrase "Docker did not start. Open Docker Desktop, wait until it is ready and run this again." "O Docker nao iniciou. Abra o Docker Desktop, espere ficar pronto e execute de novo." "Docker no inicio. Abre Docker Desktop, espera a que este listo y ejecuta esto de nuevo.") }
     }
     # As senhas sao criadas uma unica vez, dentro do Docker: nao precisa de Python instalado.
-    if (-not (Test-Path ".env")) {
+    if (-not (Test-Path ".env") -or -not (Select-String -Path ".env" -Pattern "^DB_PASSWORD=" -Quiet)) {
         docker run --rm -v "${PWD}:/work" -w /work python:3.11-slim python setup_studio.py | Out-Null
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path ".env")) { throw (Get-Phrase "Could not create studio/.env." "Nao consegui criar studio/.env." "No pude crear studio/.env.") }
     }

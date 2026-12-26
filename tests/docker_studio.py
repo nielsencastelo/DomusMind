@@ -64,7 +64,7 @@ def main():
         compose("config", "-q")
         compose("build", "studio")
         try:
-            compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "90")
+            compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "90", "studio")
             compose("exec", "-T", "studio", "python", "-c", PROBE)
             for suite in ("studio", "policy", "store", "v2", "lambda", "faces", "speakers", "languages", "house", "web", "chat", "usage", "local", "routines", "recall"):
                 compose("exec", "-T", "studio", "python", "-B", f"test_{suite}.py")

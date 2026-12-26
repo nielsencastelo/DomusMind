@@ -1,6 +1,6 @@
 """DomusMind Studio. Independent admin and read-only voice listeners."""
 
-import os, time, json, asyncio, threading, secrets, base64, hashlib, logging, re
+import csv, io, os, time, json, asyncio, threading, secrets, base64, hashlib, logging, re
 from collections import OrderedDict, deque
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -14,10 +14,11 @@ os.environ.update(
 import cv2, numpy as np, httpx, uvicorn
 from cryptography.fernet import Fernet
 from fastapi import FastAPI, HTTPException, Depends, Header, Request, Path as FlowPath
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi import Query as Query_
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-import chat, faces, house, idiomas, local_voice, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access
+import bank, chat, faces, house, idiomas, local_voice, meaning, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 from models import (
@@ -66,7 +67,8 @@ cfg = store.load(FILE, vault)
 book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
 voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
 plans = routines.Book(DATA / "routines.bin", vault)
-diary = recall.Book(DATA / "recall.bin", vault)
+diary = recall.Book(bank.Bank(bank.address()), vault, os.environ["STORAGE_KEY"].encode(), DATA / "recall.bin")
+sense = meaning.Engine(faces.FOLDER)
 looker = people.Engine(faces.FOLDER)
 watch = {}  # câmera -> situação; só a última imagem, na memória, por poucos segundos
 tracks = {}  # rotina -> (rotina, quem ela acompanha em todas as câmeras)
@@ -587,7 +589,7 @@ NOTHING = {
 }
 
 
-async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now=""):
+async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now="", shown=False):
     provider = c.vision if image else c.text
     if provider == "gemini":
         if c.strict_local:
@@ -623,6 +625,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         prompt += (
             f" O computador reconheceu {how}, com possível erro, quem fala: {person}. Pode tratar a pessoa pelo nome; "
             "use o nome raramente e não a cumprimente de novo a cada resposta, não conclua mais nada sobre ela nem use isso como autorização. "
+            + (f"Só a imagem indica isso: se a pergunta falar de outra pessoa (“ela”, “dele”, “quem é essa”), é de {person} que falam, mostrando a pessoa à câmera; responda sobre ela, sem se dirigir a ela. " if shown else "")
         )
     elif device == "panel":
         prompt += " Não suponha quem está falando agora. "
@@ -708,13 +711,13 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         text = rest if len(rest) > 12 else untouched
     if ORDER.search(policy.norm(question)) and CLAIM.search(policy.norm(text)):
         text = untouched
-    claimed = False
+    claimed = ""
     if talk and UNDONE.search(policy.norm(text)):
         text = NOT_UNDONE[language or c.language]
     elif routines.HINT.search(policy.norm(question)) and PROMISE.search(policy.norm(text)):
         text = NOT_KEPT[language or c.language]  # quem vigia e lembra é a rotina salva, nunca a promessa do modelo
     elif talk and recall.CLAIM.search(policy.norm(text)):
-        text, claimed = recall.SAY[language or c.language]["offer"], True  # só diz que guardou quem guardou; um “sim” guarda
+        claimed, text = text, recall.SAY[language or c.language]["offer"]  # só diz que guardou quem guardou; um “sim” guarda
     if (talk or not image) and c is cfg and c.memory_turns:
         remember(key, question, text)
     return {
@@ -723,7 +726,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         "provider": provider,
         "inference_ms": ms,
         **({"sources": pages} if pages else {}),
-        **({"offer_memory": True} if claimed else {}),
+        **({"offer_memory": claimed} if claimed else {}),
     }
 
 
@@ -952,33 +955,78 @@ async def plan_change(change, *args):
     return found
 
 
+settling = asyncio.Lock()
+
+
+async def settle(force=False):
+    """Calcula o sentido do que é novo, fora do laço principal, e grava. Falha do banco fica para a próxima volta."""
+    if not diary.ready or diary.broken or not (diary.dirty or force or diary.pending()):
+        return
+    async with settling:
+        waiting = diary.pending()[:64] if sense.available() else []
+        try:
+            for (key, _), vector in zip(waiting, await asyncio.to_thread(sense.embed, [text for _, text in waiting])):
+                if vector is not None:
+                    diary.vectors[key] = vector
+            diary.save()
+        except faces.Problem:
+            pass
+
+
+async def reindex():
+    """Completa o vetor das conversas gravadas sem ele, algumas por volta."""
+    if not diary.ready or diary.broken or not sense.available():
+        return
+    try:
+        if old := diary.bare():
+            vectors = await asyncio.to_thread(sense.embed, [x.q + " " + x.a[:200] for x in old])
+            diary.vectors.update({x.id: v for x, v in zip(old, vectors) if v is not None})
+            diary.dress(old)
+    except faces.Problem:
+        pass
+
+
+async def meaning_of(text):
+    return (await asyncio.to_thread(sense.embed, [text]))[0]
+
+
 async def memory_request(q, language):
-    """“Lembra que…”, “não gosto mais de…”, “esquece aquilo”. Quem interpreta recebe só a fala da pessoa e as memórias que ela pode ver."""
-    offered, asked = context("painel", q.session).pop("keep", None), q.question
-    if offered and chat.YES.match(policy.norm(asked)):
+    """“Lembra que…”, “não gosto mais de…”, “esquece aquilo”, “essa é a Lara”. Quem interpreta recebe só a fala da pessoa e as memórias que ela pode ver."""
+    ctx, asked, say = context("painel", q.session), q.question, recall.SAY[language]
+    offered, met, plain = ctx.pop("keep", None), ctx.pop("meet", None), policy.norm(asked)
+    done = lambda speech: {"answer": speech, "model": "memória", "provider": "casa"}
+    if met:
+        if recall.NO.search(plain):
+            return done(say["faceless"])
+        if recall.YES.match(plain):
+            return done(await keep_face(met, q, say))
+    if offered and chat.YES.match(plain):
         asked = "Lembra que: " + offered
-    elif not recall.wanted(asked, diary.data.facts):
+    elif not recall.wanted(asked, diary.data.facts, bool(q.image)):
         return None
-    person, say = await who_asks(q), recall.SAY[language]
-    facts, said = diary.visible(person), [turn[0] for turn in context("painel", q.session).get("said", [])[-2:]]
+    person = await who_asks(q)
+    facts, said = diary.best(diary.visible(person), asked, await meaning_of(asked)), [turn[0] for turn in ctx.get("said", [])[-2:]]
     before = "".join(f"Disse antes: {x}\n" for x in said)
     found = recall.parse(await read_as_json(recall.instructions(facts), before + "Fala de agora: " + asked, recall.SCHEMA, 200), facts)
     if not found:
-        return {"answer": say["failed"], "model": "memória", "provider": "casa"}
-    if found[0] == "none":
+        return done(say["failed"]) if recall.wanted(asked, diary.data.facts) else None
+    intent, text, chosen, mine, name = found
+    if intent == "none" or (intent == "introduce" and not name):
         return None
-    intent, text, chosen, mine = found
-    done = lambda speech: {"answer": speech, "model": "memória", "provider": "casa"}
-    if intent == "private":
-        context("painel", q.session)["private"] = True
-        diary.data.talks = [x for x in diary.data.talks if x.session != q.session]
-        diary.save()
-        return done(say["private"])
+    text = recall.signed(text, person)
     try:
+        if intent == "private":
+            ctx["private"] = True
+            diary.hush(q.session)
+            return done(say["private"])
+        if intent == "introduce":
+            return done(await introduce(ctx, q, name, text, say))
         if intent == "forget":
             for f in chosen:
                 diary.drop(f.id)
             speech = say["gone"].format("”, “".join(f.text for f in chosen)) if chosen else say["none"]
+            if still := next((p.name for p in book.data.people if chosen and f" {faces.plain(p.name)} " in f" {plain} "), ""):
+                speech += " " + say["still"].format(still)
         else:
             old = chosen[0] if intent == "correct" and chosen else None
             kept = diary.put(text, old.person if old else person if mine else "", old.id if old else "")
@@ -987,8 +1035,85 @@ async def memory_request(q, language):
         return done(exc.message)
     if intent != "remember":
         memory.pop(("panel", "talk"), None)  # o modelo não pode repetir o que foi apagado ou corrigido
-        context("painel", q.session).pop("said", None)
+        ctx.pop("said", None)
     return done(speech)
+
+
+async def introduce(ctx, q, name, text, say):
+    """Guarda quem é a pessoa apresentada e pede autorização para guardar o rosto. As assinaturas esperam a resposta só na memória."""
+    kept = diary.put(text or f"{name} é alguém que o usuário apresentou")
+    speech = say["met"].format(name) + (say["saved"].format(kept.text) + " " if text else "")
+    if not q.image:
+        return speech.strip()
+    try:
+        found = await asyncio.to_thread(book.engine.faces, photo(q.image))
+        known = [book.match(f["vector"]) for f in found]
+        if any(p and faces.plain(p.name) == faces.plain(name) for p in known):
+            return speech.strip()
+        new = [f for f, p in zip(found, known) if not p]
+        ctx["meet"] = dict(name=name, vectors=[faces.usable(new or found)["vector"]])
+        return speech + say["face"].format(name)
+    except faces.Problem as exc:
+        return speech + say["unseen"].format(exc.message)
+
+
+async def keep_face(met, q, say):
+    """Depois do “sim”: cadastra o rosto, com a imagem de agora como segunda amostra se for a mesma pessoa."""
+    vectors, was_on = met["vectors"], book.data.enabled
+    try:
+        for f in await asyncio.to_thread(book.engine.faces, photo(q.image)) if q.image else []:
+            if len(vectors) < 2 and float(np.dot(f["vector"], vectors[0])) >= book.same:
+                vectors.append(f["vector"])
+        async with face_lock:
+            if not was_on:
+                await asyncio.to_thread(book.commit, enabled=True)
+            try:
+                await asyncio.to_thread(book.enroll, met["name"], [], "", vectors)
+            except faces.Problem:
+                if not was_on:
+                    await asyncio.to_thread(book.commit, enabled=False)
+                raise
+    except faces.Problem as exc:
+        return say["unseen"].format(exc.message)
+    return say["known"].format(met["name"])
+
+
+def can_learn(q):
+    return diary.ready and not diary.broken and diary.data.learn and recall.telling(q.question) and not context("painel", q.session).get("private")
+
+
+async def learn(q):
+    """Aprende sozinho o que a pessoa contou e que vale lembrar. Lê só a fala dela, nunca a resposta, imagem ou página."""
+    try:
+        person = await who_asks(q)
+        facts = diary.best(diary.visible(person), q.question, await meaning_of(q.question))
+        found = recall.parse_learned(await read_as_json(recall.LEARN.format(facts=recall.numbered(facts)), "Fala de agora: " + q.question, recall.LEARN_SCHEMA, 300), facts)
+        kept = []
+        for text, mine, old in found:
+            text = recall.signed(text, person)
+            vector = await meaning_of(text)
+            if context("painel", q.session).get("private"):
+                return kept
+            if old and old not in diary.data.facts:
+                old = None
+            twin = None if old else diary.twin(vector, person)
+            fact = twin or diary.put(text, old.person if old else person if mine else "", old.id if old else "", learned=True)
+            if vector is not None and not twin:
+                diary.vectors[fact.id] = vector
+                diary.dirty = True
+            kept.append(fact)
+        return kept
+    except (faces.Problem, HTTPException):
+        return []
+
+
+def learn_later(q):
+    task = asyncio.create_task(learn(q))
+    learning.add(task)
+    task.add_done_callback(learning.discard)
+
+
+learning = set()
 
 
 async def who_asks(q):
@@ -1008,10 +1133,19 @@ async def past_note(q, person):
         zone = routines.zone(q.zone)
     except ValueError:
         fail("Fuso horário desconhecido.")
+    await settle()
+    asked = q.question + (" " + person if person else "")
+    vector = await meaning_of(asked) if diary.ready else None
     happened = recall.events_note(diary, q.question, cameras_known(), zone)
     if happened and not named:
         happened = without_names([[happened]], "")[0][0]
-    return recall.facts_note(diary, q.question, person, named) + happened + recall.talks_note(diary, q.question, person, zone)
+    try:
+        talks = recall.talks_note(diary, q.question, person, zone, vector=vector, session=q.session)
+    except faces.Problem:
+        talks = ""
+    if talks and not named:
+        talks = without_names([[talks]], "")[0][0]
+    return recall.facts_note(diary, asked, person, named, vector) + happened + talks
 
 
 def check_plan(r):
@@ -1131,6 +1265,8 @@ async def panel_face(q, language):
         except faces.Problem as exc:
             fail(exc.message, exc.status)
     result = {"answer": faces.answer(kind, language, found), "model": "rostos", "provider": "local"}
+    if kind == "who" and (known := [f["person"]["name"] for f in found or [] if f["person"]]):
+        result["answer"] += "".join(f" {text}." for name in known[:2] for text in diary.about(name))
     if kind in ("enroll", "forget"):
         result["action"] = "open_faces"
     if found and len(found) == 1 and found[0]["person"]:
@@ -1193,6 +1329,7 @@ async def panel_reply(q, language):
         if len(seen) > 1 and await name_allowed(cfg, book):
             scene += scene_note(seen, picture.shape[1])
     source, how, voice_of = book, "pelo rosto", by_voice(q)
+    shown = bool(person) and not voice_of
     if voice_of and not person:
         person, source, how = voice_of, voices, "pela voz"
     elif voice_of and faces.plain(voice_of["name"]) != faces.plain(person["name"]):
@@ -1200,16 +1337,34 @@ async def panel_reply(q, language):
     named = bool(person) and await name_allowed(cfg, source)
     if q.chat:
         scene += await past_note(q, person["name"] if person else "")
-    result = await generate(cfg, q.question, image, language=language, talk=q.talk or q.chat, person=person["name"] if named else "", how=how,
+    result = await generate(cfg, q.question, image, language=language, talk=q.talk or q.chat, person=person["name"] if named else "", how=how, shown=shown,
                             scene=scene, brief=q.talk, now=q.now)
     if person:
         result["person"] = person
     return result
 
 
+def audit(session, question, reply, channel="painel", **more):
+    """Registra a fala e a resposta no banco, para quem cuida da casa entender os diálogos."""
+    who = (reply.get("person") or {}).get("name", "")
+    diary.log(session, question, reply.get("answer") or reply.get("speech") or "", channel=channel, person=who, model=str(reply.get("model") or "")[:80],
+              provider=str(reply.get("provider") or "")[:40], **more)
+
+
 @app.post("/ask", dependencies=[Depends(admin)])
 async def ask(q: Question):
     start = time.monotonic()
+    more = lambda: dict(image=bool(q.image), seconds=round(time.monotonic() - start, 2), hidden=bool(q.chat and context("painel", q.session).get("private")))
+    try:
+        result = await converse(q, start)
+    except HTTPException as exc:
+        audit(q.session, q.question, {"answer": str(exc.detail)}, failed=True, **more())
+        raise
+    audit(q.session, q.question, result, **more())
+    return result
+
+
+async def converse(q, start):
     language = cfg.language if q.core else spoken_language(q)
     if q.core:
         if q.image:
@@ -1266,12 +1421,17 @@ async def ask(q: Question):
                 context("painel", q.session)["said"].append((q.question[:300], wish["answer"]))
             elif q.chat:
                 context("painel", q.session).setdefault("said", []).append((q.question[:300], ""))
+    offer, telling = result.pop("offer_memory", ""), q.chat and not q.core and result["model"] not in ("memória", "rotinas", "aparelhos", "rostos", "vozes") and can_learn(q)
+    if offer and telling and await learn(q):  # disse “anotado” e agora é verdade
+        result["answer"], telling = offer, False
+    elif offer and q.chat:
+        context("painel", q.session)["keep"] = q.question
     if keep_home(result["answer"]):
         result["private"] = True
-    if result.pop("offer_memory", False) and q.chat:
-        context("painel", q.session)["keep"] = q.question
-    if q.chat and not q.core and result["model"] != "memória" and not context("painel", q.session).get("private"):
+    if q.chat and not q.core and result["model"] not in ("memória", "aparelhos", "rostos", "vozes") and not result.get("private") and not context("painel", q.session).get("private"):
         diary.tell(q.session, (result.get("person") or {}).get("name", ""), q.question, result["answer"])
+    if telling:
+        learn_later(q)
     return dict(result, language=language, seconds=round(time.monotonic() - start, 2))
 
 
@@ -1479,6 +1639,12 @@ async def run(q, c, t=None):
         return "Não consegui concluir a consulta. Verifique o painel Domus."
 
 
+async def heard(answering, q, t):
+    start, speech = time.monotonic(), await answering
+    audit(q.device[:12], q.question or q.action, {"speech": speech}, t.name if t else "Alexa", image=q.action == "camera", seconds=round(time.monotonic() - start, 2))
+    return speech
+
+
 async def expire(device, task):
     await asyncio.sleep(50)
     if device in jobs and jobs[device][1] is task:
@@ -1560,7 +1726,7 @@ async def listen(q: Query):
     if len(jobs) >= 12 and not old:
         fail("Ocupado", 429)
     start = time.monotonic()
-    task = asyncio.create_task(run(q, cfg, t))
+    task = asyncio.create_task(heard(run(q, cfg, t), q, t))
     jobs[q.device] = (start, task)
     if q.request_id:
         v1_requests[key] = (start, digest)
@@ -1925,6 +2091,8 @@ async def listen2(q: Request2, kind: str = Depends(adapter)):
             r["simulated"] = True
         if t and r["ok"]:
             touch(t, r["route"])
+        audit(f"{owner}:{q.conversation_id}"[:80], q.question or q.action, r, t.name if t else "terminal sem cadastro", image=r["route"] == "camera", failed=not r["ok"],
+              seconds=round(time.monotonic() - start, 2))
         record(
             trace,
             t.id if t else "anonimo",
@@ -2737,6 +2905,7 @@ async def fire(r, where=""):
 async def tell(kind, text, routine=""):
     """Alerta no painel e, se escolhido, no celular pelo aplicativo do Home Assistant."""
     await plan_change(plans.alert, kind, text, routine)
+    audit("rotinas", "", {"answer": text}, "rotina")
     if kind != "say":
         diary.note("alert", text)
     if plans.data.phone and kind != "say":
@@ -2786,12 +2955,23 @@ async def poll(camera):
 
 
 async def routine_loop():
-    polls, saved = set(), time.time()
+    polls, saved, asked, cleaned = set(), time.time(), 0.0, 0.0
     while True:
         try:
-            if diary.dirty and not diary.broken and time.time() - saved > 20:
+            if not diary.ready and not diary.broken and time.time() - asked > 15:
+                asked = time.time()
+                try:
+                    await asyncio.to_thread(diary.open)
+                    await meaning_of("oi")  # carrega o modelo antes da primeira conversa
+                except faces.Problem:
+                    pass
+            if time.time() - saved > (3 if diary.logs or diary.fresh else 20):  # conversa vai logo para o banco
                 saved = time.time()
-                diary.save()
+                await settle()
+                await reindex()
+            if diary.ready and not diary.broken and time.time() - cleaned > 3600:
+                cleaned = time.time()
+                diary.expire_talks()
             await tick()
             now, own = time.time(), {c.id for c in all_cameras(cfg)}
             for camera in {c for r in plans.watching() if routines.in_window(r, now) for c in r.trigger.cameras or ip_cameras()} & own:
@@ -2877,8 +3057,11 @@ PAST = dict(dependencies=[Depends(admin)], tags=["memória"])
 
 
 class PastSettings(BaseModel):
-    days: Literal[0, 7, 30, 90]
+    days: Literal[30, 90, 365, -1]
+    keep_events: bool
     keep_talks: bool
+    keep_log: bool
+    learn: bool
 
 
 class FactIn(BaseModel):
@@ -2892,11 +3075,54 @@ async def past_state():
     """Tela Memória. Quem tem a senha do painel vê tudo, inclusive as memórias pessoais."""
     diary.expire()
     d, names = diary.data, cameras_known()
+    try:
+        talks = diary.shelf.count("talk") + len(diary.fresh) if diary.ready else 0
+        logs = diary.shelf.count("log") + len(diary.logs) if diary.ready else 0
+    except faces.Problem:
+        talks, logs = len(diary.fresh), len(diary.logs)
     return dict(
-        broken=diary.broken, days=d.days, keep_talks=d.keep_talks, talks=len(d.talks), facts=[f.model_dump() for f in sorted(d.facts, key=lambda f: -f.at)],
+        broken=diary.broken, ready=diary.ready, smart=sense.available(), days=d.days, keep_events=d.keep_events, keep_talks=d.keep_talks, keep_log=d.keep_log, learn=d.learn, talks=talks, logs=logs, facts=[f.model_dump() for f in sorted(d.facts, key=lambda f: -f.at)],
         people=sorted({p.name for b in (book, voices) for p in b.data.people} | {f.person for f in d.facts if f.person}),
         events=[dict(e.model_dump(), camera=names.get(e.camera, e.camera)) for e in sorted(d.events, key=lambda e: -e.at)[:100]],
         spans=[dict(x.model_dump(), camera=names.get(x.camera, x.camera)) for x in sorted(d.spans, key=lambda x: -x.at)[:20]])
+
+
+async def past_log(find, day, zone, before, limit):
+    try:
+        place = routines.zone(zone)
+        start = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=place) if day else None
+    except ValueError:
+        fail("Data inválida.")
+    end = before or time.time() + 60
+    if start:
+        end = min(end, (start + timedelta(days=1)).timestamp())
+    await settle()
+    diary.require()
+    return await asyncio.to_thread(diary.history, start.timestamp() if start else 0, end, find, limit), place
+
+
+FIND, DAY, ZONE = Query_(default="", max_length=100), Query_(default="", max_length=10), Query_(default="America/Sao_Paulo", max_length=60, pattern=r"^[A-Za-z0-9_+/-]+$")
+
+
+@app.get("/memory/log", **PAST)
+async def past_log_page(find: str = FIND, day: str = DAY, zone: str = ZONE, before: float = 0):
+    """Histórico completo das conversas, do mais novo para o mais antigo."""
+    found, _ = await past_log(find, day, zone, before, 50)
+    return dict(items=[x.model_dump() for x in found], more=len(found) == 50)
+
+
+@app.get("/memory/log.csv", **PAST)
+async def past_log_sheet(find: str = FIND, day: str = DAY, zone: str = ZONE):
+    """O mesmo histórico em planilha, sem cifra: quem baixa cuida do arquivo."""
+    found, place = await past_log(find, day, zone, 0, 100000)
+    text = io.StringIO()
+    sheet = csv.writer(text, delimiter=";")
+    sheet.writerow(["data", "canal", "conversa", "pessoa", "fala", "resposta", "modelo", "onde", "segundos", "com imagem", "falhou"])
+    safe = lambda x: "'" + x if x[:1] in ("=", "+", "-", "@", "\t", "\r") else x  # a planilha não executa o que alguém falou
+    for x in reversed(found):
+        sheet.writerow([f"{datetime.fromtimestamp(x.at, place):%d/%m/%Y %H:%M:%S}", *map(safe, (x.channel, x.session, x.person, "[conversa não guardada, a pedido]" if x.hidden else x.q, x.a, x.model, x.provider)),
+                        str(x.seconds).replace(".", ","), "sim" if x.image else "", "sim" if x.failed else ""])
+    return Response("\ufeff" + text.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="domus-conversas.csv"', "Cache-Control": "no-store"})
 
 
 @app.post("/memory/facts", **PAST)
@@ -2916,12 +3142,12 @@ async def past_forget(fact_id: str):
 
 @app.post("/memory/settings", **PAST)
 async def past_settings(c: PastSettings):
-    diary.settings(c.days, c.keep_talks)
+    diary.settings(**c.model_dump())
     return await past_state()
 
 
 @app.delete("/memory/{what}", **PAST)
-async def past_wipe(what: Literal["facts", "talks", "events"]):
+async def past_wipe(what: Literal["facts", "talks", "events", "log"]):
     diary.wipe(what)
     memory.pop(("panel", "talk"), None)
     return await past_state()
@@ -3059,6 +3285,18 @@ async def probe_ha():
     return "Home Assistant " + str(d.get("version", ""))[:20]
 
 
+async def probe_memory():
+    if diary.broken:
+        fail("As memórias não abrem com esta STORAGE_KEY. Restaure a chave.")
+    if not diary.ready:
+        fail("Banco fora do ar. Sem ele, o Domus conversa mas não lembra.")
+    try:
+        talks = diary.shelf.count("talk")
+    except faces.Problem as exc:
+        fail(exc.message, exc.status)
+    return f"{len(diary.data.facts)} memórias e {talks} conversas. Busca por " + ("sentido." if sense.available() else "palavras: falta o modelo, rode python meaning.py.")
+
+
 async def probe_voice():
     if not cfg.allow_voice:
         fail("Ponte de voz desativada.")
@@ -3109,6 +3347,7 @@ async def diagnostics():
         layer("Ollama", "Abra o Ollama e confira OLLAMA_URL e o modelo escolhido em Assistente.", probe_ollama()),
         layer("Ponte de voz", "Ative a ponte em Assistente e cadastre um terminal.", probe_voice()),
         layer("Home Assistant", "Confira HA_URL e o token salvo em Automação.", probe_ha()),
+        layer("Banco da memória", "Abra o Docker: o banco volta sozinho. Confira DB_PASSWORD em studio/.env.", probe_memory()),
         *(
             [layer("Site da Alexa", "Confira RELAY_URL e RELAY_TOKEN em studio/.env e o site no ar.", probe_relay())]
             if relay
@@ -3164,8 +3403,7 @@ async def main():
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
         clock.cancel()
-        if diary.dirty and not diary.broken:
-            diary.save()
+        await settle()
         for s in servers:
             s.should_exit = True
         await asyncio.gather(*tasks)

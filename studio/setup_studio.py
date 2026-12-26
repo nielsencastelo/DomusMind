@@ -18,4 +18,7 @@ if not path.exists():
             "OLLAMA_URL=http://host.docker.internal:11434\nDOMUS_URL=http://host.docker.internal:8000\nHA_URL=http://host.docker.internal:8123",
             file=f,
         )
+if not any(line.startswith("DB_PASSWORD=") for line in path.read_text(encoding="utf8").splitlines()):  # instalação anterior ao banco
+    with open(path, "a", encoding="utf8", newline="\n") as f:
+        print("\nDB_PASSWORD=" + secrets.token_hex(24), file=f)
 print("Credenciais locais em", path, "— não compartilhe. Use ADMIN_TOKEN para entrar.")

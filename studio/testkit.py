@@ -21,6 +21,70 @@ os.environ.update(
 import httpx
 
 import server as s
+from bank import down
+
+
+class Shelf:
+    """O banco, em listas. test_bank.py confere que o PostgreSQL de verdade responde igual."""
+
+    def __init__(self):
+        self.rows, self.off = {}, False
+
+    def check(self):
+        if self.off:
+            raise down()
+
+    def load(self, kinds):
+        self.check()
+        return [(r[0], r[1], r[6], r[7]) for r in sorted(self.rows.values(), key=lambda r: (r[2], r[0])) if r[1] in kinds]
+
+    def write(self, rows=(), gone=()):
+        self.check()
+        for i in gone:
+            self.rows.pop(i, None)
+        self.rows.update({r[0]: r for r in rows})
+
+    def search(self, kind, owners, start, end, vector, terms, limit):
+        self.check()
+        mine = [r for r in self.rows.values() if r[1] == kind and r[4] in owners and start <= r[2] <= end]
+        like = lambda r: float(r[7] @ vector) if vector is not None and r[7] is not None else 0.0
+        near = sorted((r for r in mine if vector is not None and r[7] is not None), key=like, reverse=True)[:limit]
+        same = sorted((r for r in mine if set(r[5]) & set(terms)), key=lambda r: (len(set(r[5]) & set(terms)), r[2]), reverse=True)[:limit]
+        last = sorted(mine, key=lambda r: r[2], reverse=True)[:limit]
+        return [(r[6], like(r)) for r in {r[0]: r for r in near + same + last}.values()]
+
+    def remove(self, kind, session=None, before=None):
+        self.check()
+        self.rows = {i: r for i, r in self.rows.items() if not (r[1] == kind and session in (None, r[3]) and (before is None or r[2] < before))}
+
+    def page(self, kind, start, end, limit):
+        self.check()
+        return [r[6] for r in sorted(self.rows.values(), key=lambda r: r[2], reverse=True) if r[1] == kind and start <= r[2] < end][:limit]
+
+    def blank(self):
+        self.rows = {i: (*r[:7], None) for i, r in self.rows.items()}
+
+    def bare(self, kind, limit):
+        return [r[6] for r in self.rows.values() if r[1] == kind and r[7] is None][:limit]
+
+    def meanings(self, pairs):
+        for i, v in pairs:
+            if i in self.rows:
+                self.rows[i] = (*self.rows[i][:7], v)
+
+    def count(self, kind):
+        self.check()
+        return sum(r[1] == kind for r in self.rows.values())
+
+
+def new_diary(shelf=None, legacy=None):
+    book = s.recall.Book(shelf or Shelf(), s.vault, b"teste", legacy)
+    book.open()
+    return book
+
+
+s.sense = s.meaning.Engine(home.name)  # sem modelo: a busca usa só palavras
+s.diary = new_diary()
 
 REAL_CLIENT = httpx.AsyncClient
 OFFICE, KITCHEN = "1" * 32, "2" * 32

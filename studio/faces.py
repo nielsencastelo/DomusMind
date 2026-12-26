@@ -212,8 +212,8 @@ class Book:
             result.append(dict(box=face["box"], person=dict(id=person.id, name=person.name) if person else None))
         return result
 
-    def enroll(self, name, frames, person_id=""):
-        """Cadastra ou refaz as amostras de uma pessoa."""
+    def enroll(self, name, frames, person_id="", vectors=None):
+        """Cadastra ou refaz as amostras de uma pessoa. vectors: rostos já separados de uma imagem com mais gente."""
         self.require()
         name = " ".join(name.split())
         if not re.match(NAME, name):
@@ -223,7 +223,7 @@ class Book:
             raise Problem("name_taken", "Já existe alguém com esse nome. Use um apelido ou sobrenome.", 409)
         if not old and len(self.data.people) >= MAX_PEOPLE:
             raise Problem("full", "Limite de pessoas atingido.", 409)
-        vectors = [self.sample(f) for f in frames]
+        vectors = vectors or [self.sample(f) for f in frames]
         for i, v in enumerate(vectors):
             if any(float(np.dot(v, o)) < self.same for o in vectors[:i]):
                 raise Problem("samples_differ", self.TEXT["differ"])
@@ -281,7 +281,7 @@ WHERE = (
 )
 WHO = re.compile(START + (
     r"(?:quem (?:e que )?(?:esta|ta|aparece)" + WHERE + r"|quem (?:voce |vc )?(?:ve|esta vendo|ta vendo|reconhece)" + WHERE
-    + r"|quem e (?:essa|esta|esse|este) (?:pessoa|homem|mulher|cara)" + WHERE + r"|quem sao (?:essas|estas) pessoas" + WHERE
+    + r"|quem e (?:essa|esta|esse|este)(?: (?:pessoa|homem|mulher|cara|menina|menino))?" + WHERE + r"|quem sao (?:essas|estas) pessoas" + WHERE
     + r"|who (?:is|s)" + WHERE + r"|who (?:do|can) you (?:see|recogni[sz]e)" + WHERE + r"|who is this(?: person)?"
     + r"|quien (?:esta|aparece)" + WHERE + r"|a quien (?:ves|reconoces)" + WHERE + r"|quien es (?:esta|esa) persona)") + END)
 FACE = r"(?:(?:o|a|my|mi|meu|minha|nosso) )*(?:rosto|face|cara|cadastro facial|rostro)"
@@ -351,8 +351,8 @@ def answer(kind, language, found=None):
     return say["who"].format(joined) + (" " + say["plus"].format(count) if others else "")
 
 
-def download(folder, base=ZOO, files=FILES):
-    """Baixa os modelos uma vez, na instalação, e confere o SHA-256."""
+def download(folder, base=ZOO, files=FILES, whole=False):
+    """Baixa os modelos uma vez, na instalação, e confere o SHA-256. Com whole, o lugar já inclui o nome do arquivo."""
     import httpx
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -361,7 +361,7 @@ def download(folder, base=ZOO, files=FILES):
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
             print("ok", name)
             continue
-        r = httpx.get(base + place + name, follow_redirects=True, timeout=600)
+        r = httpx.get(base + place + ("" if whole else name), follow_redirects=True, timeout=600)
         r.raise_for_status()
         if hashlib.sha256(r.content).hexdigest() != digest:
             raise SystemExit(f"{name}: SHA-256 inesperado; nada foi gravado.")

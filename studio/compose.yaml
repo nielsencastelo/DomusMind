@@ -13,6 +13,9 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - studio_data:/data
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -21,5 +24,25 @@ services:
       interval: 25s
       timeout: 5s
       retries: 4
+  # Memória de longo prazo. Só este computador alcança a porta. O Studio funciona sem ele, mas não lembra.
+  db:
+    image: pgvector/pgvector:0.8.1-pg17@sha256:3e8b3adfd27b5707128f60956f62a793c3c9326ea8cfaf0eab7adccb5d700b21
+    environment:
+      POSTGRES_USER: domus
+      POSTGRES_DB: domus
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?Rode python setup_studio.py para criar a senha do banco}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - memory_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U domus -d domus"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 volumes:
+  memory_data:
   studio_data:
