@@ -18,6 +18,8 @@ const HOUSE_WORDS = [
   ["Na pasta do projeto, abra o PowerShell e execute:", "In the project folder, open PowerShell and run:", "En la carpeta del proyecto, abre PowerShell y ejecuta:"],
   ["Já liguei, procurar de novo", "It is on, look again", "Ya lo encendí, buscar de nuevo"],
   ["Já tenho um Home Assistant em outro aparelho", "I already have Home Assistant on another device", "Ya tengo Home Assistant en otro aparato"],
+  ["Esqueci a senha do Home Assistant", "I forgot the Home Assistant password", "Olvidé la contraseña de Home Assistant"],
+  ["Não precisa cadastrar tudo de novo. Na pasta do projeto, abra o PowerShell e execute o comando abaixo. Ele mostra o seu usuário e troca só a senha; os aparelhos ficam.", "No need to set everything up again. In the project folder, open PowerShell and run the command below. It shows your username and changes only the password; the devices stay.", "No hace falta registrar todo de nuevo. En la carpeta del proyecto, abre PowerShell y ejecuta el comando de abajo. Muestra tu usuario y cambia solo la contraseña; los aparatos quedan."],
   ["Endereço na sua rede", "Address on your network", "Dirección en tu red"],
   ["Usar este endereço", "Use this address", "Usar esta dirección"],
   ["Voltar ao deste computador", "Go back to this computer's", "Volver al de este equipo"],
@@ -169,7 +171,7 @@ const housePanel = (() => {
       if (found.state === "off") parts.push(...offline(found, working, failed));
       if (found.state === "new") parts.push(account());
       if (found.state === "login") parts.push(node("p", "Este Home Assistant já tem dono. Entre com a sua conta dele, de administrador, e eu crio o acesso sozinho. A senha não passa pelo Domus."),
-        row(main(button("Entrar no Home Assistant", login))));
+        row(main(button("Entrar no Home Assistant", login))), ...(found.custom ? [] : [forgot()]));
       if (!working) parts.push(elsewhere(found));
     }
     hub.replaceChildren(...parts);
@@ -199,6 +201,13 @@ const housePanel = (() => {
     else parts.push(node("p", "Na pasta do projeto, abra o PowerShell e execute:"), node("code", ".\\INICIAR.bat -Casa"));
     parts.push(row(button("Já liguei, procurar de novo", check)));
     return parts;
+  }
+  function forgot() {
+    const more = node("details");
+    more.append(node("summary", "Esqueci a senha do Home Assistant"),
+      node("p", "Não precisa cadastrar tudo de novo. Na pasta do projeto, abra o PowerShell e execute o comando abaixo. Ele mostra o seu usuário e troca só a senha; os aparelhos ficam."),
+      node("code", "powershell -ExecutionPolicy Bypass -File .\\NOVA-SENHA-CASA.ps1"));
+    return more;
   }
   function elsewhere(found) {
     const more = node("details"), [wrap, field] = input("Endereço na sua rede", {type: "url", placeholder: "http://192.168.0.10:8123", required: true});

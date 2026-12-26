@@ -52,6 +52,11 @@ conta no Home Assistant.
 Um aparelho por pedido. Portas, portões, fechaduras e alarmes são recusados. Não use com aquecedor, bomba ou equipamento que
 não possa desligar.
 
+## Esqueci a senha do Home Assistant
+
+Na pasta do projeto: `powershell -ExecutionPolicy Bypass -File .\NOVA-SENHA-CASA.ps1`. Troca só a senha e reinicia o Home Assistant; contas, marcas e aparelhos ficam.
+**Não** use `docker compose down -v`: apaga tudo. Vale só para o Home Assistant do Docker deste computador.
+
 ## Problemas
 
 | O Domus responde | O que fazer |
