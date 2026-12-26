@@ -7,7 +7,7 @@
 **Get a greeting by name, ask what’s on camera and turn on the office light.**<br>
 DomusMind brings local AI, cameras and Home Assistant together on your computer.
 
-[**Try Studio**](#quick-start) · [**Face and voice recognition**](#face-and-voice-recognition) · [**Voice**](#voice) · [**Explore Platform**](#platform) · [**Documentation**](#documentation)
+[**Try Studio**](#quick-start) · [**AI models**](#ai-models-in-studio) · [**Face and voice recognition**](#face-and-voice-recognition) · [**Voice**](#voice) · [**Explore Platform**](#platform) · [**Documentation**](#documentation)
 
 [English](docs/guia/en.md) · [Português do Brasil](docs/guia/pt-BR.md) · [Español](docs/guia/es.md)
 
@@ -107,6 +107,25 @@ After [configuring Gemini](docs/studio/conversa.md), choose **Home → Talk by v
 - **Talk without video.** Clear **Show the webcam to Domus while talking** before starting. If you enrolled your voice, try *“Do you recognize my voice?”*
 - **Look something up.** Enable internet lookups in **Assistant** to ask Gemini to search Google or open a site. Studio shows available sources below the reply. Searches send the question to Google and may incur charges.
 
+## AI models in Studio
+
+When you ask *“What am I holding?”* with the webcam enabled, Studio takes a frame for that turn. Gemini transcribes your question, the selected vision model examines the frame and a speech model reads the answer aloud. The panel analyzes individual snapshots, so it can miss changes between questions.
+
+Open **Assistant** to check your text, vision and voice settings. The table lists the [defaults](studio/models.py) and [model selection rules](studio/server.py). Your saved choices can differ.
+
+| Task | Model or service | Where it runs |
+| --- | --- | --- |
+| Answer text questions | Ollama defaults to `gemma3:4b`. The quick start uses `qwen3.5:4b`. You can also select Gemini Flash. | On your computer with a local Ollama model, or on Google’s servers with Gemini. |
+| Describe objects and scenes | A vision-capable Ollama model or Gemini Flash. If you leave the separate Ollama vision model blank, Studio uses the selected text model for images too. | Local with a downloaded vision model. Sending frames to Gemini requires permission. |
+| [Locate and recognize faces](studio/faces.py) | YuNet locates faces. SFace compares each face with enrolled profiles. | Local CPU via OpenCV. |
+| [Identify the speaker](studio/speakers.py) | CAM++ compares a voice sample with enrolled voices. This feature is experimental. | Local CPU via ONNX Runtime. |
+| Transcribe speech during **Talk by voice** | `gemini-3.5-flash-lite` converts microphone audio to text. | Google receives the audio, even when speaker identification runs locally. |
+| Read replies aloud | Gemini speech synthesis defaults to `gemini-3.8-flash-lite-tts` with the **Kore** voice. The panel also offers browser read-aloud. | Gemini receives the reply text. Browser processing depends on the installed voice. |
+
+During initial Gemini setup, Studio checks the models available to your API key. It tries `gemini-3.6-flash`, `gemini-3.5-flash-lite` and `gemini-2.5-flash` in that order for chat and, if you allow photo sharing, vision.
+
+**Can I keep the same voice with a local model?** Yes. Choose local Ollama models for text and vision and keep Gemini as the panel voice. Google still handles transcription and speech synthesis. **Strict local mode** blocks Gemini, so hands-free conversation in the panel becomes unavailable. You can still type questions, analyze snapshots with a local vision model and use [face and speaker recognition](#face-and-voice-recognition).
+
 ## Architecture
 
 ![Studio connects locally to a browser, Assist, Ollama, IP cameras and Home Assistant. Alexa and optional Gemini use the internet.](docs/assets/domusmind-routes.svg)
@@ -115,7 +134,6 @@ With the hosted relay, the agent at home initiates the HTTPS connection. The rel
 
 - **Local inference** — Ollama handles text and vision. Studio’s strict local mode blocks its own outbound internet requests. Gemini image sharing requires separate permission.
 - **Device access** — Assign cameras and permissions to each voice terminal. Revoke a terminal without changing the others.
-- **[Local recognition](#face-and-voice-recognition)** — Studio uses YuNet to locate faces, SFace to compare them and CAM++ to compare voices. These models work independently of the chat provider.
 
 ## Platform
 
