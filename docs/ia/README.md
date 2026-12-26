@@ -10,6 +10,7 @@
 | 🗣️ **Kokoro** | Fala em português, inglês e espanhol, com voz feminina | seu computador | ✅ |
 | 🎙️ **Gemini TTS, voz Kore** | A voz mais natural | Google | — |
 | 🙂 **YuNet + SFace** | Cumprimenta pelo nome quem autorizou o rosto | seu computador | ✅ |
+| 🚶 **YOLOX-S** | Vê se há pessoas na câmera, para as [rotinas](../rotinas/README.md) | seu computador | ✅ |
 | 🔊 **CAM++** | Percebe quem está falando | seu computador | ✅ |
 
 Na **Platform**: agentes com LangGraph, detecção com YOLO, faster-whisper, voz XTTS v2, e Ollama, Gemini, OpenAI ou Claude por agente.
@@ -54,7 +55,8 @@ Repetir: `tests/bench/chat_real.py`. O maior ganho do Gemini está em **ver**; a
 | Whisper, faster-whisper | MIT | |
 | Kokoro-82M | Apache-2.0 | O programa que o executa, sherpa-onnx 1.13.8, inclui o espeak-ng, **GPL-3.0**. Confira antes de distribuir uma imagem com a voz local |
 | YuNet, SFace, CAM++ | MIT, Apache-2.0, Apache-2.0 | [rostos](../rostos/decisoes.md), [vozes](../vozes/decisoes.md) |
+| YOLOX-S | Apache-2.0 | [rotinas](../rotinas/decisoes.md) |
 | Qwen, Gemma e outros do Ollama | cada um tem a sua | Confira na página do modelo |
 | XTTS v2 e YOLO, na Platform | termos próprios | Podem restringir uso comercial |
 
-Os arquivos baixados têm SHA-256 fixado em `studio/local_voice.py`, `faces.py` e `speakers.py`.
+Os arquivos baixados têm SHA-256 fixado em `studio/local_voice.py`, `faces.py`, `speakers.py` e `people.py`.

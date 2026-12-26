@@ -4,6 +4,7 @@
 |---|---|---|---|
 | Studio: painel, ponte de voz e componente do Home Assistant | [studio/](studio/README.md) | `studio/`, `custom_components/domusmind/`, `tests/` | 1.1 implementada, sem validação física |
 | **As IAs do projeto e o modo local** | [ia/](ia/README.md) | `studio/local_voice.py`, `chat.py` | modo local testado nesta máquina; Docker não executado |
+| **Rotinas: ficar de olho nas câmeras, avisar e agir na hora certa** | [rotinas/](rotinas/README.md) | `studio/routines.py`, `people.py`, tela Rotinas | testado com simulação e Gemini real; falta testar com pessoas e câmeras |
 | Rostos: cadastro e identificação | [rostos/](rostos/README.md) | `studio/faces.py`, rotas `/faces` | pronto; falta testar com pessoas |
 | Vozes: quem está falando | [vozes/](vozes/README.md) | `studio/speakers.py`, rotas `/speakers` | experimental; falta testar com pessoas |
 | **Luzes e tomadas sem abrir o Home Assistant** | [casa/](casa/README.md) | `studio/house.py`, `radar.py`, rotas `/ha` | testado com Home Assistant real, sem aparelho físico |

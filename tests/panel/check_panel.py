@@ -318,7 +318,7 @@ def check_routines(page, name):
     page.click("[data-go=routines]")
     page.click("#routinePanel button:has-text('Nova rotina')")
     page.fill("#routinePanel form input[required]", "Olho no pai")
-    page.fill("#routinePanel form label:has-text('Como chamar') input", "seu pai")
+    check(page.is_hidden("#routinePanel form label:has-text('Como chamar')"), f"{name}: sem rosto escolhido, a rotina não promete saber quem é")
     page.fill("#routinePanel form label:has-text('Segundos sem ver') input", "5")
     page.screenshot(path=str(out / f"{name}-rotina-edicao.png"), full_page=True)
     page.click("#routinePanel form button:has-text('Salvar rotina')")
@@ -327,7 +327,7 @@ def check_routines(page, name):
     page.fill("#routinePanel form input[required]", "Cuidar do pai")
     page.click("#routinePanel form button:has-text('Salvar rotina')")
     wait(page, "el('routinePanel').innerText.includes('Cuidar do pai')")
-    check(len(s.plans.data.routines) == 1 and s.plans.data.routines[0].trigger.label == "seu pai", f"{name}: rotina criada e editada na tela")
+    check(len(s.plans.data.routines) == 1 and s.plans.data.routines[0].trigger.wait == 5, f"{name}: rotina criada e editada na tela")
     page.click("#routinePanel button:has-text('Mostrar câmeras')")
     wait(page, "el('routinePanel').querySelectorAll('.fields input[type=checkbox]').length === 2")
     for box in page.locator("#routinePanel .fields input[type=checkbox]").all():
@@ -341,8 +341,8 @@ def check_routines(page, name):
     s.looker.boxes = []
     page.wait_for_selector("#alarm", timeout=25000)
     page.screenshot(path=str(out / f"{name}-alarme.png"))
-    check("seu pai" in page.inner_text("#alarm"), f"{name}: saída vira alarme na tela: {page.inner_text('#alarm p')}")
-    wait(page, "said.some((x) => x[0].includes('pai'))")
+    check("saiu da vista" in page.inner_text("#alarm"), f"{name}: saída vira alarme na tela: {page.inner_text('#alarm p')}")
+    wait(page, "said.some((x) => x[0].includes('saiu'))")
     page.click("#alarm button")
     wait(page, "!document.querySelector('#alarm')")
     page.click("#routinePanel button:has-text('Parar de vigiar')")
@@ -365,7 +365,7 @@ def check_routines(page, name):
       return {extra, size: wav.length ?? wav.size, where, off: tracks.every((x) => x.readyState === 'ended')};
     }""")
     check(heard["extra"] >= 1 and heard["size"] and heard["where"] in ("Sala", "Escritório") and heard["off"], f"{name}: vários microfones ouvem, um é escolhido e todos desligam {heard}")
-    page.evaluate("localStorage.removeItem('domus_ears'); place = ''")
+    page.evaluate("localStorage.removeItem('domus_ears'); place = ''; said.length = 0")
     page.click("#earsOpen")
 
 

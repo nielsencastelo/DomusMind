@@ -1,5 +1,17 @@
 # Decisões
 
+## 26/12/2026 · Vários microfones e câmeras Yoosee
+
+| Decisão | Por quê |
+|---|---|
+| Todos os microfones gravam a mesma fala, e fica a do que ouviu melhor em relação ao próprio ruído | A placa de som e a webcam têm volumes diferentes; comparar só o volume escolheria sempre a mesma |
+| O principal ganha quando a diferença é menor que 15% | Não ficar trocando à toa |
+| O navegador guarda a lista de microfones | O endereço de cada um só vale nele |
+| Yoosee é um atalho de RTSP: `/onvif2`, UDP e depois TCP | Relatos dizem que ela só manda vídeo por UDP |
+
+🟢 `test_chat.py`, `check_panel.py` com microfones simulados. 🔴 Falta testar com Focusrite e webcam juntas e com uma Yoosee.
+Rotinas: [../rotinas/decisoes.md](../rotinas/decisoes.md). **Muda** "Sem agendamento", abaixo.
+
 ## 26/12/2026 · Tudo neste computador
 
 Origem: pedido do usuário para rodar sem a web, mantendo o Gemini como está.

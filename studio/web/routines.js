@@ -13,7 +13,7 @@ const ROUTINE_WORDS = [
   ["Marque as que devem vigiar. Pode ser mais de uma: o Domus junta o que todas veem, e trocar de cômodo não conta como sair. As imagens são analisadas aqui e descartadas.", "Tick the ones that should watch. It can be more than one: Domus combines what they all see, and changing rooms does not count as leaving. Images are analyzed here and discarded.", "Marca las que deben vigilar. Puede ser más de una: Domus junta lo que ven todas, y cambiar de habitación no cuenta como salir. Las imágenes se analizan aquí y se descartan."],
   ["Mostrar câmeras", "Show cameras", "Mostrar cámaras"], ["Nome desta câmera, como “Sala”", "Name of this camera, such as “Living room”", "Nombre de esta cámara, como “Sala”"],
   ["Começar a vigiar", "Start watching", "Empezar a vigilar"], ["Parar de vigiar", "Stop watching", "Dejar de vigilar"],
-  ["De olho", "Watching", "Vigilando"], ["pessoas", "people", "personas"], ["ninguém", "nobody", "nadie"], ["parada", "stopped", "detenida"],
+  ["De olho", "Watching", "Vigilando"], ["pessoa", "person", "persona"], ["pessoas", "people", "personas"], ["ninguém", "nobody", "nadie"], ["parada", "stopped", "detenida"],
   ["Deixe esta aba aberta: é ela que vê as câmeras USB. Câmeras IP, cadastradas em Visão, funcionam sem ela.", "Keep this tab open: it is what sees the USB cameras. IP cameras, added in Vision, work without it.", "Deja esta pestaña abierta: es la que ve las cámaras USB. Las cámaras IP, registradas en Visión, funcionan sin ella."],
   ["É uma ajuda, não um equipamento de segurança ou de saúde: a câmera pode falhar ou não ver a pessoa. Avise quem mora na casa que ela está ligada.", "It is a help, not safety or medical equipment: the camera may fail or miss the person. Tell the people in the house that it is on.", "Es una ayuda, no un equipo de seguridad ni de salud: la cámara puede fallar o no ver a la persona. Avisa a quienes viven en la casa que está encendida."],
   ["Ligue uma rotina de câmera para começar.", "Turn on a camera routine to start.", "Activa una rutina de cámara para empezar."],
@@ -119,9 +119,10 @@ const routinePanel = (() => {
       camera.forEach(x => (x.hidden = when.value === "time"));
       clockOnly.forEach(x => (x.hidden = when.value !== "time"));
       g.hidden = when.value !== "leaves";
+      f.hidden = when.value === "time" || !who.value; // sem reconhecer o rosto, não dá para dizer que foi essa pessoa
       at.required = when.value === "time";
     };
-    when.onchange = toggle;
+    when.onchange = who.onchange = toggle;
     toggle();
     const form = node("form", "", "fields"), save = node("button", "Salvar rotina", "accent"), line = row(save, button("Cancelar", close));
     line.classList.add("full");
@@ -136,7 +137,7 @@ const routinePanel = (() => {
       if (!actions.length) return notice("Escolha o que fazer.");
       const time = when.value === "time";
       const trigger = time ? {type: "time", at: at.value, date: date.value, days: date.value ? [] : ticks.flatMap((x, n) => (x[1].checked ? [n] : []))}
-        : {type: "camera", event: when.value, who: who.value, label: label.value.trim() || who.selectedOptions[0].dataset.name || (who.value ? who.selectedOptions[0].text : ""),
+        : {type: "camera", event: when.value, who: who.value, label: who.value ? label.value.trim() || who.selectedOptions[0].text : "",
           wait: Number(wait.value), cameras: eyesFor.filter(x => x[2].checked).map(x => x[0])};
       save.disabled = true;
       try {
@@ -290,7 +291,7 @@ const routinePanel = (() => {
     let people = 0;
     for (const eye of eyes.values()) {
       people += eye.state?.people || 0;
-      if (eye.note) eye.note.textContent = eye.track.readyState !== "live" ? t("parada") : !eye.state ? "…" : eye.state.people ? `${eye.state.people} ${t("pessoas")}${eye.state.known.length ? " · " + eye.state.known.join(", ") : ""}` : t("ninguém");
+      if (eye.note) eye.note.textContent = eye.track.readyState !== "live" ? t("parada") : !eye.state ? "…" : eye.state.people ? `${eye.state.people} ${t(eye.state.people > 1 ? "pessoas" : "pessoa")}${eye.state.known.length ? " · " + eye.state.known.join(", ") : ""}` : t("ninguém");
     }
     el("watchTag").hidden = !eyes.size;
     el("watchTag").textContent = t("De olho") + (eyes.size > 1 ? " · " + eyes.size : "");

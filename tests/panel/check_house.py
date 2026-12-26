@@ -72,7 +72,7 @@ try:
         page.click("[data-go=desk]")
         page.fill("#question", "ligue o abajur da sala")
         page.click("#send")
-        expect(page.locator("#feed")).to_contain_text("Abajur: ligado", timeout=20000)
+        expect(page.locator("#feed")).to_contain_text("liguei o abajur", timeout=20000)
         check(True, "o aparelho autorizado liga pela conversa")
 
         page.click("[data-go=automation]")

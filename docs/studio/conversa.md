@@ -27,7 +27,11 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 ## Fale do seu jeito
 
 Não há frase certa: "dá uma claridade aqui", "agora desliga a outra", "apaga tudo", "quem está do meu lado?", "e a roupa dela?". Um pedido e uma pergunta
-podem vir juntos: "liga a luz e me diz as notícias". Portão, bomba e aquecedor pedem confirmação. Ele ainda não programa ações para depois.
+podem vir juntos: "liga a luz e me diz as notícias". Portão, bomba e aquecedor pedem confirmação. Para depois ou para sempre, peça uma [rotina](../rotinas/README.md): "apaga a luz todo dia às 22h".
+
+**Vários microfones:** em **Microfones da casa**, marque os que devem ouvir e diga onde ficam, como `Escritório`. Todos ouvem juntos, e vale o que captou
+melhor em relação ao próprio ruído. "Liga a luz" acende a do cômodo de onde você falou, se houver uma só. São até seis, ligados a este computador;
+todos desligam ao encerrar a conversa.
 
 ## Sem internet
 

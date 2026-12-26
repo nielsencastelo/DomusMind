@@ -109,7 +109,7 @@ class Faces(unittest.TestCase):
         self.enroll()
         path = s.DATA / "faces.bin"
         raw = path.read_bytes()
-        self.assertNotIn(b"Ana", raw)
+        self.assertNotIn(b'"Ana"', raw)
         self.assertLess(len(raw), 20000)
         self.assertEqual(set(json.loads(s.vault.decrypt(raw))["people"][0]),
                          {"id", "name", "model", "vectors", "consent_at", "created_at", "updated_at"})

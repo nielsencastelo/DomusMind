@@ -273,7 +273,7 @@ const WORDS = [
   ["Você", "You", "Tú"],
   ["Consultando…", "Asking…", "Consultando…"],
   ["Faça uma pergunta ou capture um quadro para analisar a cena. Você escolhe quando enviar a imagem.", "Ask a question or capture a frame to analyse the scene. You choose when to send the image.", "Haz una pregunta o captura una imagen para analizar la escena. Tú eliges cuándo enviar la imagen."],
-  ["DomusMind Studio · 1.1 / Fotos sob demanda / Sem gravação contínua", "DomusMind Studio · 1.1 / Photos on demand / No continuous recording", "DomusMind Studio · 1.1 / Fotos a pedido / Sin grabación continua"],
+  ["DomusMind Studio · 1.1 / Câmera só quando você pede / Sem gravação contínua", "DomusMind Studio · 1.1 / Camera only when you ask / No continuous recording", "DomusMind Studio · 1.1 / Cámara solo cuando lo pides / Sin grabación continua"],
   ["Falta escolher a IA. Para rodar neste computador, instale e abra o Ollama e entre de novo.", "Choose the AI. To run it on this computer, install and open Ollama, then sign in again.", "Falta elegir la IA. Para usarla en esta computadora, instala y abre Ollama y entra de nuevo."],
   ["Falta escolher o modelo de IA. Estes estão instalados e entendem texto e imagem:", "Choose the AI model. These are installed and understand text and images:", "Falta elegir el modelo de IA. Estos están instalados y entienden texto e imagen:"],
   ["Nenhum modelo instalado entende imagens. No terminal, execute “ollama pull qwen3.5:4b” e entre de novo.", "No installed model understands images. In the terminal, run “ollama pull qwen3.5:4b” and sign in again.", "Ningún modelo instalado entiende imágenes. En la terminal, ejecuta “ollama pull qwen3.5:4b” y entra de nuevo."],

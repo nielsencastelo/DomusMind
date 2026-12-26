@@ -562,6 +562,16 @@ def without_names(turns, person):
 CLAIM = re.compile(
     r"\b(?:ligando|acendendo|apagando|desligando|liguei|acendi|apaguei|desliguei|vou (?:ligar|acender|apagar|desligar)|(?:luz|lampada|aparelho|tomada) (?:ligad|acesa|apagad|desligad)\w*"
     r"|turning (?:it |the \w+ )?(?:on|off)|(?:i ve |i have |i )?turned|encendiendo|encendi|apague|voy a (?:encender|apagar))\b")
+PROMISE = re.compile(
+    r"\b(?:(?:te|lhe) (?:aviso|avisarei|chamo|chamarei|alerto|lembro|lembrarei)|aviso voce|vou (?:te |lhe |ficar |continuar )?(?:avisar|chamar|alertar|lembrar|monitorar|vigiar|de olho|monitorando|vigiando)"
+    r"|(?:estou|fico|ficarei) (?:de olho|monitorando|vigiando)|monitoramento (?:ativ|inici|lig)\w*|(?:lembrete|alarme|alerta|rotina) (?:definid|criad|salv|programad|agendad|ativad|configurad)\w*"
+    r"|i (?:ll|will) (?:let you know|keep|watch|monitor|remind|alert|call|notify)|(?:reminder|alarm|alert|routine) (?:is )?(?:set|created|saved)"
+    r"|te (?:avisare|llamare|recordare)|voy a (?:avisarte|vigilar|monitorear|recordarte)|recordatorio (?:cread|guardad)\w*)\b")
+NOT_KEPT = {
+    "pt-BR": "Ainda não guardei essa rotina. Diga de novo com o que devo vigiar ou a hora, e o que fazer, como “se alguém sair da câmera, me chama”.",
+    "en-US": "I have not saved that routine yet. Say again what to watch or the time, and what to do, such as “if someone leaves the camera, call me”.",
+    "es-ES": "Todavía no guardé esa rutina. Di otra vez qué vigilar o la hora, y qué hacer, como “si alguien sale de la cámara, llámame”.",
+}
 ORDER = re.compile(r"\b(?:lig(?:a|ue|ar)|deslig(?:a|ue|ar)|acend(?:a|e|er)|apag(?:a|ue|ar)|turn|switch|enciend\w+|encender|prend\w+)\b")
 NOTHING = {
     "pt-BR": "Ainda não acionei nada: não entendi qual aparelho. Diga, por exemplo, “ligue a luz”.",
@@ -691,6 +701,8 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         text = rest if len(rest) > 12 else untouched
     if ORDER.search(policy.norm(question)) and CLAIM.search(policy.norm(text)):
         text = untouched
+    if routines.HINT.search(policy.norm(question)) and PROMISE.search(policy.norm(text)):
+        text = NOT_KEPT[language or c.language]  # quem vigia e lembra é a rotina salva, nunca a promessa do modelo
     if (talk or not image) and c is cfg and c.memory_turns:
         remember(key, question, text)
     return {
@@ -876,7 +888,7 @@ async def next_step(ctx, draft, q, language, done):
             t["label"] = routines.yours(label, language)
             if faces_on and book.data.people:
                 return ask("who", say["who"].format(label=t["label"], names=", ".join(p.name for p in book.data.people)))
-            return ask("anyone", say["nobody"].format(label=t["label"]))
+            return ask("anyone", say["nobody"].format(label=routines.yours(t["label"], language)))
     if not draft["actions"]:
         if t["type"] == "time":
             return ask("what", say["what"])

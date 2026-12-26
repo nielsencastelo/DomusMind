@@ -8,6 +8,7 @@ O Gemini real foi testado com voz e imagem sintéticas. Faltam Echo, câmera RTS
 | Documento | Conteúdo |
 |---|---|
 | [nao-quebrar.md](nao-quebrar.md) | Invariantes; ler antes de mexer |
+| [cameras.md](cameras.md) | Ligar câmeras IP, inclusive Yoosee |
 | [conversa.md](conversa.md) | Conversar por voz no painel, com roteiro de apresentação |
 | [aparelhos.md](aparelhos.md) | Ligar luzes e tomadas, inclusive Sonoff |
 | [arquitetura.md](arquitetura.md) | Mapa do código e fluxo de um pedido |

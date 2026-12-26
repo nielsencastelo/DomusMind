@@ -228,24 +228,24 @@ class Presence:
 
 HINT = re.compile(
     r"\b(?:rotinas?|toda vez|sempre que|todo dia|todos os dias|toda (?:noite|manha|tarde|semana|segunda|terca|quarta|quinta|sexta)|todo (?:sabado|domingo)"
-    r"|de olho|vigi\w*|monitor\w*|me (?:avis|cham|alert|lembr|acord)\w*|lembrete|alarme|alerta|as \d{1,2}|\d{1,2} ?(?:h|horas)|daqui a|amanha|mais tarde|quando|se (?:o|a|meu|minha|alguem|um|uma|ele|ela|eu)"
+    r"|de olho|vigi\w*|monitor\w*|me (?:avis|cham|alert|lembr|acord)\w*|lembrete|alarme|alerta|as \d{1,2}|as (?:sete|oito|nove|dez|onze)|a uma da|as (?:duas|tres|quatro|cinco|seis) (?:da|e meia|em ponto|horas)|meio dia|meia noite|de segunda a|(?:na|no) (?:segunda|terca|quarta|quinta|sexta|sabado|domingo)|\d{1,2} ?(?:h|horas)|daqui a|amanha|mais tarde|quando|se (?:o|a|meu|minha|alguem|um|uma|ele|ela|eu)"
     r"|programa\w*|agend\w*|every|whenever|when|if|keep an eye|watch|let me know|call me|alert me|remind|at \d|routine|tomorrow"
     r"|cada vez|siempre que|todos los dias|avisame|llamame|vigila|cuando|si (?:mi|alguien|el|ella)|a las \d|recuerdame|manana)\b")
 NO = re.compile(r"^(?:(?:nao|cancela\w*|deixa(?: pra la)?|esquece|para|melhor nao|no|cancel|never mind|forget it|dejalo|obrigad[ao]|precisa|quero|thanks|gracias) ?)+$")
 ANYONE = re.compile(r"\b(?:alguem|qualquer (?:um|uma|pessoa)|todo mundo|todos|pessoa|gente|anyone|anybody|someone|somebody|alguien|cualquiera|nadie|ninguem)\b")
 ME = re.compile(r"^(?:eu|mim|me|voce|i|yo|you|usuario|user)$")
-SCHEMA = {
+SCHEMA = {  # sem opção vazia em enum: o Gemini recusa o pedido inteiro
     "type": "object",
     "properties": {
         "intent": {"type": "string", "enum": ["create", "edit", "delete", "pause", "resume", "list", "none"]},
         "target": {"type": "integer", "description": "número da rotina salva, ou 0"},
         "name": {"type": "string"},
-        "trigger": {"type": "string", "enum": ["time", "camera", ""]},
+        "trigger": {"type": "string", "enum": ["time", "camera", "none"]},
         "at": {"type": "string"},
         "days": {"type": "array", "items": {"type": "integer"}},
         "date": {"type": "string"},
         "cameras": {"type": "array", "items": {"type": "string"}},
-        "event": {"type": "string", "enum": ["leaves", "appears", ""]},
+        "event": {"type": "string", "enum": ["leaves", "appears", "none"]},
         "who": {"type": "string"},
         "wait": {"type": "integer"},
         "start": {"type": "string"},
@@ -340,7 +340,7 @@ SAY = {
         on_days="{days} às {at}", window=", das {start} às {end}", alert="chamo você", say="digo “{text}”", on="ligo {name}", off="desligo {name}", and_=" e ", you="você",
         saved="Pronto, salvei a rotina “{name}”: {text}.", confirm="Entendi: {text}. Posso ligar a câmera e começar?", started="Pronto, estou de olho. {text}.",
         hour="A que horas?", who="Quem é {label} nos rostos cadastrados? Tenho {names}. Se preferir, diga “qualquer pessoa”.",
-        nobody="Ainda não conheço o rosto de {label}. Cadastre na Central, com a autorização dele ou dela. Quer que, por enquanto, eu vigie qualquer pessoa?",
+        nobody="Ainda não reconheço pelo rosto: {label}. Cadastre a pessoa na Central, com a autorização dela. Quer que, por enquanto, eu vigie qualquer pessoa?",
         what="O que eu faço nessa hora: chamo você, digo algo ou mexo em um aparelho?", when="Quando? Em um horário, ou quando alguém sair ou aparecer na câmera?",
         dropped="Tudo bem, não salvei.", which="Qual rotina? Tenho: {names}.", none="Você ainda não tem rotinas.", list="Suas rotinas: {names}.", delete="Apago a rotina “{name}”?",
         deleted="Apaguei a rotina “{name}”.", paused="Pausei a rotina “{name}”.", resumed="Liguei a rotina “{name}”.", danger="Não coloco {name} em rotina: pode mover ou aquecer algo sem ninguém por perto.",
@@ -351,7 +351,7 @@ SAY = {
         on_days="{days} at {at}", window=", from {start} to {end}", alert="I call you", say="I say “{text}”", on="I turn on {name}", off="I turn off {name}", and_=" and ", you="you",
         saved="Done, I saved the routine “{name}”: {text}.", confirm="Got it: {text}. Can I turn on the camera and start?", started="Done, I'm watching. {text}.",
         hour="At what time?", who="Who is {label} among the registered faces? I have {names}. Or say “anyone”.",
-        nobody="I don't know {label}'s face yet. Register it in Home, with their consent. Should I watch for anyone for now?",
+        nobody="I can't recognize by face yet: {label}. Register the person in Home, with their consent. Should I watch for anyone for now?",
         what="What should I do then: call you, say something or switch a device?", when="When? At a time, or when someone leaves or shows up on camera?",
         dropped="All right, I didn't save it.", which="Which routine? I have: {names}.", none="You have no routines yet.", list="Your routines: {names}.", delete="Delete the routine “{name}”?",
         deleted="I deleted the routine “{name}”.", paused="I paused the routine “{name}”.", resumed="I turned on the routine “{name}”.", danger="I won't put {name} in a routine: it may move or heat something with nobody around.",
@@ -362,7 +362,7 @@ SAY = {
         on_days="{days} a las {at}", window=", de {start} a {end}", alert="te llamo", say="digo “{text}”", on="enciendo {name}", off="apago {name}", and_=" y ", you="tú",
         saved="Listo, guardé la rutina “{name}”: {text}.", confirm="Entendido: {text}. ¿Puedo encender la cámara y empezar?", started="Listo, estoy vigilando. {text}.",
         hour="¿A qué hora?", who="¿Quién es {label} en los rostros registrados? Tengo {names}. O di “cualquiera”.",
-        nobody="Todavía no conozco el rostro de {label}. Regístralo en Inicio, con su autorización. ¿Quieres que por ahora vigile a cualquiera?",
+        nobody="Todavía no reconozco por el rostro: {label}. Registra a la persona en Inicio, con su autorización. ¿Quieres que por ahora vigile a cualquiera?",
         what="¿Qué hago entonces: te llamo, digo algo o muevo un aparato?", when="¿Cuándo? ¿A una hora, o cuando alguien salga o aparezca en la cámara?",
         dropped="Está bien, no la guardé.", which="¿Qué rutina? Tengo: {names}.", none="Todavía no tienes rutinas.", list="Tus rutinas: {names}.", delete="¿Borro la rutina “{name}”?",
         deleted="Borré la rutina “{name}”.", paused="Pausé la rutina “{name}”.", resumed="Activé la rutina “{name}”.", danger="No pongo {name} en una rutina: puede mover o calentar algo sin nadie cerca.",
@@ -374,12 +374,8 @@ SAY = {
 def yours(label, language):
     """“meu pai”, dito pela pessoa, vira “seu pai” quando o Domus fala com ela."""
     swap = {"pt-BR": (("meu", "seu"), ("minha", "sua"), ("meus", "seus"), ("minhas", "suas")), "en-US": (("my", "your"),), "es-ES": (("mi", "tu"), ("mis", "tus"))}[language]
-    words = label.split()
-    if words and words[0].lower() in (pairs := dict(swap)):
-        words[0] = pairs[words[0].lower()]
-    if len(words) == 2 and words[0].lower() in ("o", "a", "um", "uma", "the", "el", "la", "un", "una"):
-        return " ".join(words)
-    return " ".join(words)
+    pairs = dict(swap)
+    return " ".join(pairs.get(w.lower(), w) for w in label.split())
 
 
 def person(t, language):

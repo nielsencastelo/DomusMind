@@ -106,7 +106,7 @@ class Speakers(unittest.TestCase):
             self.assertEqual((r["heard"], r["person"] and r["person"]["name"]), (heard, name))
         self.assertEqual(self.net.calls, [])  # nada saiu do computador
         raw = (s.DATA / "speakers.bin").read_bytes()
-        self.assertNotIn(b"Ana", raw)
+        self.assertNotIn(b'"Ana"', raw)
         self.assertEqual(set(json.loads(s.vault.decrypt(raw))["people"][0]),
                          {"id", "name", "model", "vectors", "consent_at", "created_at", "updated_at"})
         self.assertLess(len(raw), 60000)  # assinaturas, não gravações

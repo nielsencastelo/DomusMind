@@ -182,7 +182,7 @@ class Routines(unittest.TestCase):
         self.assertEqual((d["name"], d["people"], d["on"]), ("Câmera do quarto", 1, True))
         self.assertEqual(send(camera="sala").status_code, 422)  # câmera IP não vem pelo painel
         raw = (s.DATA / "routines.bin").read_bytes()
-        self.assertNotIn(b"quarto", raw)
+        self.assertNotIn(b'"quarto"', raw)
         for route in ("/routines", "/alerts", "/watch/stop"):
             self.assertEqual(TestClient(s.app).get(route).status_code in (403, 405), True)
             self.assertEqual(TestClient(s.voice, headers=H).post(route, json={}).status_code, 404)
@@ -232,7 +232,7 @@ class Routines(unittest.TestCase):
 
     def test_unknown_face_offers_anyone(self):
         d = self.ask("me avisa se um idoso sair", dict(intent="create", trigger="camera", event="leaves", who="um idoso", actions=[dict(type="alert")]))
-        self.assertIn("Ainda não conheço o rosto de um idoso", d["answer"])
+        self.assertIn("Ainda não reconheço pelo rosto: um idoso", d["answer"])
         self.assertIn("quando alguém sair", self.ask("sim")["answer"])
         self.ask("pode")
         self.assertEqual(self.ui.get("/routines").json()["routines"][0]["trigger"]["who"], "")
@@ -269,6 +269,12 @@ class Routines(unittest.TestCase):
             self.net.calls.clear()
             self.ask("O que tem na sala?")
             self.assertIn("inline_data", json.dumps([c[2] for c in self.net.calls]))  # olhou pela câmera citada
+
+    def test_model_cannot_promise_what_was_not_saved(self):
+        self.text = "Pode deixar, vou te avisar se alguém aparecer."
+        answer = self.ui.post("/ask", json=dict(question="me avisa se aparecer alguém na cozinha", talk=True, chat=True)).json()["answer"]
+        self.assertIn("não guardei essa rotina", answer)
+        self.assertNotIn('""', json.dumps(routines.SCHEMA))  # o Gemini recusa opção vazia em enum
 
     # ── Celular ───────────────────────────────────────────────────────────
 

@@ -1,0 +1,29 @@
+# Câmeras IP, inclusive Yoosee
+
+O Domus lê câmeras por **RTSP**, direto na rede da casa. As imagens não passam pelo site do fabricante.
+
+## Yoosee
+
+1. No aplicativo Yoosee, abra as configurações da câmera e ative **RTSP** ou **conexão NVR**. Crie uma senha ali. O nome muda conforme o modelo.
+2. Veja o **IP** nas informações do aparelho ou no roteador. Peça ao roteador para manter esse IP.
+3. No Domus, em **Visão**, cadastre a câmera com o tipo **Yoosee**, IP, porta 554, usuário `admin` e a senha criada.
+4. Capture uma imagem. Se vier, ela já serve para perguntas e rotinas.
+
+| Se não vier imagem | Tente |
+|---|---|
+| Não há opção de RTSP ou NVR no aplicativo | atualize a câmera; alguns modelos, sobretudo a bateria, não oferecem |
+| Senha recusada | é a senha de RTSP/NVR, não a da conta do aplicativo |
+| Continua sem imagem | troque o caminho para `/onvif1`, a imagem maior |
+| Rodando no WSL ou no Docker | o vídeo da Yoosee costuma vir por UDP, que pode não atravessar a rede interna deles |
+
+O padrão é `/onvif2`, a imagem menor. Usuário, porta e caminhos vêm de relatos da comunidade, não do fabricante:
+[Home Assistant](https://community.home-assistant.io/t/trying-to-get-ip-camera-to-work-yoosee/32842) e
+[iSpy](https://www.ispyconnect.com/camera/yoosee).
+
+🔴 Ainda não testado com uma Yoosee real: nenhuma respondeu à busca na rede em 26/12/2026.
+O Domus só vê a imagem: não gira a câmera nem usa o áudio dela.
+
+## Outras marcas
+
+Hikvision usa o tipo **Hikvision ou RTSP** sem caminho. Para outra marca, preencha o **Caminho RTSP** do manual.
+Para caminhos que começam com `/onvif`, o Domus tenta UDP e depois TCP; nos demais, só TCP (`server.py:camera`).

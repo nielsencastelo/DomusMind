@@ -23,7 +23,7 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | Ollama recebe `think: false` quando o modelo tem raciocínio | Sem isso a resposta sai vazia | `generate` · `test_text_only_and_thinking_models` |
 | O aviso de primeiro uso muda só o modelo; o resto da configuração fica igual | Não perder câmera nem permissões | `ui.js:firstUse` · `check_panel.py` |
 | `/speak` e `/listen` só funcionam com a voz Gemini escolhida e sem modo local estrito; não existem na ponte | Áudio não sai sem escolha | `server.py:google_voice` · `test_talk_speech_and_hearing` |
-| Encerrar a conversa, trocar de tela ou fechar a imagem desliga o microfone | Privacidade | `ui.js:talkEnd` · `check_panel.py` (encerrar por voz) |
+| Encerrar a conversa, trocar de tela ou fechar a imagem desliga o microfone, e todos os microfones da casa | Privacidade | `ui.js:talkEnd` · `check_panel.py` (encerrar por voz) |
 | No painel, só acionam: as regras de `policy.panel` ou o pedido lido por `chat.plan`. Nos dois, só aparelho cadastrado, com ação e com `allow_actions` | O modelo escolhe em uma lista fechada; quem decide é o servidor | `server.py:panel_device`, `panel_request` · `test_panel_controls_registered_devices`, `test_chat.py` |
 | Quem lê os pedidos recebe só a fala da pessoa e as respostas sobre aparelhos: nunca imagem, página da internet ou outra resposta do modelo | Texto em uma placa ou site não pode acionar | `chat.py:request_text` · `test_reader_never_sees_image_or_answers` |
 | Negação, condição, horário e portas são barrados no servidor, diga o modelo o que disser; portão, bomba e afins pedem confirmação e ficam fora de "tudo" | Erro do modelo não pode mover ou aquecer algo | `chat.py:plan` · `test_locks_do_not_depend_on_the_model` |
@@ -37,7 +37,9 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | O token do `INICIAR` só vai após o `#` e some do endereço | Não ir a log nem a histórico | `ui.js` · `check_panel.py` |
 | O token fica só no `sessionStorage` da aba, nunca no `localStorage`; sair, fechar a aba ou token recusado o apagam | Recarregar não pede de novo, e outra aba ou pessoa não o encontra | `ui.js` · `check_panel.py` |
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |
-| A Central só liga webcam ou microfone por clique ou com "ao abrir o painel" marcado; sair da tela os desliga | Privacidade | `meet.js` · `check_panel.py` |
+| O microfone que ouviu só escolhe entre aparelhos iguais; não autoriza nada, e portão ou bomba nunca saem desse palpite | Falar perto não é permissão | `server.py:panel_device` · `test_place_chooses_between_equals` |
+| A opção de transporte RTSP é do processo inteiro: só muda dentro de `rtsp_lock` | Câmeras lidas ao mesmo tempo se atrapalhariam | `server.py:camera` 🟡 |
+| A Central só liga webcam ou microfone por clique ou com "ao abrir o painel" marcado; sair da tela os desliga. Exceção: a vigilância de uma rotina ligada, com o aviso "De olho" sempre visível | Privacidade | `meet.js` · `check_panel.py` |
 | O nome de quem falou antes não chega à resposta de quem não foi reconhecido | Trocar pessoas | `server.py:without_names` · `test_name_does_not_pass_to_the_next_person` |
 | A saudação não guarda o nome no navegador nem o envia ao Google sem autorização | Privacidade | idem |
 

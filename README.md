@@ -95,6 +95,7 @@ Open **Home → Domus, it's me! → Face and voice records**. Each person can en
 | --- | --- | --- |
 | **Home Assistant Assist** | Can run locally with local speech recognition, synthesis and model configuration. | [Connect the conversation agent](docs/voice-1.1/INSTALACAO_HA.md) |
 | **Studio hands-free conversation** | With Gemini, audio goes to Google. In [local mode](docs/ia/README.md), Whisper and Kokoro keep it on your computer. Camera input is optional. | [Set up voice in the panel](docs/studio/conversa.md) |
+| **Studio routines** | Say “keep an eye on the camera and call me if someone leaves”. It combines several cameras, acts on a schedule and can be edited. People are detected on your computer. Not a safety device; not yet tested with real cameras. | [Routines](docs/rotinas/README.md) |
 | **Amazon Echo** | The custom Alexa skill uses Amazon’s cloud and requires internet access. The model can run at home. | [Hosted relay](docs/alexa/README.md) or [AWS Lambda](docs/voice-1.1/ALEXA.md) |
 
 The included Alexa skill speaks Brazilian Portuguese. After setup, say **“Alexa, abrir Central Domus.”** The skill runs alongside existing Alexa routines. Open **Help** in Studio for supported phrases and setup checks.
