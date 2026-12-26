@@ -12,6 +12,7 @@
 | 🙂 **YuNet + SFace** | Cumprimenta pelo nome quem autorizou o rosto | seu computador | ✅ |
 | 🚶 **YOLOX-S** | Vê se há pessoas na câmera, para as [rotinas](../rotinas/README.md) | seu computador | ✅ |
 | 🔊 **CAM++** | Percebe quem está falando | seu computador | ✅ |
+| 🧭 **MiniLM multilíngue** | Acha na [memória](../lembrar/README.md) o que tem o mesmo sentido, mesmo com outras palavras | seu computador | ✅ |
 
 ## Tudo neste computador
 
@@ -53,7 +54,8 @@ Repetir: `tests/bench/chat_real.py`. O maior ganho do Gemini está em **ver**; a
 | Whisper, faster-whisper | MIT | |
 | Kokoro-82M | Apache-2.0 | O programa que o executa, sherpa-onnx 1.13.8, inclui o espeak-ng, **GPL-3.0**. Confira antes de distribuir uma imagem com a voz local |
 | YuNet, SFace, CAM++ | MIT, Apache-2.0, Apache-2.0 | [rostos](../rostos/decisoes.md), [vozes](../vozes/decisoes.md) |
+| MiniLM-L12 multilíngue | Apache-2.0 | conversão ONNX de `Xenova` |
 | YOLOX-S | Apache-2.0 | [rotinas](../rotinas/decisoes.md) |
 | Qwen, Gemma e outros do Ollama | cada um tem a sua | Confira na página do modelo |
 
-Os arquivos baixados têm SHA-256 fixado em `studio/local_voice.py`, `faces.py`, `speakers.py` e `people.py`.
+Os arquivos baixados têm SHA-256 fixado em `studio/local_voice.py`, `faces.py`, `speakers.py`, `people.py` e `meaning.py`.

@@ -5,12 +5,10 @@ Versão 6 · 26/12/2026. Acrescenta `/ha` no Studio, descrito em [casa/](../casa
 | Parte | Situação |
 |---|---|
 | Rostos | Servidor e tela prontos. Esquema: [rosto.openapi.json](rosto.openapi.json) |
-| Eventos | Servidor e tela prontos, desligados até um administrador ligar. Mesmo esquema |
-| Memória, sugestões e avisos | Servidor e tela prontos. Mesmo esquema |
+| Memória e histórico | Rotas `/memory` do Studio. Veja [lembrar/](../lembrar/README.md) |
 
 ## Achados do checkout
 
-- A Platform (`backend/`) não tinha autenticação e aceitava CORS de qualquer origem. `AUTH_REQUIRED=true` resolve; o padrão ainda é `false`, para não deixar de fora quem atualiza sem conta.
 - O Studio (`studio/`) tem token de administrador, cofre cifrado e webcam. Por isso os rostos ficam nele.
 - O Studio não tem contas: quem tem o `ADMIN_TOKEN` vê e apaga todos os rostos.
 

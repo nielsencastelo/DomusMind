@@ -14,8 +14,6 @@ No WSL:
 
 ```bash
 export DM_BASE_REPO=/mnt/d/Projetos/DomusMind
-bash tests/run_wsl.sh && bash tests/upgrade_rollback.sh
-bash tests/isolated_wsl.sh   # o mesmo, sem nenhuma rede externa
 ```
 
 ## Resultados
@@ -25,22 +23,15 @@ Em 25/12/2026, Windows 11 com WSL2, tudo com dados sintéticos:
 | Comando | Resultado |
 |---|---|
 | `tests/run_wsl.sh` | 17 de 17 suítes |
-| `tests/isolated_wsl.sh`, sem rede externa | 17 de 17 suítes e reversão da 1.0 |
 | `tests/panel/check_panel.py` | passou |
 
 ### Cenários obrigatórios
 
 | Cenário | Evidência | Tipo |
 |---|---|---|
-| Novidades desligadas | `test_off_keeps_old_routes_open_and_new_ones_closed`, `test_off_never_contacts_the_source`, `test_nothing_is_read_without_consent` | integração simulada |
-| Internet bloqueada | `isolated_wsl.sh` | integração simulada |
-| Fonte duplicada, atrasada ou fora do ar | `test_duplicate_revision_late_and_false_positive`, `test_source_offline` | integração simulada |
-| Horário de fronteira | `test_boundaries_and_pages`; tela às 13h15 de Fortaleza | integração simulada |
-| Comando dentro de imagem ou descrição | `test_text_seen_by_the_camera_never_controls_anything` | integração simulada |
-| Memória corrigida ou apagada | `test_changed_or_erased_leaves_no_trace` | integração simulada |
+| Memória corrigida ou apagada | `test_correct_and_forget_leave_no_trace` | integração simulada |
 | Rostos: desligado, desconhecido, sem autorização, apagado, Gemini e ação | `studio/test_faces.py` | motor simulado; modelos reais em [rostos](../rostos/decisoes.md) |
 | Vozes: desligado, desconhecido, sem autorização, apagada, Gemini e ação | `studio/test_speakers.py` | motor simulado; modelo real em [vozes](../vozes/decisoes.md) |
-| Reversão | `test_migration.py`, `upgrade_rollback.sh` | bancos e servidores reais, dados sintéticos |
 
 Nenhum cenário foi executado com serviço ou aparelho real da casa.
 
