@@ -185,6 +185,23 @@ task("geminiForm", async () => {
   await start(true);
   notice("Tudo certo. Clique em Conversar por voz ou faça uma pergunta.");
 }, "onsubmit");
+task("webAccess", async () => {
+  const wanted = el("webAccess").checked;
+  try {
+    const w = await api("/web", { enabled: wanted });
+    notice(!w.enabled ? "Consulta à internet desligada." : w.ready ? "Consulta à internet ligada." : "Marcado, mas falta escolher o Gemini em Texto, com a chave salva e sem o modo local estrito.");
+  } catch (err) {
+    el("webAccess").checked = !wanted;
+    throw err;
+  }
+}, "onchange");
+document.querySelector("[data-go=assistant]").addEventListener("click", async () => {
+  try {
+    el("webAccess").checked = (await api("/web")).enabled;
+  } catch (err) {
+    notice(err.message);
+  }
+});
 const go = (view) => document.querySelector(`[data-go=${view}]`).click();
 // O que falta para usar, em ordem. Só o primeiro item é obrigatório.
 async function start(show) {

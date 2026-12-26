@@ -26,6 +26,7 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | Encerrar a conversa, trocar de tela ou fechar a imagem desliga o microfone | Privacidade | `ui.js:talkEnd` · `check_panel.py` (encerrar por voz) |
 | No painel, só `policy.panel` aciona aparelho: cadastrado, com ação e com `allow_actions` | O modelo não pode operar a casa | `server.py:panel_device` · `test_panel_controls_registered_devices` |
 | Texto novo na tela ou no servidor ganha linha em `i18n.js` | Senão aparece em português para todos | `check_panel.py` |
+| Consulta à internet só com a permissão marcada, no painel e com o Gemini; texto de página nunca vira ação, pois as ordens são por regras | Custo e instrução escondida em site | `web_access.py`, `generate` · `test_web.py` |
 | Ordem só aciona se todas as palavras ditas forem de um único aparelho autorizado; só o cômodo, dois alvos ou palavra a mais não acionam | Não ligar o aparelho errado | `policy.py:resolve_action`, `fits` · `test_long_names_from_home_assistant` |
 | "Não", "don't", "no", "como", "how" nunca viram ordem | Não acionar por engano | `idiomas.py` · `test_devices_in_english_and_spanish` |
 | O token do `INICIAR` só vai após o `#` e some do endereço | Não ir a log nem a histórico | `ui.js` · `check_panel.py` |

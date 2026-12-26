@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request, Path as Fl
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import faces, house, idiomas, policy, radar, speakers, store, tasks
+import faces, house, idiomas, policy, radar, speakers, store, tasks, web_access
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -64,6 +64,7 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 cfg = store.load(FILE, vault)
 book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
 voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
+web = web_access.Permission(DATA / "web.json")
 face_lock = asyncio.Lock()
 private = ("password", "gemini", "ha_token")
 app = FastAPI(openapi_url=None)
@@ -503,6 +504,11 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         )
     elif device == "panel":
         prompt += " Não suponha quem está falando agora. "
+    # Só no painel: quem fala por um Echo ou satélite não ganha a internet junto.
+    online = web.enabled and provider == "gemini" and device == "panel"
+    if online:
+        prompt += web_access.GUIDE
+    pages = []
     prompt += "\nPergunta: " + question
     async with slots:
         start = time.monotonic()
@@ -518,12 +524,18 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
             if talk and re.match(r"gemini-3[.\d]*-flash", model):
                 # Na conversa falada, o raciocínio padrão do Flash 3 somava até 3 s de silêncio.
                 body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": "minimal"}}
-            d = await request(
-                GOOGLE + "/" + model + ":generateContent",
-                body,
-                {"x-goog-api-key": c.gemini},
-            )
+            if online:
+                body["tools"] = web_access.TOOLS
+            url, credential = GOOGLE + "/" + model + ":generateContent", {"x-goog-api-key": c.gemini}
+            try:
+                d = await request(url, body, credential)
+            except HTTPException as exc:
+                if not online or "retornou 400" not in exc.detail:
+                    raise
+                del body["tools"]  # este modelo não aceita as ferramentas: responde sem elas
+                d = await request(url, body, credential)
             answers = d.get("candidates") or [{}]
+            pages = web_access.sources(answers[0])
             text = " ".join(
                 p.get("text", "")
                 for p in answers[0].get("content", {}).get("parts", [])
@@ -567,6 +579,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         "model": model,
         "provider": provider,
         "inference_ms": ms,
+        **({"sources": pages} if pages else {}),
     }
 
 
@@ -722,6 +735,8 @@ async def ask(q: Question):
         result = device
     elif known := panel_voice(q, language) or await panel_face(q, language):
         result = known
+    elif web_access.asked(q.question, policy.norm(q.question)) and not (web.enabled and (cfg.vision if q.image else cfg.text) == "gemini"):
+        result = {"answer": web_access.SAY[language], "model": "internet", "provider": "local"}
     else:
         image = person = None
         if q.image:
@@ -740,6 +755,21 @@ async def ask(q: Question):
     if keep_home(result["answer"]):
         result["private"] = True
     return dict(result, language=language, seconds=round(time.monotonic() - start, 2))
+
+
+class WebAccess(BaseModel):
+    enabled: bool
+
+
+@app.get("/web", dependencies=[Depends(admin)])
+def web_state():
+    return {"enabled": web.enabled, "ready": "gemini" in (cfg.text, cfg.vision) and bool(cfg.gemini) and not cfg.strict_local}
+
+
+@app.post("/web", dependencies=[Depends(admin)])
+async def web_change(w: WebAccess):
+    await asyncio.to_thread(web.save, w.enabled)
+    return web_state()
 
 
 HEAR = "gemini-3.5-flash-lite"

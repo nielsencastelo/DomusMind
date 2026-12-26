@@ -28,6 +28,11 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 
 Fale em português, inglês ou espanhol: ele responde no mesmo idioma. "Responda em inglês" fixa o idioma da conversa; "fale em português" desfaz.
 
+## Internet
+
+Em **Assistente → Privacidade e permissões**, marque **Permitir consultar a internet**. Depois peça: "consulte o site exemplo.com.br" ou "quais as
+notícias de hoje?". As fontes aparecem abaixo da resposta. A pergunta vai ao Google, e a busca pode ter custo.
+
 ## Saída de som
 
 Em **Central**, clique em **Testar som**: três notas tocam e aparece a lista de saídas. A escolha fica salva no navegador.

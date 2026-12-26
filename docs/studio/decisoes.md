@@ -1,5 +1,19 @@
 # Decisões
 
+## 26/12/2026 · Consulta à internet
+
+Origem: o usuário pediu para o Domus consultar o próprio site, e ele não tinha acesso à web.
+
+| Decisão | Por quê |
+|---|---|
+| Ferramentas do Gemini (`url_context` e `google_search`), em `web_access.py` | Quem abre a página é o Google: o Studio não acessa endereço dito por voz, nem a rede da casa |
+| Permissão própria, desligada por padrão, em `web.json` | Pode ter custo; campo novo em `settings.bin` impediria voltar a versão |
+| O modelo decide quando buscar | "Quanto é 7 vezes 8" não gera busca |
+| Desligada, um pedido de site recebe explicação fixa | Antes o modelo inventava uma desculpa |
+| Só no painel | Quem fala por um Echo não ganha a internet junto |
+
+🟢 `test_web.py` e consulta real ao site do usuário. 🟡 Só com o Gemini; o Ollama não navega. 🟡 Páginas que exigem login não abrem.
+
 ## 26/12/2026 · Ordem sem o nome completo do aparelho
 
 Origem: caso real. "Liga a luz do meu escritório" era recusado, porque o Home Assistant chama o aparelho de "Interruptor escritório Luz", sem cômodo.

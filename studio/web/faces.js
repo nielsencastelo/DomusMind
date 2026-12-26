@@ -202,7 +202,15 @@ const facePanel = (() => {
     },
     reply(r) {
       const label = r.person ? " · " + t("Parece ser") + " " + r.person.name : "";
-      bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
+      const said = bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
+      if (!r.sources) return;
+      const line = node("small", t("Fontes:"), "sources");
+      for (const page of r.sources) {
+        const link = node("a", page.name);
+        Object.assign(link, {href: page.url, target: "_blank", rel: "noreferrer noopener"});
+        line.append(" ", link);
+      }
+      said.append(line);
     },
     speak(r) {
       if (!r.private) return say(r.answer, r.language); // private: cita um nome que não foi autorizado para o Google
