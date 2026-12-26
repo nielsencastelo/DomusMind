@@ -203,6 +203,7 @@ const facePanel = (() => {
     reply(r) {
       const label = r.person ? " · " + t("Parece ser") + " " + r.person.name : "";
       const said = bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
+      if (r.routines) void routinePanel.show().catch(err => notice(err.message)); // a lista aparece junto com a resposta, sem esperar a voz
       if (!r.sources) return;
       const line = node("small", t("Fontes:"), "sources");
       for (const page of r.sources) {

@@ -22,13 +22,18 @@ Autoridade: testes > código > documentação.
 
 | Diga | O que acontece |
 |---|---|
-| "Fica de olho na câmera e, se alguém sair, me chama" | repete o que entendeu, pede um sim e liga a câmera |
-| "…se meu pai sair, me chama" | precisa do rosto dele cadastrado; sem isso, oferece vigiar qualquer pessoa |
+| "Fica de olho na câmera e, se alguém sair, me chama" | salva, liga a câmera e repete o que entendeu |
+| "…se meu pai sair, me chama" | precisa do rosto dele cadastrado; sem isso, vale para qualquer pessoa, e ela avisa |
 | "Me avisa se aparecer alguém na cozinha entre dez da noite e seis da manhã" | só aquela câmera, só naquele período |
+| "Se você me vir sem óculos, me avisa", "me chama se o fogão estiver aceso" | olha a cena a cada 15 segundos e avisa quando passa a ser verdade. "Muda para 10 segundos" ajusta, de 5 segundos a 1 hora |
 | "Apaga a luz do escritório todo dia às dez da noite" | salva na hora |
 | "Me lembra de tomar o remédio amanhã às oito" | fala o lembrete uma vez |
-| "Muda para onze e meia", "pausa essa rotina", "apaga essa rotina" | edita, pausa ou apaga; apagar pede um sim |
-| "Quais são as minhas rotinas?" | lista e abre a tela |
+| "Muda para onze e meia", "pausa essa", "apaga essa", "apaga a primeira" | edita, pausa ou apaga na hora |
+| "Apaga todas" | pede um sim |
+| "Desfaz" | traz de volta o que acabou de apagar |
+| "Cria uma rotina", "quais são as minhas rotinas?" | mostra a lista na conversa |
+
+Depois de cada pedido, a lista aparece na conversa, com **Editar**, **Pausar**, **Apagar rotina** e **Nova rotina**.
 
 ## Várias câmeras
 
@@ -48,7 +53,9 @@ Para o celular: instale o aplicativo do Home Assistant, entre na conta e escolha
 - Ele não sabe quem é idoso só de olhar. Reconhece quem autorizou o cadastro do rosto.
 - Câmera USB depende da aba aberta. Câmera IP, não.
 - Peça a autorização de quem vai ser visto. As imagens são analisadas neste computador e descartadas: só a última de cada câmera fica na memória.
+- **Exceção:** a rotina de ver algo manda uma imagem ao modelo de visão a cada olhada, 15 segundos se você não disser outro intervalo. Com o Gemini, ela vai ao Google e gasta a cota da chave; no modo local, não sai.
 - Para entender o pedido, a **fala** vai ao modelo escolhido, como no resto da conversa.
 
-**Situação (26/12/2026):** 🟢 testes simulados, tela no Chrome com duas webcams falsas e 10 de 10 conversas com o Gemini real.
+**Situação (26/12/2026):** 🟢 testes simulados, tela no Chrome com duas webcams falsas e 60 de 60 conversas com o Gemini real (30 diferentes, duas vezes).
+🟡 A leitura com o contexto não foi medida no modelo local (Ollama).
 🔴 Falta testar com pessoas e câmeras de verdade, e o aviso em um celular.

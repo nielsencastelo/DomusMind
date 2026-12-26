@@ -1,5 +1,42 @@
 # Decisões
 
+## 26/12/2026 · Autônoma, com contexto e lista na conversa
+
+Origem: o usuário pediu para ela criar rotinas sozinha, entender a conversa inteira e mostrar a lista. No histórico, uma rotina
+pedida nunca foi salva: ele disse só "Domus", o rascunho sumiu, e o modelo depois afirmou "ajustado para 10 segundos".
+
+| Decisão | Por quê |
+|---|---|
+| **Muda** o "sim" antes de vigiar: pedido direto cria na hora e a resposta diz o que ligou e para onde vão as imagens | O pedido já é a ordem; a pergunta fica só para quem pensou alto |
+| O leitor recebe as 5 últimas falas, as rotinas, a última tratada e o rascunho | Antes via uma frase solta |
+| Intenção `talk`: dúvida sobre a rotina vai ao modelo da conversa, com o estado verdadeiro | "15 segundos não é muito?" precisa de resposta, não de edição |
+| Por 4 falas depois de tratar de rotinas, toda fala passa pelo leitor | "Ajustar para 10 segundos" não tem palavra que lembre rotina. Custa cerca de 1 segundo |
+| Saíram do prompt os exemplos do caso do usuário | Exemplo igual ao pedido esconde se ela entende |
+| Intervalo entre olhadas por rotina (`every`, 5 a 3600 segundos) | Pedido dele |
+| Rosto desconhecido não trava: vale para qualquer pessoa e ela diz isso | Menos perguntas; se há outros rostos cadastrados, ainda pergunta quem é |
+| Pedir de novo a mesma rotina atualiza a que existe | Não duplicar |
+| "Quem" é ignorado se a cena não descreve uma pessoa | "Tem caixa na porta" virava aviso sobre quem pediu |
+
+**Medições:** `routines_real.py`, com pedidos fora do prompt e a conversa que falhou: 60 de 60. As primeiras rodadas deram 28 de 30, e delas saíram
+a ordem de criação, a regra do "quem" e a resposta no idioma da fala.
+
+## 26/12/2026 · Rotina que vê algo na imagem
+
+Origem: o usuário pediu "se você me ver sem óculos, me avise" e o Domus só sabia horário, sair e aparecer.
+
+| Decisão | Por quê |
+|---|---|
+| Terceiro evento, `sees`, com a frase do que ver (`what`), respondida com sim, não ou em dúvida | Vale para qualquer coisa, sem treinar um detector para cada uma |
+| Quem julga é o modelo de visão escolhido, a cada 15 segundos (`CHECK`) | Uma consulta por imagem custaria sete vezes mais |
+| Duas respostas "sim" seguidas, a segunda 4 segundos depois | Uma só pode ser engano |
+| Avisa uma vez e só repete depois de deixar de ser verdade | "Toda vez" não é a cada 15 segundos |
+| Se é sobre alguém cadastrado, só olha quando reconhece o rosto; com mais gente, manda só o recorte da pessoa | Não julgar outra pessoa e mandar menos imagem |
+| Com o Gemini, a imagem sai do computador, e o pedido de "sim" diz isso | É a única rotina que faz isso |
+| "Me avisa" aqui é uma frase; "me chama" ou perigo é o alarme insistente | Tocar por 5 minutos por causa dos óculos seria demais |
+
+**Medições:** `routines_real.py` 14 de 14 conversas; `scene_real.py` 12 de 12 fotos públicas, com e sem óculos.
+🟡 Fotos de retrato são mais fáceis que uma sala. Lente sem aro, reflexo ou rosto longe podem enganar ou dar "em dúvida".
+
 ## 26/12/2026 · Rotinas por voz, várias câmeras e vários microfones
 
 Origem: pedido do usuário. "Fica de olho na câmera e, se um idoso ou meu pai sair, me chame", tudo falando e editável.

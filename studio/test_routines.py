@@ -37,7 +37,7 @@ class Routines(unittest.TestCase):
                      cameras=[dict(id="sala", name="Sala", kind="synthetic"), dict(id="coz", name="Cozinha", kind="synthetic")]))
         for d in (s.contexts, s.memory, s.watch, s.tracks):
             d.clear()
-        self.net, self.found, self.text = Net(), {}, "Resposta."
+        self.net, self.found, self.text, self.looks, self.scene, self.read = Net(), {}, "Resposta.", [], "no", []
         self.net.gemini = self.gemini
         p = self.net.patch()
         p.start()
@@ -54,8 +54,12 @@ class Routines(unittest.TestCase):
 
     def gemini(self, body):
         schema = json.dumps(body.get("generationConfig", {}).get("responseSchema", {}))
-        if "intent" in schema:
-            text = json.dumps(dict(dict(intent="none", target=0, trigger="", actions=[]), **self.found))
+        if '"seen"' in schema:
+            self.looks.append(body)
+            text = json.dumps(dict(seen="x", answer=self.scene))
+        elif "intent" in schema:
+            self.read.append(body)
+            text = json.dumps(dict(dict(intent="none", targets=[], sure=True, trigger="", actions=[]), **self.found))
         elif schema != "{}":
             text = json.dumps(dict(action="none", devices=[], explicit=False, more=False))
         else:
@@ -101,6 +105,64 @@ class Routines(unittest.TestCase):
         for _ in range(20):
             self.see("webcam", [])
         self.assertEqual(self.alerts(), ["Atenção! Seu pai saiu da vista das câmeras."])
+
+    def test_scene_warns_once_when_it_becomes_true(self):
+        me = self.enroll("Nielsen")
+        self.plan(event="sees", what="a pessoa está sem óculos", who=me, label="você", actions=[dict(type="say", text="Você está sem óculos.")])
+        here = lambda after=2: self.see("webcam", [LEFT], [(vec(ANA), LEFT)], after)
+        self.see("webcam", [LEFT])  # rosto não reconhecido: nem olha
+        self.assertEqual(self.looks, [])
+        here()
+        self.scene = "yes"
+        here()
+        self.assertEqual(len(self.looks), 1)  # não gasta uma consulta por imagem
+        here(15)
+        self.assertEqual(self.alerts("say"), [])  # uma vez só pode ser engano
+        here(4)
+        for _ in range(5):
+            here(15)
+        self.assertEqual(self.alerts("say"), ["Você está sem óculos."])
+        self.scene = "unsure"
+        here(15), here(15)
+        self.scene = "no"
+        here(15), here(15)
+        self.scene = "yes"
+        here(15), here(4)
+        self.assertEqual(len(self.alerts("say")), 2)
+
+    def test_scene_that_cannot_be_checked_is_said(self):
+        self.plan(event="sees", what="o fogão está aceso")
+        self.scene = "unsure"
+        for _ in range(12):
+            self.see("webcam", [], after=15)
+        self.assertEqual(self.alerts("alert"), [])
+        self.assertEqual(sum("Não estou conseguindo" in x for x in self.alerts("lost")), 1)
+        self.scene = "yes"
+        self.see("webcam", [], after=15), self.see("webcam", [], after=4)
+        self.assertEqual(self.alerts(), ["Vi isto agora: o fogão está aceso."])
+
+    def test_scene_looks_at_the_chosen_pace(self):
+        self.plan(event="sees", what="a janela está aberta", every=300)
+        self.scene = "yes"
+        for after in (2, 4, *[300] * 4):
+            self.see("webcam", [], after=after)
+        self.assertEqual((len(self.looks), len(self.alerts())), (6, 1))  # um intervalo longo não faz o aviso se repetir
+        for bad in (1, 9999):
+            self.assertEqual(self.ui.post("/routines", json=dict(name="x", trigger=dict(type="camera", event="sees", what="y", every=bad), actions=[dict(type="alert")])).status_code, 422)
+
+    def test_scene_created_by_talking_says_where_the_picture_goes(self):
+        me = self.enroll("Nielsen")
+        posture = dict(intent="create", trigger="camera", event="sees", what="a pessoa está curvada", who="eu", name="Postura", actions=[dict(type="say", text="Endireite as costas.")])
+        d = self.ask("se eu ficar curvado me avisa", posture)
+        self.assertEqual((d["action"], d["routines"]), ("watch", True))
+        self.assertIn("você está curvada", d["answer"])
+        self.assertIn("a cada 15 segundos", d["answer"])
+        self.assertIn("as imagens vão ao Gemini", d["answer"])
+        t = s.plans.data.routines[0].trigger
+        self.assertEqual((t.event, t.what, t.who, t.every), ("sees", "a pessoa está curvada", me, 15))
+        s.cfg = s.cfg.model_copy(update=dict(allow_cloud=False))
+        self.assertIn("modelo que enxergue", self.ask("se eu ficar curvado me avisa", posture)["answer"])
+        self.assertEqual(self.ui.post("/routines", json=dict(name="x", trigger=dict(type="camera", event="sees", what="y"), actions=[dict(type="alert")])).status_code, 422)
 
     def test_moving_between_cameras_is_not_leaving(self):
         who = self.enroll()
@@ -213,29 +275,76 @@ class Routines(unittest.TestCase):
         said = dict(intent="create", name="Pai", trigger="camera", event="leaves", who="meu pai", actions=[dict(type="alert")])
         d = self.ask("fica de olho na câmera e se meu pai sair me chama", said)
         self.assertEqual(d["answer"], "Quem é seu pai nos rostos cadastrados? Tenho José. Se preferir, diga “qualquer pessoa”.")
-        d = self.ask("é o José")
-        self.assertIn("Entendi: quando seu pai sair da vista das câmeras, chamo você. Posso ligar a câmera", d["answer"])
-        self.assertEqual(self.ui.get("/routines").json()["routines"], [])  # nada vigia antes do sim
-        d = self.ask("sim, pode começar")
-        self.assertEqual((d["action"], d["model"]), ("watch", "rotinas"))
+        self.assertEqual(self.ui.get("/routines").json()["routines"], [])
+        d = self.ask("é o José")  # o pedido já era a ordem: não pergunta de novo se pode
+        self.assertEqual((d["action"], d["model"], d["routines"]), ("watch", "rotinas", True))
+        self.assertIn("salvei e estou de olho: quando seu pai sair da vista das câmeras, chamo você", d["answer"])
         r, = self.ui.get("/routines").json()["routines"]
         self.assertEqual((r["trigger"]["label"], bool(r["trigger"]["who"]), r["enabled"]), ("seu pai", True, True))
-        d = self.ask("muda essa rotina pra valer só à noite", dict(intent="edit", target=1, start="18:00", end="06:00"))
+        self.ask("só à noite", dict(intent="edit", start="18:00", end="06:00"))  # sem dizer “rotina” nem qual: é a última tratada
         r, = self.ui.get("/routines").json()["routines"]
         self.assertEqual((r["start"], r["end"], r["trigger"]["label"]), ("18:00", "06:00", "seu pai"))
-        self.assertIn("Pausei", self.ask("pausa a rotina do meu pai", dict(intent="pause", target=1))["answer"])
-        self.assertIn("Apago a rotina “Pai”?", self.ask("apaga a rotina do meu pai", dict(intent="delete", target=1))["answer"])
-        self.assertIn("Tudo bem", self.ask("não")["answer"])
-        self.ask("apaga a rotina do meu pai", dict(intent="delete", target=1))
-        self.assertIn("Apaguei", self.ask("sim")["answer"])
+        self.assertIn("Pausei", self.ask("pausa a rotina do meu pai", dict(intent="pause", targets=[1]))["answer"])
+        self.assertIn("Apaguei: “Pai”", self.ask("apaga essa", dict(intent="delete"))["answer"])
         self.assertEqual(self.ui.get("/routines").json()["routines"], [])
+        self.assertIn("Trouxe de volta", self.ask("desfaz", dict(intent="undo"))["answer"])
+        self.assertEqual(self.ui.get("/routines").json()["routines"], [r | dict(enabled=False)])
+        self.assertIn("Não há rotina apagada", self.ask("desfaz", dict(intent="undo"))["answer"])
 
-    def test_unknown_face_offers_anyone(self):
+    def test_deleting_several_asks_once(self):
+        for name in ("A", "B", "C"):
+            self.ui.post("/routines", json=dict(name=name, trigger=dict(type="time", at="07:00"), actions=[dict(type="say", text=name)]))
+        every = dict(intent="delete", targets=[1, 2, 3])
+        self.assertEqual(self.ask("apaga todas as rotinas", every)["answer"], "Apago estas 3 rotinas: “A”, “B”, “C”?")
+        self.assertIn("Tudo bem", self.ask("não")["answer"])
+        self.assertEqual(len(s.plans.data.routines), 3)
+        self.ask("apaga todas as rotinas", every)
+        self.ask("sim")
+        self.assertEqual(s.plans.data.routines, [])
+        self.ask("desfaz", dict(intent="undo"))
+        self.assertEqual(len(s.plans.data.routines), 3)
+        s.context("painel", "studio").pop("routine")
+        self.assertIn("Qual rotina?", self.ask("apaga a rotina", dict(intent="delete"))["answer"])
+
+    def test_unknown_face_is_told_not_asked(self):
         d = self.ask("me avisa se um idoso sair", dict(intent="create", trigger="camera", event="leaves", who="um idoso", actions=[dict(type="alert")]))
-        self.assertIn("Ainda não reconheço pelo rosto: um idoso", d["answer"])
-        self.assertIn("quando alguém sair", self.ask("sim")["answer"])
-        self.ask("pode")
-        self.assertEqual(self.ui.get("/routines").json()["routines"][0]["trigger"]["who"], "")
+        self.assertIn("quando alguém sair", d["answer"])
+        self.assertIn("Ainda não reconheço um idoso pelo rosto, então vale para qualquer pessoa", d["answer"])
+        t = self.ui.get("/routines").json()["routines"][0]["trigger"]
+        self.assertEqual((t["who"], t["label"]), ("", ""))  # sem reconhecer, o aviso não diz quem foi
+
+    def test_thinking_aloud_asks_first(self):
+        idea = dict(intent="create", trigger="time", at="22:00", sure=False, name="Portas", actions=[dict(type="say", text="Tranque as portas.")])
+        self.assertIn("Quer que eu salve", self.ask("será que dá pra você me lembrar de trancar as portas às dez?", idea)["answer"])
+        self.assertEqual(s.plans.data.routines, [])
+        self.ask("sim")
+        self.assertEqual(len(s.plans.data.routines), 1)
+
+    def test_conversation_is_followed(self):
+        """A conversa real que falhou: chamou pelo nome, perguntou do intervalo e pediu outro, e nada tinha sido salvo."""
+        d = self.ask("cria uma rotina", dict(intent="create", trigger="none"))
+        self.assertEqual((d["answer"], d["routines"]), (routines.SAY["pt-BR"]["when"], True))
+        self.assertEqual(self.ask("Domus")["answer"], routines.SAY["pt-BR"]["when"])  # só chamou: a pergunta continua
+        self.ask("quando a janela estiver aberta você me avisa", dict(intent="create", trigger="camera", event="sees", what="a janela está aberta", actions=[dict(type="say", text="A janela está aberta.")]))
+        self.assertEqual(len(s.plans.data.routines), 1)
+        self.net.calls.clear()
+        self.text = "Dá para mudar, é só falar."
+        self.assertEqual(self.ask("15 segundos não é muito?", dict(intent="talk"))["answer"], "Dá para mudar, é só falar.")
+        self.assertIn("olho a cada 15 segundos", json.dumps([c[2] for c in self.net.calls if "systemInstruction" in str(c[2]) and "Rotinas salvas agora" in str(c[2])], ensure_ascii=False))
+        d = self.ask("Ajustar para 10 segundos.", dict(intent="edit", every=10))
+        self.assertIn("a cada 10 segundos", d["answer"])
+        self.assertEqual([r.trigger.every for r in s.plans.data.routines], [10])
+        sent = json.dumps(self.read[-1], ensure_ascii=False)
+        for part in ("15 segundos não é muito?", "Última rotina tratada: 1", "a janela está aberta"):
+            self.assertIn(part, sent)
+        self.assertNotIn("Dá para mudar, é só falar", sent)  # texto do modelo não chega a quem cria rotinas
+        self.ask("me avisa quando a janela estiver aberta", dict(intent="create", trigger="camera", event="sees", what="A janela está aberta", every=20, actions=[dict(type="say", text="Janela aberta.")]))
+        self.assertEqual([r.trigger.every for r in s.plans.data.routines], [20])  # pedir de novo não duplica
+
+    def test_list_is_shown(self):
+        self.assertEqual(self.ask("quais são minhas rotinas?", dict(intent="list"))["routines"], True)
+        self.assertNotIn("action", self.ask("quais são minhas rotinas?", dict(intent="list")))
+        self.assertEqual(self.ask("abre a tela de rotinas", dict(intent="list"))["action"], "open_routines")
 
     def test_orders_for_later(self):
         d = self.ask("apaga a luz do escritório às 22h todo dia", dict(intent="create", name="Luz", trigger="time", at="22:00", actions=[dict(type="device", device=1, on=False)]))
@@ -243,18 +352,25 @@ class Routines(unittest.TestCase):
         self.assertEqual(self.net.states, {})
         d = self.ask("me lembra amanhã de ligar pro médico", dict(intent="create", trigger="time", date="2030-01-02", actions=[dict(type="say", text="Ligar para o médico.")]))
         self.assertEqual(d["answer"], "A que horas?")
-        self.assertIn("em 02/01 às 09:00", self.ask("às nove", dict(intent="edit", target=0, at="09:00"))["answer"])
+        self.assertIn("em 02/01 às 09:00", self.ask("às nove", dict(intent="edit", at="09:00"))["answer"])
         d = self.ask("abre o portão às 7h", dict(intent="create", trigger="time", at="07:00", actions=[dict(type="device", device=2, on=True)]))
         self.assertIn("Não coloco Portão em rotina", d["answer"])
         self.assertEqual(self.ui.post("/routines", json=dict(name="x", trigger=dict(type="time", at="07:00"), actions=[dict(type="device", entity_id="switch.portao")])).status_code, 422)
 
-    def test_other_subjects_pass_and_draft_is_dropped(self):
+    def test_other_subjects_pass_and_draft_waits(self):
         self.assertEqual(self.ask("quando foi a independência do Brasil?")["answer"], "Resposta.")
-        self.ask("me lembra de uma coisa", dict(intent="create", trigger="time", actions=[dict(type="say", text="x")]))
+        reminder = dict(intent="create", trigger="time", actions=[dict(type="say", text="x")])
+        self.ask("me lembra de uma coisa", reminder)
         self.assertEqual(self.ask("deixa pra lá")["answer"], "Tudo bem, não salvei.")
-        self.ask("me lembra de uma coisa", dict(intent="create", trigger="time", actions=[dict(type="say", text="x")]))
+        self.ask("me lembra de uma coisa", reminder)
         self.assertEqual(self.ask("Por que o céu é azul?")["answer"], "Resposta.")
+        self.assertEqual(self.ask("sim")["answer"], "Resposta.")  # responde ao outro assunto, não ao rascunho
         self.assertEqual(self.ui.get("/routines").json()["routines"], [])
+        self.assertIn("salvei", self.ask("às nove", dict(intent="edit", at="09:00"))["answer"])
+        self.ask("me lembra de outra coisa", reminder)
+        for _ in range(4):
+            self.ask("Por que o céu é azul?")
+        self.assertNotIn("plan", s.context("painel", "studio"))
 
     def test_conversation_knows_what_the_cameras_see(self):
         self.plan(label="seu pai")
@@ -274,6 +390,8 @@ class Routines(unittest.TestCase):
         self.text = "Pode deixar, vou te avisar se alguém aparecer."
         answer = self.ui.post("/ask", json=dict(question="me avisa se aparecer alguém na cozinha", talk=True, chat=True)).json()["answer"]
         self.assertIn("não guardei essa rotina", answer)
+        self.text = "Ajustado para checar a cada 10 segundos."
+        self.assertIn("Não mexi", self.ask("na rotina, ajusta para 10 segundos")["answer"])
         self.text = "Rotina apagada."
         self.assertIn("Não mexi", self.ui.post("/ask", json=dict(question="sim", talk=True, chat=True)).json()["answer"])
         self.assertNotIn('""', json.dumps(routines.SCHEMA))  # o Gemini recusa opção vazia em enum

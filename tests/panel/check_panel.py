@@ -316,6 +316,32 @@ def check_output(page, name):
     check(page.input_value("#outputs") == "", f"{name}: saída ausente volta para a padrão, com aviso")
 
 
+def check_routine_talk(page, name):
+    """Na conversa: a lista aparece com a resposta, dá para apagar e editar por ela, e só a última fica."""
+    s.plans.save(routines.Routine(name="Regar <b>plantas</b>", trigger=dict(type="time", at="07:00"), actions=[dict(type="say", text="Regue as plantas.")]))
+    s.plans.save(routines.Routine(name="Lixo", trigger=dict(type="time", at="20:00"), actions=[dict(type="say", text="Leve o lixo.")]))
+    shown = """facePanel.reply({provider: 'casa', model: 'rotinas', seconds: 0, answer: 'Suas rotinas', routines: true})"""
+    page.evaluate(shown), page.evaluate(shown)
+    wait(page, "document.querySelectorAll('#feed .routines').length === 1 && document.querySelectorAll('#feed .routines .card').length === 2")
+    check("<b>plantas</b>" in page.inner_text("#feed .routines"), f"{name}: a conversa mostra uma lista só, com os nomes como texto")
+    page.screenshot(path=str(out / f"{name}-rotinas-conversa.png"), full_page=True)
+    page.click("#feed .routines .card:has-text('Lixo') button:has-text('Pausar')")
+    wait(page, "document.querySelector('#feed .routines').innerText.toLowerCase().includes('pausada')")
+    page.click("#feed .routines .card:has-text('Lixo') button:has-text('Apagar rotina')")
+    wait(page, "document.querySelectorAll('#feed .routines .card').length === 1")
+    check([r.name for r in s.plans.data.routines] == ["Regar <b>plantas</b>"], f"{name}: apaga pela lista da conversa")
+    page.click("#feed .routines button:has-text('Editar')")
+    wait(page, "!document.querySelector('[data-view=routines]').hidden && !!document.querySelector('#routinePanel form')")
+    page.select_option("#routinePanel form label:has-text('Quando') select", "sees")
+    page.fill("#routinePanel form label:has-text('mostrar') input", "a planta está murcha")
+    page.fill("#routinePanel form label:has-text('Segundos entre') input", "40")
+    page.click("#routinePanel form button:has-text('Salvar rotina')")
+    wait(page, "el('routinePanel').innerText.includes('murcha')")
+    check(s.plans.data.routines[0].trigger.every == 40, f"{name}: intervalo entre olhadas mudado na tela")
+    s.plans.drop(s.plans.data.routines[0].id)
+    page.click("[data-go=desk]")
+
+
 def check_routines(page, name):
     """Criar, editar, vigiar com duas webcams, alarme e os microfones da casa."""
     page.click("[data-go=routines]")
@@ -353,6 +379,7 @@ def check_routines(page, name):
     page.click("#routinePanel .cards button:has-text('Apagar rotina')")
     wait(page, "el('routinePanel').innerText.includes('Nenhuma rotina ainda')")
     page.click("[data-go=desk]")
+    check_routine_talk(page, name)
     page.click("#earsOpen")
     wait(page, "el('ears').querySelectorAll('input[type=checkbox]').length >= 2")
     for n, room in enumerate(("Sala", "Escritório")):

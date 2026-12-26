@@ -766,3 +766,10 @@ code { display: block; background: #0b0d0c; border: 1px solid var(--stroke); bor
 
 .memories > article { padding: 12px 0; border-bottom: 1px solid #ffffff18; }
 .memories .asked { font-weight: 600; margin-block: 4px; }
+
+.bubble.routines { white-space: normal; }
+.bubble.routines .cards { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
+.bubble.routines > .buttons { margin-top: 12px; }
+.bubble.routines .card { padding: 12px 14px; }
+.bubble.routines .card .buttons { margin-top: 8px; }
+.bubble.routines .card button { min-height: 0; padding: 7px 11px; }

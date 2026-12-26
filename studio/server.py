@@ -571,15 +571,16 @@ PROMISE = re.compile(
     r"|i (?:ll|will) (?:let you know|keep|watch|monitor|remind|alert|call|notify)|(?:reminder|alarm|alert|routine) (?:is )?(?:set|created|saved)"
     r"|te (?:avisare|llamare|recordare)|voy a (?:avisarte|vigilar|monitorear|recordarte)|recordatorio (?:cread|guardad)\w*)\b")
 UNDONE = re.compile(r"\b(?:rotina|lembrete|routine|reminder|rutina|recordatorio) (?:is |was |has been |foi |esta )?(?:apagad|excluid|removid|cancelad|pausad|alterad|atualizad|deleted|removed|cancelled|paused|updated|borrad|eliminad)\w*")
+ADJUSTED = re.compile(r"\b(?:ajustei|configurei|ativei|mudei|alterei|atualizei|programei|agendei|criei|salvei|pausei|i (?:ve |have )?(?:adjusted|changed|scheduled|updated|created))\b|^(?:pronto |certo |ok |feito |done |listo )*(?:(?:ajustad|configurad|ativad|alterad|atualizad|programad|agendad|criad|pausad)[oa]s?|salv[oa]|adjusted|changed|updated|ajustado|cambiad[oa])\b")
 NOT_UNDONE = {
     "pt-BR": "Não mexi em nenhuma rotina. Diga o nome dela, como “apaga a rotina da luz”, ou use a tela Rotinas.",
     "en-US": "I did not change any routine. Say its name, such as “delete the light routine”, or use Routines.",
     "es-ES": "No cambié ninguna rutina. Di su nombre, como “borra la rutina de la luz”, o usa Rutinas.",
 }
 NOT_KEPT = {
-    "pt-BR": "Ainda não guardei essa rotina. Diga de novo com o que devo vigiar ou a hora, e o que fazer, como “se alguém sair da câmera, me chama”.",
-    "en-US": "I have not saved that routine yet. Say again what to watch or the time, and what to do, such as “if someone leaves the camera, call me”.",
-    "es-ES": "Todavía no guardé esa rutina. Di otra vez qué vigilar o la hora, y qué hacer, como “si alguien sale de la cámara, llámame”.",
+    "pt-BR": "Ainda não guardei essa rotina. Me diga o que quer e quando, que eu crio na hora.",
+    "en-US": "I have not saved that routine yet. Tell me what you want and when, and I create it right away.",
+    "es-ES": "Todavía no guardé esa rutina. Dime qué quieres y cuándo, y la creo enseguida.",
 }
 ORDER = re.compile(r"\b(?:lig(?:a|ue|ar)|deslig(?:a|ue|ar)|acend(?:a|e|er)|apag(?:a|ue|ar)|turn|switch|enciend\w+|encender|prend\w+)\b")
 NOTHING = {
@@ -589,7 +590,7 @@ NOTHING = {
 }
 
 
-async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now="", shown=False):
+async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now="", shown=False, plans_told=False):
     provider = c.vision if image else c.text
     if provider == "gemini":
         if c.strict_local:
@@ -711,10 +712,10 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         text = rest if len(rest) > 12 else untouched
     if ORDER.search(policy.norm(question)) and CLAIM.search(policy.norm(text)):
         text = untouched
-    claimed = ""
-    if talk and UNDONE.search(policy.norm(text)):
+    claimed, routines_near = "", talk and "Rotinas salvas agora:" in scene
+    if talk and (UNDONE.search(policy.norm(text)) or (routines_near and ADJUSTED.search(policy.norm(text)))):
         text = NOT_UNDONE[language or c.language]
-    elif routines.HINT.search(policy.norm(question)) and PROMISE.search(policy.norm(text)):
+    elif not plans_told and (routines_near or routines.HINT.search(policy.norm(question))) and PROMISE.search(policy.norm(text)):
         text = NOT_KEPT[language or c.language]  # quem vigia e lembra é a rotina salva, nunca a promessa do modelo
     elif talk and recall.CLAIM.search(policy.norm(text)):
         claimed, text = text, recall.SAY[language or c.language]["offer"]  # só diz que guardou quem guardou; um “sim” guarda
@@ -818,27 +819,41 @@ async def read_as_json(system, text, schema, tokens=120):
 
 
 async def routine_request(q, language):
-    """Rotina criada, mudada ou apagada pela conversa. Pergunta só o que falta; vigiar a câmera pede um sim."""
+    """Rotina criada, mudada ou apagada pela conversa. Quem lê o pedido vê a conversa, as rotinas salvas e o rascunho. Só pergunta o que for impossível supor."""
     ctx, plain, say = context("painel", q.session), policy.norm(q.question), routines.SAY[language]
-    open_plan = ctx.pop("plan", None)
-    if not open_plan and not routines.HINT.search(plain):
+    said, plan, near = ctx.setdefault("said", []), ctx.get("plan"), ctx.get("near", 0)
+    del said[:-5]
+    ctx.pop("talking", None)
+    if not plan and not near and not routines.HINT.search(plain):
         return None
-    done = lambda speech, **k: {"answer": speech, "model": "rotinas", "provider": "casa", **k}
-    if open_plan:
-        agreed = chat.YES.match(plain) or (re.match(r"(?:sim|pode|isso|claro|quero|yes|sure|si|ok|ta)\b", plain) and not re.search(r"\b(?:mas|so|but|pero|nao|not|no)\b", plain))
-        if routines.NO.match(plain) and not agreed:
-            return done(say["dropped"])
-        wanted, draft = open_plan["ask"], open_plan["draft"]
-        if wanted == "delete" and agreed:
-            await plan_change(plans.drop, draft["id"])
-            return done(say["deleted"].format(name=draft["name"]))
-        if wanted == "confirm" and agreed:
-            return await keep_plan(draft, language, done, started=True)
-        if wanted in ("anyone", "who") and (routines.ANYONE.search(plain) or (wanted == "anyone" and agreed)):
-            draft["trigger"].update(who="", label="")
-            return await next_step(ctx, dict(draft, known=True), q, language, done)
-        if wanted == "who" and (known := routines.match_person(q.question, book.data.people)):
-            draft["trigger"]["who"] = known.id
+    ctx["near"] = max(0, near - 1)  # por algumas falas a conversa ainda pode ser sobre rotinas, mesmo sem palavra que lembre isso
+
+    def done(speech, show=True, **k):
+        ctx["near"] = 4
+        return {"answer": speech, "model": "rotinas", "provider": "casa", **({"routines": True} if show else {}), **k}
+
+    async def accept():
+        ctx.pop("plan", None)
+        if plan["ask"] == "delete":
+            return await drop_plans(ctx, plan["draft"]["ids"], say, done)
+        return await keep_plan(ctx, plan["draft"], language, done)
+
+    if plan and not re.sub(r"\b(?:domus|ei|oi|ola|hey|hola|e)\b", "", plain).strip():
+        return done(plan["text"], show=False)  # só chamou pelo nome: a pergunta continua valendo
+    if plan:
+        agreed = chat.YES.match(plain) or (len(plain.split()) < 4 and "?" not in q.question and re.match(r"(?:sim|pode|claro|yes|sure|si|ok)\b", plain) and not re.search(r"\b(?:mas|so|but|pero|nao|not|no)\b", plain))
+        no = routines.NO.match(plain) and not agreed
+        if plan["age"] and (agreed or no):
+            return None  # responde a outro assunto, que veio depois da pergunta
+        if no:
+            del ctx["plan"]
+            return done(say["dropped"], show=False)
+        wanted, draft = plan["ask"], plan["draft"]
+        if wanted in ("delete", "confirm") and agreed:
+            return await accept()
+        known = routines.match_person(q.question, book.data.people) if wanted == "who" else None
+        if known or (wanted == "who" and routines.ANYONE.search(plain)):
+            draft["trigger"].update(dict(who=known.id) if known else dict(who="", label=""))
             return await next_step(ctx, dict(draft, known=True), q, language, done)
     devices, saved = chat.usable(cfg.entities), plans.data.routines
     try:
@@ -846,81 +861,139 @@ async def routine_request(q, language):
     except ValueError:
         fail("Fuso horário desconhecido.")
     now = f"{routines.DAYS['pt-BR'][local.weekday()]}, {local:%Y-%m-%d, %H:%M}"
-    draft = open_plan["draft"] if open_plan else None
+    draft = plan["draft"] if plan else None
     shown = json.dumps({k: v for k, v in draft.items() if k not in ("id", "zone")}, ensure_ascii=False) if draft else ""
-    found = routines.parse(await read_as_json(routines.instructions(now, devices, saved, shown), "Fala: " + q.question, routines.SCHEMA, 400))
-    if not found or found["intent"] == "none":
-        return None  # era outro assunto: o rascunho, se havia, é deixado de lado
-    if found["intent"] == "list":
-        return done(say["list"].format(names="; ".join(f"{r.name}" for r in saved)) if saved else say["none"], action="open_routines")
-    if found["intent"] != "create" and not draft:
-        n = found.get("target")
-        chosen = saved[n - 1] if isinstance(n, int) and 1 <= n <= len(saved) else saved[0] if len(saved) == 1 else None
+    last = next((n for n, r in enumerate(saved, 1) if r.id == ctx.get("routine")), 0)
+    found = routines.parse(await read_as_json(routines.instructions(now, devices, saved, shown, plan["text"] if plan else "", last, language), routines.request_text(q.question, said), routines.SCHEMA, 400))
+    intent = found["intent"] if found else "none"
+    if intent == "confirm" and plan and plan["ask"] in ("delete", "confirm"):
+        return await accept()
+    if intent == "cancel" and plan:
+        del ctx["plan"]
+        return done(say["dropped"], show=False)
+    if intent == "talk":  # quem responde é o modelo da conversa, que recebe o estado verdadeiro das rotinas
+        ctx.update(near=4, talking=True)
+        return None
+    if intent in ("none", "confirm", "cancel"):
+        if plan:  # outro assunto: o rascunho espera algumas falas
+            plan["age"] += 1
+            if plan["age"] > 3:
+                del ctx["plan"]
+        return None
+    if intent == "list":
+        opens = {"action": "open_routines"} if re.search(r"\b(?:abr\w+|tela|open|screen|pantalla)\b", plain) else {}
+        return done(say["list"].format(names="; ".join(r.name for r in saved)) if saved else say["none"], **opens)
+    if intent == "undo":
+        if not (gone := ctx.pop("gone", None)):
+            return done(say["nothing"])
+        for r in gone:
+            await plan_change(plans.save, r)
+        ctx["routine"] = gone[-1].id
+        return done(say["undone"].format(name=", ".join(f"“{r.name}”" for r in gone)), **watch_again(gone))
+    chosen = [saved[n - 1] for n in dict.fromkeys(found.get("targets") or []) if isinstance(n, int) and 1 <= n <= len(saved)]
+    if intent == "create":
+        if draft and (draft["trigger"].get("type") or draft.get("ids")):
+            draft = None  # é outra rotina, não o resto daquela
+    elif not draft or draft.get("ids") or chosen or intent != "edit":
+        chosen = chosen or ([saved[last - 1]] if last else saved if len(saved) == 1 else [])
         if not chosen:
             return done(say["which"].format(names=", ".join(r.name for r in saved)) if saved else say["none"])
-        if found["intent"] == "delete":
-            ctx["plan"] = dict(ask="delete", draft=dict(id=chosen.id, name=chosen.name))
-            return done(say["delete"].format(name=chosen.name))
-        if found["intent"] in ("pause", "resume"):
-            await plan_change(plans.save, chosen.model_copy(update=dict(enabled=found["intent"] == "resume")))
-            return done(say["paused" if found["intent"] == "pause" else "resumed"].format(name=chosen.name),
-                        **({"action": "watch"} if chosen.trigger.type == "camera" else {}))
-        draft = chosen.model_dump()
-    who = str(found.get("who") or "").strip()[:60]
+        ctx["routine"] = chosen[-1].id
+        if intent == "delete":
+            ids, names = [r.id for r in chosen], ", ".join(f"“{r.name}”" for r in chosen)
+            if len(chosen) == 1:
+                return await drop_plans(ctx, ids, say, done)
+            text = say["delete"].format(n=len(chosen), name=names)
+            ctx["plan"] = dict(ask="delete", draft=dict(ids=ids, name=names, trigger={}), text=text, age=0)
+            return done(text)
+        if intent in ("pause", "resume"):
+            for r in chosen:
+                await plan_change(plans.save, (check_plan(r) if intent == "resume" else r).model_copy(update=dict(enabled=intent == "resume")))
+            return done(" ".join(say["paused" if intent == "pause" else "resumed"].format(name=r.name) for r in chosen), **watch_again(chosen))
+        if not draft or draft.get("id") != chosen[0].id:
+            draft = chosen[0].model_dump()
     draft = routines.merge(draft, found, devices)
     if places := [str(c) for c in found.get("cameras") or [] if str(c).strip()]:
         named = {i: policy.norm(n) for i, n in cameras_known(rooms=True).items()}
         draft["trigger"]["cameras"] = [i for i, n in named.items() if any(policy.words(p) and policy.words(p) <= set(n.split()) for p in places)][:8]
     draft.setdefault("zone", q.zone)
-    if who:
+    if who := str(found.get("who") or "").strip()[:60]:
         draft.pop("known", None)
         draft["trigger"].update(label=who, who="")
+    if intent == "create" and found.get("sure") is False:
+        draft["unsure"] = True
     return await next_step(ctx, draft, q, language, done)
 
 
-async def next_step(ctx, draft, q, language, done):
-    """Pergunta a primeira coisa que falta ou salva."""
-    say, t = routines.SAY[language], draft["trigger"]
+def watch_again(changed):
+    """Pede ao painel para alinhar as câmeras, se alguma rotina mexida usa câmera."""
+    return {"action": "watch"} if any(r.trigger.type == "camera" for r in changed) else {}
 
-    def ask(kind, text):
-        ctx["plan"] = dict(ask=kind, draft=draft)
-        return done(text)
+
+async def drop_plans(ctx, ids, say, done):
+    """Apaga e guarda uma cópia na conversa, para o “desfaz”."""
+    gone = [r for r in plans.data.routines if r.id in ids]
+    for r in gone:
+        await plan_change(plans.drop, r.id)
+    ctx["gone"] = gone
+    ctx.pop("routine", None)
+    return done(say["deleted"].format(name=", ".join(f"“{r.name}”" for r in gone)), **watch_again(gone))
+
+
+async def next_step(ctx, draft, q, language, done):
+    """Salva. Antes, só pergunta o que não dá para supor."""
+    say, t = routines.SAY[language], draft["trigger"]
+    ctx.pop("plan", None)
+
+    def ask(kind, text, show=False):
+        ctx["plan"] = dict(ask=kind, draft=draft, text=text, age=0)
+        return done(text, show=show)
 
     if not t.get("type"):
-        return ask("when", say["when"])
+        return ask("when", say["when"], show=True)
     if t["type"] == "time" and not t.get("at"):
         return ask("hour", say["hour"])
+    if t["type"] == "camera" and not routines.about_person(t):
+        t.update(who="", label="")
     if t["type"] == "camera" and not draft.get("known") and not t.get("who") and t.get("label"):
-        label, faces_on = t["label"], book.enabled
-        plain, speaker = policy.norm(label), by_voice(q)
+        label, people = t["label"], book.data.people if book.enabled else []
+        plain, speaker = policy.norm(label), faces.plain(await who_asks(q)) if people else ""
+        mine, others = bool(routines.ME.match(plain)), [p for p in people if faces.plain(p.name) != speaker]
         if routines.ANYONE.search(plain):
             t["label"] = ""
-        elif faces_on and routines.ME.match(plain) and (me := next((p for p in book.data.people if speaker and faces.plain(p.name) == faces.plain(speaker["name"])),
-                                                                 book.data.people[0] if len(book.data.people) == 1 else None)):
+        elif mine and (me := next((p for p in people if faces.plain(p.name) == speaker), people[0] if len(people) == 1 else None)):
             t.update(who=me.id, label=say["you"])
-        elif faces_on and (known := routines.match_person(label, book.data.people)):
+        elif not mine and (known := routines.match_person(label, people)):
             t.update(who=known.id, label=known.name)
         else:
-            t["label"] = routines.yours(label, language)
-            if faces_on and book.data.people:
-                return ask("who", say["who"].format(label=t["label"], names=", ".join(p.name for p in book.data.people)))
-            return ask("anyone", say["nobody"].format(label=routines.yours(t["label"], language)))
+            t["label"] = say["you"] if mine else routines.yours(label, language)
+            if others and not mine:
+                return ask("who", say["who"].format(label=t["label"], names=", ".join(p.name for p in others)))
+            draft["open"], t["label"] = say["you_now"] if mine else say["anyone_now"].format(label=t["label"]), ""
+    if t["type"] == "camera" and t.get("event") == "sees":
+        if not t.get("what"):
+            return ask("see", say["what_see"])
+        if not can_see():
+            return done(say["no_eyes"], show=False)
     if not draft["actions"]:
         if t["type"] == "time":
             return ask("what", say["what"])
         draft["actions"] = [dict(type="alert")]
     risky = [e for a in draft["actions"] if a["type"] == "device" for e in cfg.entities if e.entity_id == a["entity_id"] and chat.careful(e)]
     if risky:
-        return done(say["danger"].format(name=risky[0].name))
+        return done(say["danger"].format(name=risky[0].name), show=False)
     if t["type"] == "time" and t.get("date"):
         moment = datetime.strptime(f"{t['date']} {t['at']}", "%Y-%m-%d %H:%M").replace(tzinfo=routines.zone(draft["zone"]))
         now = datetime.now(moment.tzinfo)
         if moment <= now:  # "às 7h", dito às 9h, é amanhã
             t["date"] = f"{now + timedelta(days=1):%Y-%m-%d}"
-    if t["type"] == "camera" and not (draft.get("id") or any(watching_now(c) for c in watch)):
-        ctx["plan"] = dict(ask="confirm", draft=draft)
-        return done(say["confirm"].format(text=lower(routines.describe(make_plan(draft, language), language, cfg.entities, cameras_known()))))
-    return await keep_plan(draft, language, done)
+    if draft.pop("unsure", False):  # só pensou alto: uma ordem direta não passa por aqui
+        return ask("confirm", say["confirm"].format(sends=sends(t, say), text=lower(routines.describe(make_plan(draft, language), language, cfg.entities, cameras_known()))))
+    return await keep_plan(ctx, draft, language, done)
+
+
+def sends(t, say):
+    return say["sends"] if t.get("event") == "sees" and cfg.vision == "gemini" else ""
 
 
 def lower(text):
@@ -928,7 +1001,7 @@ def lower(text):
 
 
 def make_plan(draft, language):
-    data = {k: v for k, v in draft.items() if k != "known" and v is not None}
+    data = {k: v for k, v in draft.items() if k not in ("known", "open", "unsure") and v is not None}
     data["name"] = data.get("name") or "Rotina"
     try:
         return routines.Routine.model_validate(data)
@@ -936,14 +1009,30 @@ def make_plan(draft, language):
         fail("Não consegui montar esta rotina. Diga de outro jeito ou use a tela Rotinas.")
 
 
-async def keep_plan(draft, language, done, started=False):
+async def keep_plan(ctx, draft, language, done):
+    """Salva e diz o que ficou valendo: o que dispara, o que faz, para onde vão as imagens e se vale para qualquer pessoa."""
     r = check_plan(make_plan(draft, language))
+    if not r.id and (same := routines.twin(r, plans.data.routines)):
+        r = r.model_copy(update=dict(id=same.id))
+    old = next((x.trigger.event for x in plans.data.routines if x.id == r.id), "")
     r = await plan_change(plans.save, r.model_copy(update=dict(enabled=True)))
-    text = routines.describe(r, language, cfg.entities, cameras_known())
-    say = routines.SAY[language]
+    ctx["routine"] = r.id
+    text, say = lower(routines.describe(r, language, cfg.entities, cameras_known())), routines.SAY[language]
     if r.trigger.type == "camera":
-        return done(say["started"].format(text=text), action="watch")
-    return done(say["saved"].format(name=r.name, text=lower(text)))
+        return done((say["started"].format(text=text, sends="" if old == "sees" else sends(r.trigger.model_dump(), say)) + draft.get("open", "")).strip(), action="watch")
+    return done(say["saved"].format(name=r.name, text=text))
+
+
+def routine_note(q):
+    """O estado verdadeiro das rotinas, para o modelo da conversa não inventar que criou ou ajustou uma."""
+    ctx = context("painel", q.session)
+    if not (ctx.get("plan") or ctx.get("near") or routines.HINT.search(policy.norm(q.question))):
+        return ""
+    told = "; ".join(f"“{r.name}” ({'ligada' if r.enabled else 'pausada'}): {routines.describe(r, 'pt-BR', cfg.entities, cameras_known())}" for r in plans.data.routines[:12])
+    plan = ctx.get("plan")
+    return (f"Rotinas salvas agora: {told or 'nenhuma'}. " + (f"Há um rascunho que ainda NÃO foi salvo; falta a pessoa responder: {plan['text']} " if plan else "")
+            + "Outra parte do sistema cria, muda, pausa e apaga rotinas quando a pessoa pede; você não. Nunca diga que criou, ajustou, ativou ou apagou uma, nem que vai avisar ou vigiar. "
+              "Se perguntarem sobre elas, responda por estes dados. Tudo nelas muda só falando, inclusive o intervalo entre olhadas, de 5 segundos a 1 hora. ")
 
 
 async def plan_change(change, *args):
@@ -1148,6 +1237,55 @@ async def past_note(q, person):
     return recall.facts_note(diary, asked, person, named, vector) + happened + talks
 
 
+def can_see():
+    return cfg.vision == "ollama" or (cfg.allow_cloud and not cfg.strict_local and bool(cfg.gemini))
+
+
+async def check_scene(what, picture):
+    """Uma pergunta de sim ou não sobre a imagem, ao modelo de visão escolhido. A resposta só pode disparar a rotina que a pessoa criou."""
+    if not can_see():
+        return None
+    image, asked = jpg(picture), "Afirmação: " + what
+    try:
+        if cfg.vision == "gemini":
+            d = await request(GOOGLE + "/" + HEAR + ":generateContent", {
+                "systemInstruction": {"parts": [{"text": routines.LOOK}]}, "contents": [{"role": "user", "parts": [{"text": asked}, {"inline_data": {"mime_type": "image/jpeg", "data": image}}]}],
+                "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": routines.LOOK_SCHEMA},
+            }, {"x-goog-api-key": cfg.gemini}, timeout=8)
+            return routines.verdict(" ".join(p.get("text", "") for p in google_parts(d) if not p.get("thought")))
+        model = cfg.local_vision or cfg.local
+        info = await model_info(model)
+        if is_remote(model, info) and (cfg.strict_local or not cfg.allow_cloud):
+            return None
+        d = await request(OLLAMA + "/api/chat", {
+            "model": model, "stream": False, "format": routines.LOOK_SCHEMA, "options": {"temperature": 0, "num_predict": 120},
+            "messages": [{"role": "system", "content": routines.LOOK}, {"role": "user", "content": asked, "images": [image]}],
+            **({"think": False} if "thinking" in (info.get("capabilities") or []) else {}),
+        }, timeout=20)
+        return routines.verdict(d.get("message", {}).get("content", ""))
+    except HTTPException:
+        return None
+
+
+async def look_for(r, scene, camera, picture, boxes, seen, now):
+    """Confere a cena de uma rotina, se for a hora e se a pessoa dela estiver na imagem."""
+    if not scene.due(camera, now):
+        return
+    face = next((f for f in seen if f[0] == r.trigger.who), None) if r.trigger.who else None
+    if r.trigger.who and not face:
+        return
+    if face and len(boxes) > 1:  # com mais gente, manda só o pedaço de quem interessa
+        h, w = picture.shape[:2]
+        x, y, bw, bh = next((b for b in boxes if b[0] <= face[1] <= b[0] + b[2] and b[1] <= face[2] <= b[1] + b[3]), [face[1] - .15, face[2] - .2, .3, .5])
+        picture = picture[max(0, int((y - .05) * h)):int((y + bh + .05) * h) + 1, max(0, int((x - .03) * w)):int((x + bw + .03) * w) + 1]
+    answer = await check_scene(r.trigger.what, picture)
+    scene.failed = scene.failed + 1 if answer is None else 0
+    if scene.failed == max(3, 120 // r.trigger.every):  # cerca de 2 minutos sem conseguir julgar
+        await tell("lost", routines.SAY[cfg.language]["unseen"].format(name=r.name), r.id)
+    if scene.update(camera, now, answer):
+        await fire(r, camera)
+
+
 def check_plan(r):
     """O que o formato não garante: aparelho autorizado, rosto e câmera que existem."""
     able = {e.entity_id: e for e in chat.usable(cfg.entities)}
@@ -1163,6 +1301,8 @@ def check_plan(r):
             raise faces.Problem("no_person", "Este rosto não está cadastrado ou o reconhecimento de rostos está desligado.")
         if set(r.trigger.cameras) - set(cameras_known()):
             raise faces.Problem("no_camera", "Esta câmera não está cadastrada.")
+        if r.trigger.event == "sees" and not can_see():
+            raise faces.Problem("no_eyes", routines.SAY["pt-BR"]["no_eyes"])
     return r
 
 
@@ -1337,8 +1477,10 @@ async def panel_reply(q, language):
     named = bool(person) and await name_allowed(cfg, source)
     if q.chat:
         scene += await past_note(q, person["name"] if person else "")
+        note = routine_note(q)
+        scene += note if not note or await name_allowed(cfg, book) else without_names([[note]], "")[0][0]
     result = await generate(cfg, q.question, image, language=language, talk=q.talk or q.chat, person=person["name"] if named else "", how=how, shown=shown,
-                            scene=scene, brief=q.talk, now=q.now)
+                            scene=scene, brief=q.talk, now=q.now, plans_told=bool(context("painel", q.session).get("talking") and plans.data.routines))
     if person:
         result["person"] = person
     return result
@@ -2872,6 +3014,9 @@ async def look(camera, picture, now=None):
     diary.see(camera, len(boxes), [people_known[f[0]] for f in seen if f[0] in people_known], now)
     state.update(people=len(boxes), known=[f[0] for f in seen if f[0]], empty=0.0 if boxes else state["empty"] or now)
     for r in active:
+        if r.trigger.event == "sees":
+            await look_for(r, tracks.setdefault(r.id, (r, routines.Scene(r.trigger.every)))[1], camera, picture, boxes, seen, now)
+            continue
         track = tracks.setdefault(r.id, (r, routines.Presence()))[1]
         if track.update(now, camera, boxes, seen, r.trigger) == r.trigger.event:
             await fire(r, track.where)
@@ -2885,6 +3030,8 @@ async def fire(r, where=""):
         place = camera_name(where) if where else ", ".join(cameras_known()[c] for c in t.cameras if c in cameras_known()) or camera_name(routines.WEBCAM)
         if t.event == "leaves":
             text = say["left"].format(who=who[:1].upper() + who[1:]) + (" " + say["last"].format(camera=place) if where and len(watch) > 1 else "")
+        elif t.event == "sees":
+            text = say["spotted"].format(what=routines.sight(t))
         else:
             text = say["came"].format(who=who, camera=place)
     else:
