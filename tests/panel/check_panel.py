@@ -1,4 +1,4 @@
-"""T09: painel no Chrome com webcam simulada, desktop e celular. Uso: check_panel.py <pasta das telas>
+"""T09: painel no Chrome com webcam simulada, desktop e celular. Uso: check_panel.py <pasta das telas> [desktop|celular]
 
 Requer playwright e o Google Chrome instalado. O Studio roda aqui com câmeras sintéticas e Ollama simulado.
 """
@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "studio"))
 import testkit as k
 import faces
+import routines
 import speakers
 from test_faces import Fake, face, vec, ANA
 from test_speakers import Fake as FakeVoice
@@ -35,6 +36,20 @@ k.reset(k.config(host="192.168.0.9", username="u", password="p"))
 engine = Fake()
 s.book = faces.Book(s.DATA / "faces.bin", s.vault, engine)
 s.voices = speakers.Book(s.DATA / "speakers.bin", s.vault, FakeVoice())
+s.plans = routines.Book(s.DATA / "routines.bin", s.vault)
+
+
+class Looker:
+    boxes = []
+
+    def available(self):
+        return True
+
+    def find(self, frame):
+        return self.boxes
+
+
+s.looker = Looker()
 speakers.MIN_ENROLL = speakers.MIN_SPEECH = 0.4  # o microfone falso só faz 1 s de som
 speakers.CLIP = 1  # e o ganho automático do Chrome estoura o tom puro
 net.patch().start()
@@ -298,6 +313,62 @@ def check_output(page, name):
     check(page.input_value("#outputs") == "", f"{name}: saída ausente volta para a padrão, com aviso")
 
 
+def check_routines(page, name):
+    """Criar, editar, vigiar com duas webcams, alarme e os microfones da casa."""
+    page.click("[data-go=routines]")
+    page.click("#routinePanel button:has-text('Nova rotina')")
+    page.fill("#routinePanel form input[required]", "Olho no pai")
+    page.fill("#routinePanel form label:has-text('Como chamar') input", "seu pai")
+    page.fill("#routinePanel form label:has-text('Segundos sem ver') input", "5")
+    page.screenshot(path=str(out / f"{name}-rotina-edicao.png"), full_page=True)
+    page.click("#routinePanel form button:has-text('Salvar rotina')")
+    wait(page, "el('routinePanel').innerText.includes('Olho no pai')")
+    page.click("#routinePanel .cards button:has-text('Editar')")
+    page.fill("#routinePanel form input[required]", "Cuidar do pai")
+    page.click("#routinePanel form button:has-text('Salvar rotina')")
+    wait(page, "el('routinePanel').innerText.includes('Cuidar do pai')")
+    check(len(s.plans.data.routines) == 1 and s.plans.data.routines[0].trigger.label == "seu pai", f"{name}: rotina criada e editada na tela")
+    page.click("#routinePanel button:has-text('Mostrar câmeras')")
+    wait(page, "el('routinePanel').querySelectorAll('.fields input[type=checkbox]').length === 2")
+    for box in page.locator("#routinePanel .fields input[type=checkbox]").all():
+        box.check()
+    s.looker.boxes = [[.3, .2, .25, .7]]
+    page.click("#routinePanel button:has-text('Começar a vigiar')")
+    wait(page, "el('routinePanel').querySelectorAll('.eyes video').length === 2 && [...el('routinePanel').querySelectorAll('.eyes .meta')].every((x) => x.textContent.startsWith('1 '))")
+    check(len(s.watch) == 2 and "2" in page.inner_text("#watchTag"), f"{name}: duas câmeras vigiam ao mesmo tempo")
+    page.screenshot(path=str(out / f"{name}-rotina-vigia.png"), full_page=True)
+    page.wait_for_timeout(3000)
+    s.looker.boxes = []
+    page.wait_for_selector("#alarm", timeout=25000)
+    page.screenshot(path=str(out / f"{name}-alarme.png"))
+    check("seu pai" in page.inner_text("#alarm"), f"{name}: saída vira alarme na tela: {page.inner_text('#alarm p')}")
+    wait(page, "said.some((x) => x[0].includes('pai'))")
+    page.click("#alarm button")
+    wait(page, "!document.querySelector('#alarm')")
+    page.click("#routinePanel button:has-text('Parar de vigiar')")
+    wait(page, "watchTag.hidden && !el('routinePanel').querySelector('video')")
+    page.click("#routinePanel .cards button:has-text('Apagar rotina')")
+    wait(page, "el('routinePanel').innerText.includes('Nenhuma rotina ainda')")
+    page.click("[data-go=desk]")
+    page.click("#earsOpen")
+    wait(page, "el('ears').querySelectorAll('input[type=checkbox]').length >= 2")
+    for n, room in enumerate(("Sala", "Escritório")):
+        page.locator("#ears input[type=checkbox]").nth(n).check()
+        page.locator("#ears input:not([type=checkbox])").nth(n).fill(room)
+        page.locator("#ears input:not([type=checkbox])").nth(n).blur()
+    page.screenshot(path=str(out / f"{name}-microfones.png"), full_page=True)
+    heard = page.evaluate("""async () => {
+      await openMic([...mics.options].find((x) => x.value === earsSaved()[0].id)?.value ?? earsSaved()[0].id, true);
+      const extra = ears.length, tracks = [mic, ...ears.map((x) => x.stream)].flatMap((x) => x.getTracks());
+      const wav = await record(() => true, 9000), where = place;
+      closeMic();
+      return {extra, size: wav.length ?? wav.size, where, off: tracks.every((x) => x.readyState === 'ended')};
+    }""")
+    check(heard["extra"] >= 1 and heard["size"] and heard["where"] in ("Sala", "Escritório") and heard["off"], f"{name}: vários microfones ouvem, um é escolhido e todos desligam {heard}")
+    page.evaluate("localStorage.removeItem('domus_ears'); place = ''")
+    page.click("#earsOpen")
+
+
 def check_voices(page, name, talk):
     def record(n):
         page.click("#voiceRecord")
@@ -355,9 +426,11 @@ def check_voices(page, name, talk):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--mute-audio",
+    browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream=device-count=2", "--use-fake-ui-for-media-stream", "--mute-audio",
                                                        f"--use-file-for-fake-audio-capture={mic}"])
     for name, size in (("desktop", (1280, 900)), ("celular", (390, 844))):
+        if sys.argv[2:] and name not in sys.argv[2:]:
+            continue
         ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera", "microphone"], locale="pt-BR")
         # Nada de som nos alto-falantes de quem está testando: a voz do sistema vira registro em `said`.
         ctx.add_init_script("""window.said = [];
@@ -442,7 +515,7 @@ with sync_playwright() as p:
         page.click("#stop")
         s.cfg = before
         page.evaluate("async () => apply(await api('/settings'))")
-        for view in ("desk", "terminals", "assistant", "vision", "automation", "diagnostics", "help"):
+        for view in ("desk", "terminals", "assistant", "vision", "routines", "automation", "diagnostics", "help"):
             page.click(f"[data-go={view}]")
             if view == "vision":
                 page.click("#compareLocal")
@@ -476,7 +549,7 @@ with sync_playwright() as p:
                 page.wait_for_timeout(100)
             check(s.cfg.language == language, f"{name}: {language} vale também para a resposta")
             left = []
-            for view in ("desk", "terminals", "assistant", "vision", "automation", "diagnostics", "help"):
+            for view in ("desk", "terminals", "assistant", "vision", "routines", "automation", "diagnostics", "help"):
                 page.click(f"[data-go={view}]")
                 if view == "diagnostics":
                     page.click("#diagRun")
@@ -489,6 +562,7 @@ with sync_playwright() as p:
                     left.append(f"{view}: rolagem {wide}px")
                 page.screenshot(path=str(out / f"{name}-{view}-{language}.png"), full_page=True)
             check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
+        check_routines(page, name)
         check_faces(page, name)
         check_meet(page, name, dictation)
         check_local(page, name)

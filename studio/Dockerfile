@@ -6,8 +6,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 # Modelos de rosto e de voz: baixados só na construção, com SHA-256 conferido. Em uso, nada é baixado.
 ENV DM_FACES=/srv/.modelos
-COPY faces.py speakers.py store.py models.py ./
-RUN python faces.py && python speakers.py
+COPY faces.py speakers.py people.py store.py models.py ./
+RUN python faces.py && python speakers.py && python people.py
 # Voz local opcional: DM_LOCAL_VOICE=1 em studio/.env, e reconstrua a imagem.
 ARG LOCAL_VOICE=0
 COPY requirements-local.txt local_voice.py ./

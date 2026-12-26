@@ -1,6 +1,6 @@
 """DomusMind Studio. Independent admin and read-only voice listeners."""
 
-import os, time, json, asyncio, secrets, base64, hashlib, logging, re
+import os, time, json, asyncio, threading, secrets, base64, hashlib, logging, re
 from collections import OrderedDict, deque
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -17,7 +17,8 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request, Path as Fl
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import chat, faces, house, idiomas, local_voice, policy, radar, speakers, store, tasks, usage, web_access
+import chat, faces, house, idiomas, local_voice, people, policy, radar, routines, speakers, store, tasks, usage, web_access
+from datetime import datetime, timedelta
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -64,6 +65,10 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 cfg = store.load(FILE, vault)
 book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
 voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
+plans = routines.Book(DATA / "routines.bin", vault)
+looker = people.Engine(faces.FOLDER)
+watch = {}  # câmera -> situação; só a última imagem, na memória, por poucos segundos
+tracks = {}  # rotina -> (rotina, quem ela acompanha em todas as câmeras)
 own_voice = local_voice.Local(faces.FOLDER)
 KEEP = "30m"  # no modo local, o modelo fica carregado entre uma conversa e outra
 MODE_FILE = DATA / "local.json"  # modo "tudo neste computador" e o que restaurar ao sair dele
@@ -149,7 +154,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "style.css"] or not (ROOT / "web" / f).is_file():
+    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "routines.js", "tick.js", "style.css"] or not (ROOT / "web" / f).is_file():
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 
@@ -338,6 +343,9 @@ def synthetic():
     return jpg(img)
 
 
+rtsp_lock = threading.Lock()
+
+
 def camera(c):
     if getattr(c, "kind", "rtsp") == "synthetic":
         return synthetic()
@@ -350,26 +358,25 @@ def camera(c):
         c.port,
         c.path or f"/Streaming/Channels/{c.channel}0{c.stream}",
     )
-    try:
-        cap = cv2.VideoCapture(
-            url,
-            cv2.CAP_FFMPEG,
-            [
-                cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
-                4500,
-                cv2.CAP_PROP_READ_TIMEOUT_MSEC,
-                3500,
-            ],
-        )
+    # Câmeras como a Yoosee só mandam vídeo por UDP; as outras vão melhor por TCP.
+    for transport in ("udp", "tcp") if c.path.startswith("/onvif") else ("tcp",):
+        with rtsp_lock:  # a opção é do processo inteiro e só é lida ao abrir
+            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;" + transport
+            try:
+                cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 4500, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3500])
+            except cv2.error:
+                continue
+            finally:
+                os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
         try:
             if cap.isOpened():
                 ok, frame = cap.read()
                 if ok:
                     return jpg(frame)
+        except cv2.error:
+            pass
         finally:
             cap.release()
-    except Exception:
-        pass
     fail("Sem imagem. Confira IP, usuário RTSP, senha, canal, porta e H.264.", 502)
 
 
@@ -582,7 +589,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
     turns = without_names(memory.get(key, []), person)
     prompt = c.persona + f" {LANGUAGE[language or c.language]} "
     if talk:
-        prompt += chat.SYSTEM + (chat.SPEECH if brief else "") + (chat.SEES + scene if image else chat.BLIND)
+        prompt += chat.SYSTEM + (chat.SPEECH if brief else "") + (chat.SEES if image else chat.BLIND) + scene
         able = chat.usable(c.entities)
         prompt += chat.DEVICES.format(names=chat.listed(able)) if able else chat.NO_DEVICES
         if now:
@@ -703,6 +710,8 @@ class Question(BaseModel):
     session: str = Field(default="studio", pattern=r"^[a-zA-Z0-9-]{1,70}$")
     talk: bool = Field(default=False, description="Conversa falada: resposta curta")
     chat: bool = Field(default=False, description="Conversa do painel, por texto ou voz, com contexto e pedidos sobre aparelhos")
+    zone: str = Field(default="America/Sao_Paulo", max_length=60, pattern=r"^[A-Za-z0-9_+/-]+$")
+    place: str = Field(default="", max_length=60, pattern=r"^[\w .,()-]*$", description="Microfone que captou melhor esta fala")
     now: str = Field(default="", max_length=80, pattern=r"^[\w ,.:/()+-]*$", description="Data e hora de quem pergunta")
     heard: Literal["", "ok", "unknown", "short"] = Field(default="", description="Como /listen ouviu esta pergunta")
     speaker: str = Field(default="", pattern=r"^(?:p-[a-f0-9]{12})?$", description="Pessoa que /listen reconheceu pela voz")
@@ -723,6 +732,11 @@ async def panel_device(q, language):
     found = policy.panel(q.question, cfg.entities, cfg.allow_actions, ctx.pop("waiting", None), ctx.get("device", ""), language)
     if not found:
         return None
+    if found.waiting and q.place and found.waiting[0] == "action":
+        # Mais de um serve: vale o do cômodo de onde a pessoa falou, se for um só.
+        near = [e for e in chat.usable(cfg.entities) if e.entity_id in found.waiting[1] and e.room and policy.says(e.room, policy.norm(q.place)) and not chat.careful(e)]
+        if len(near) == 1:
+            found = policy.Decision("action", question=q.question, entity=near[0], on=found.waiting[2])
     if found.waiting:
         ctx["waiting"] = found.waiting
     speech = found.speech
@@ -748,27 +762,187 @@ def device_turn(q, speech):
         context("painel", q.session).setdefault("said", []).append((q.question[:300], speech[:200]))
 
 
-async def read_request(question, said, devices):
-    """O que a pessoa quer dos aparelhos, segundo o mesmo tipo de modelo escolhido para texto. "" se não deu para saber."""
-    system, text = chat.instructions(devices), chat.request_text(question, said)
+async def read_request(question, said, devices, place=""):
+    """O que a pessoa quer dos aparelhos. "" se não deu para saber."""
+    return await read_as_json(chat.instructions(devices), chat.request_text(question, said, place), chat.SCHEMA)
+
+
+async def read_as_json(system, text, schema, tokens=120):
+    """Leitura estruturada da fala, com o mesmo tipo de modelo escolhido para texto."""
     try:
         if cfg.text == "gemini":
             d = await request(GOOGLE + "/" + HEAR + ":generateContent", {
                 "systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": [{"text": text}]}],
-                "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": chat.SCHEMA},
+                "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": schema},
             }, {"x-goog-api-key": cfg.gemini}, timeout=12)
             return " ".join(p.get("text", "") for p in google_parts(d) if not p.get("thought"))
         info = await model_info(cfg.local)
         if is_remote(cfg.local, info) and cfg.strict_local:
             return ""
         d = await request(OLLAMA + "/api/chat", {
-            "model": cfg.local, "stream": False, "format": chat.SCHEMA, "options": {"temperature": 0, "num_predict": 120},
+            "model": cfg.local, "stream": False, "format": schema, "options": {"temperature": 0, "num_predict": tokens},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
             **({"think": False} if "thinking" in (info.get("capabilities") or []) else {}),
         }, timeout=30)
         return d.get("message", {}).get("content", "")
     except HTTPException:
         return ""
+
+
+async def routine_request(q, language):
+    """Rotina criada, mudada ou apagada pela conversa. Pergunta só o que falta; vigiar a câmera pede um sim."""
+    ctx, plain, say = context("painel", q.session), policy.norm(q.question), routines.SAY[language]
+    open_plan = ctx.pop("plan", None)
+    if not open_plan and not routines.HINT.search(plain):
+        return None
+    done = lambda speech, **k: {"answer": speech, "model": "rotinas", "provider": "casa", **k}
+    if open_plan:
+        agreed = chat.YES.match(plain) or (re.match(r"(?:sim|pode|isso|claro|quero|yes|sure|si|ok|ta)\b", plain) and not re.search(r"\b(?:mas|so|but|pero|nao|not|no)\b", plain))
+        if routines.NO.match(plain) and not agreed:
+            return done(say["dropped"])
+        wanted, draft = open_plan["ask"], open_plan["draft"]
+        if wanted == "delete" and agreed:
+            await plan_change(plans.drop, draft["id"])
+            return done(say["deleted"].format(name=draft["name"]))
+        if wanted == "confirm" and agreed:
+            return await keep_plan(draft, language, done, started=True)
+        if wanted in ("anyone", "who") and (routines.ANYONE.search(plain) or (wanted == "anyone" and agreed)):
+            draft["trigger"].update(who="", label="")
+            return await next_step(ctx, dict(draft, known=True), q, language, done)
+        if wanted == "who" and (known := routines.match_person(q.question, book.data.people)):
+            draft["trigger"]["who"] = known.id
+            return await next_step(ctx, dict(draft, known=True), q, language, done)
+    devices, saved = chat.usable(cfg.entities), plans.data.routines
+    try:
+        local = datetime.now(routines.zone(q.zone))
+    except ValueError:
+        fail("Fuso horário desconhecido.")
+    now = f"{routines.DAYS['pt-BR'][local.weekday()]}, {local:%Y-%m-%d, %H:%M}"
+    draft = open_plan["draft"] if open_plan else None
+    shown = json.dumps({k: v for k, v in draft.items() if k not in ("id", "zone")}, ensure_ascii=False) if draft else ""
+    found = routines.parse(await read_as_json(routines.instructions(now, devices, saved, shown), "Fala: " + q.question, routines.SCHEMA, 400))
+    if not found or found["intent"] == "none":
+        return None  # era outro assunto: o rascunho, se havia, é deixado de lado
+    if found["intent"] == "list":
+        return done(say["list"].format(names="; ".join(f"{r.name}" for r in saved)) if saved else say["none"], action="open_routines")
+    if found["intent"] != "create" and not draft:
+        n = found.get("target")
+        chosen = saved[n - 1] if isinstance(n, int) and 1 <= n <= len(saved) else saved[0] if len(saved) == 1 else None
+        if not chosen:
+            return done(say["which"].format(names=", ".join(r.name for r in saved)) if saved else say["none"])
+        if found["intent"] == "delete":
+            ctx["plan"] = dict(ask="delete", draft=dict(id=chosen.id, name=chosen.name))
+            return done(say["delete"].format(name=chosen.name))
+        if found["intent"] in ("pause", "resume"):
+            await plan_change(plans.save, chosen.model_copy(update=dict(enabled=found["intent"] == "resume")))
+            return done(say["paused" if found["intent"] == "pause" else "resumed"].format(name=chosen.name),
+                        **({"action": "watch"} if chosen.trigger.type == "camera" else {}))
+        draft = chosen.model_dump()
+    who = str(found.get("who") or "").strip()[:60]
+    draft = routines.merge(draft, found, devices)
+    if places := [str(c) for c in found.get("cameras") or [] if str(c).strip()]:
+        named = {i: policy.norm(n) for i, n in cameras_known(rooms=True).items()}
+        draft["trigger"]["cameras"] = [i for i, n in named.items() if any(policy.words(p) and policy.words(p) <= set(n.split()) for p in places)][:8]
+    draft.setdefault("zone", q.zone)
+    if who:
+        draft.pop("known", None)
+        draft["trigger"].update(label=who, who="")
+    return await next_step(ctx, draft, q, language, done)
+
+
+async def next_step(ctx, draft, q, language, done):
+    """Pergunta a primeira coisa que falta ou salva."""
+    say, t = routines.SAY[language], draft["trigger"]
+
+    def ask(kind, text):
+        ctx["plan"] = dict(ask=kind, draft=draft)
+        return done(text)
+
+    if not t.get("type"):
+        return ask("when", say["when"])
+    if t["type"] == "time" and not t.get("at"):
+        return ask("hour", say["hour"])
+    if t["type"] == "camera" and not draft.get("known") and not t.get("who") and t.get("label"):
+        label, faces_on = t["label"], book.enabled
+        plain, speaker = policy.norm(label), by_voice(q)
+        if routines.ANYONE.search(plain):
+            t["label"] = ""
+        elif faces_on and routines.ME.match(plain) and (me := next((p for p in book.data.people if speaker and faces.plain(p.name) == faces.plain(speaker["name"])),
+                                                                 book.data.people[0] if len(book.data.people) == 1 else None)):
+            t.update(who=me.id, label=say["you"])
+        elif faces_on and (known := routines.match_person(label, book.data.people)):
+            t.update(who=known.id, label=known.name)
+        else:
+            t["label"] = routines.yours(label, language)
+            if faces_on and book.data.people:
+                return ask("who", say["who"].format(label=t["label"], names=", ".join(p.name for p in book.data.people)))
+            return ask("anyone", say["nobody"].format(label=t["label"]))
+    if not draft["actions"]:
+        if t["type"] == "time":
+            return ask("what", say["what"])
+        draft["actions"] = [dict(type="alert")]
+    risky = [e for a in draft["actions"] if a["type"] == "device" for e in cfg.entities if e.entity_id == a["entity_id"] and chat.careful(e)]
+    if risky:
+        return done(say["danger"].format(name=risky[0].name))
+    if t["type"] == "time" and t.get("date"):
+        moment = datetime.strptime(f"{t['date']} {t['at']}", "%Y-%m-%d %H:%M").replace(tzinfo=routines.zone(draft["zone"]))
+        now = datetime.now(moment.tzinfo)
+        if moment <= now:  # "às 7h", dito às 9h, é amanhã
+            t["date"] = f"{now + timedelta(days=1):%Y-%m-%d}"
+    if t["type"] == "camera" and not (draft.get("id") or any(watching_now(c) for c in watch)):
+        ctx["plan"] = dict(ask="confirm", draft=draft)
+        return done(say["confirm"].format(text=lower(routines.describe(make_plan(draft, language), language, cfg.entities, cameras_known()))))
+    return await keep_plan(draft, language, done)
+
+
+def lower(text):
+    return text[:1].lower() + text[1:]
+
+
+def make_plan(draft, language):
+    data = {k: v for k, v in draft.items() if k != "known" and v is not None}
+    data["name"] = data.get("name") or "Rotina"
+    try:
+        return routines.Routine.model_validate(data)
+    except ValueError:
+        fail("Não consegui montar esta rotina. Diga de outro jeito ou use a tela Rotinas.")
+
+
+async def keep_plan(draft, language, done, started=False):
+    r = check_plan(make_plan(draft, language))
+    r = await plan_change(plans.save, r.model_copy(update=dict(enabled=True)))
+    text = routines.describe(r, language, cfg.entities, cameras_known())
+    say = routines.SAY[language]
+    if r.trigger.type == "camera":
+        return done(say["started"].format(text=text), action="watch")
+    return done(say["saved"].format(name=r.name, text=lower(text)))
+
+
+async def plan_change(change, *args):
+    async with face_lock:
+        found = await asyncio.to_thread(change, *args)
+    kept = {r.id: r for r in plans.watching()}
+    for key in [k for k, (r, _) in tracks.items() if kept.get(k) != r]:
+        del tracks[key]
+    return found
+
+
+def check_plan(r):
+    """O que o formato não garante: aparelho autorizado, rosto e câmera que existem."""
+    able = {e.entity_id: e for e in chat.usable(cfg.entities)}
+    for a in r.actions:
+        if a.type == "device" and (a.entity_id not in able or chat.careful(able[a.entity_id])):
+            raise faces.Problem("bad_device", "Um aparelho desta rotina não está autorizado ou pode mover e aquecer algo. Escolha outro.")
+        if a.type == "say" and not a.text:
+            raise faces.Problem("bad_text", "Escreva o que devo dizer.")
+    if r.trigger.type == "camera":
+        if not looker.available():
+            raise faces.Problem("models_missing", "Falta o detector de pessoas. Reconstrua o Studio ou rode python people.py.", 503)
+        if r.trigger.who and (not book.enabled or r.trigger.who not in {p.id for p in book.data.people}):
+            raise faces.Problem("no_person", "Este rosto não está cadastrado ou o reconhecimento de rostos está desligado.")
+        if set(r.trigger.cameras) - set(cameras_known()):
+            raise faces.Problem("no_camera", "Esta câmera não está cadastrada.")
+    return r
 
 
 def device_talk(q):
@@ -790,7 +964,7 @@ async def panel_request(q, language):
         action, chosen, explicit, more = offer[0], [e for e in devices if e.entity_id in offer[1]], True, False
     else:
         accepted = False
-        found = chat.plan(await read_request(q.question, said, devices), q.question, devices)
+        found = chat.plan(await read_request(q.question, said, devices, q.place), q.question, devices)
         if not found:
             return None
         action, chosen, explicit, more = found
@@ -914,14 +1088,23 @@ async def name_allowed(c, book):
 
 async def panel_reply(q, language):
     """Resposta da conversa: texto, imagem, rosto, voz e, se permitido, internet."""
-    image, person, scene = None, None, ""
-    if q.image:
-        picture = photo(q.image)
+    image, person, scene, sent = None, None, await watch_note() + chat.near(q.place), q.image
+    camera, view = cited_view(q.question) if (q.chat or q.talk) and (cfg.vision == "ollama" or cfg.allow_cloud) else (None, None)
+    if camera:  # citou outra câmera: olha por ela, não pela que está aberta no painel
+        if not view and camera in {c.id for c in all_cameras(cfg)}:
+            try:
+                view, _ = await capture(find_camera(camera))
+            except HTTPException:
+                view = ""
+        if view:
+            sent, scene = view, scene + f"A imagem é da câmera {camera_name(camera)}; quem fala pode não estar nela. "
+    if sent:
+        picture = photo(sent)
         image = jpg(picture)
         seen = await who_speaks(picture)
         person = seen[0]["person"] if len(seen) == 1 else None
         if len(seen) > 1 and await name_allowed(cfg, book):
-            scene = scene_note(seen, picture.shape[1])
+            scene += scene_note(seen, picture.shape[1])
     source, how, voice_of = book, "pelo rosto", by_voice(q)
     if voice_of and not person:
         person, source, how = voice_of, voices, "pela voz"
@@ -956,6 +1139,9 @@ async def ask(q: Question):
             "model": d.get("provider_used", "DomusMind"),
             "provider": "LangGraph",
         }
+    elif q.chat and (plan := await routine_request(q, language)):
+        result = plan
+        device_turn(q, plan["answer"])
     elif (device := await panel_device(q, language)) and "answer" in device:
         result = device
     elif known := panel_voice(q, language) or await panel_face(q, language):
@@ -2360,6 +2546,305 @@ class Compare(BaseModel):
     )
 
 
+# ---------------------------------------------------------------- rotinas e vigilância
+
+PLAN = dict(dependencies=[Depends(admin)], tags=["rotinas"])
+QUIET = 45  # segundos sem imagem antes de avisar que a vigilância parou
+
+
+def cameras_known(rooms=False):
+    """Câmeras IP cadastradas e as USB que o painel já usou, com nome."""
+    found = {routines.WEBCAM: "Webcam", **plans.data.cameras}
+    for c in all_cameras(cfg):
+        found[c.id] = f"{c.name} {c.room}" if rooms and c.room else c.name
+    return found
+
+
+def watch_state(camera):
+    return watch.setdefault(camera, dict(at=time.time(), people=0, known=[], lost=False, dark=0.0, told_dark=False, stopped=False, busy=False, empty=0.0, image="", polled=0.0))
+
+
+def watching_now(camera):
+    return camera in watch and not watch[camera]["stopped"] and time.time() - watch[camera]["at"] < QUIET and bool(plans.watching(camera))
+
+
+def camera_name(camera):
+    return cameras_known().get(camera, camera)
+
+
+def pace(camera, now):
+    """Segundos até a próxima imagem: atenção maior onde há gente ou onde alguém acompanhado acabou de sumir."""
+    if any(p.here and now - p.last > 1 for _, p in tracks.values()):
+        return 1.5
+    state = watch_state(camera)
+    return 2 if state["people"] else 4 if state["empty"] and now - state["empty"] > 60 else 2.5
+
+
+async def look(camera, picture, now=None):
+    """Uma imagem da vigilância: conta pessoas, acompanha quem interessa em todas as câmeras e dispara."""
+    now, state = now or time.time(), watch_state(camera)
+    state.update(at=now, lost=False, stopped=False)
+    active = [r for r in plans.watching(camera) if routines.in_window(r, now)]
+    for key in [k for k, (r, _) in tracks.items() if not routines.in_window(r, now)]:
+        del tracks[key]
+    if float(picture.mean()) < 8:
+        state["dark"], state["image"] = state["dark"] or now, ""
+        if active and now - state["dark"] >= 30 and not state["told_dark"]:
+            state["told_dark"] = True
+            await tell("lost", routines.SAY[cfg.language]["dark"].format(camera=camera_name(camera)))
+        return state  # no escuro não dá para concluir que alguém saiu
+    state.update(dark=0.0, told_dark=False)
+    if not active:
+        state.update(people=0, known=[], image="")
+        return state
+    state["image"] = jpg(picture)
+    boxes = await asyncio.to_thread(looker.find, picture)
+    seen = []
+    if any(r.trigger.who for r in active):
+        h, w = picture.shape[:2]
+        seen = [(f["person"]["id"] if f["person"] else "", (f["box"][0] + f["box"][2] / 2) / w, (f["box"][1] + f["box"][3] / 2) / h) for f in await who_speaks(picture)]
+    boxes = boxes or [[f[1] - .1, f[2] - .1, .2, .4] for f in seen]
+    state.update(people=len(boxes), known=[f[0] for f in seen if f[0]], empty=0.0 if boxes else state["empty"] or now)
+    for r in active:
+        track = tracks.setdefault(r.id, (r, routines.Presence()))[1]
+        if track.update(now, camera, boxes, seen, r.trigger) == r.trigger.event:
+            await fire(r, track.where)
+    return state
+
+
+async def fire(r, where=""):
+    say, t = routines.SAY[cfg.language], r.trigger
+    if t.type == "camera":
+        who = t.label or say["someone"]
+        place = camera_name(where) if where else ", ".join(cameras_known()[c] for c in t.cameras if c in cameras_known()) or camera_name(routines.WEBCAM)
+        if t.event == "leaves":
+            text = say["left"].format(who=who[:1].upper() + who[1:]) + (" " + say["last"].format(camera=place) if where and len(watch) > 1 else "")
+        else:
+            text = say["came"].format(who=who, camera=place)
+    else:
+        text = say["time"].format(name=r.name)
+    text = text[:1].upper() + text[1:]
+    for a in r.actions:
+        try:
+            if a.type == "device":
+                entity = next((e for e in chat.usable(cfg.entities) if e.entity_id == a.entity_id and not chat.careful(e)), None)
+                if entity and cfg.allow_actions:
+                    await switch(cfg, entity, a.on, cfg.language)
+            else:
+                await tell(a.type, a.text or text, r.id)
+        except Exception as exc:  # uma ação que falha não pode calar as outras
+            log.warning("Uma ação de rotina falhou: %s", type(exc).__name__)
+
+
+async def tell(kind, text, routine=""):
+    """Alerta no painel e, se escolhido, no celular pelo aplicativo do Home Assistant."""
+    await plan_change(plans.alert, kind, text, routine)
+    if plans.data.phone and kind != "say":
+        try:
+            await request(f"{HA}/api/services/notify/{plans.data.phone}", {
+                "title": "Domus", "message": text, "data": {"ttl": 0, "priority": "high", "channel": "Domus", "push": {"interruption-level": "time-sensitive"}},
+            }, {"Authorization": "Bearer " + cfg.ha_token}, timeout=10)
+        except HTTPException:
+            log.warning("O aviso no celular não foi entregue ao Home Assistant.")
+
+
+async def tick(now=None):
+    """Horários e câmeras paradas. Chamado a cada poucos segundos."""
+    now = now or time.time()
+    for r in list(plans.data.routines):
+        if routines.due(r, now):
+            await plan_change(plans.save, r.model_copy(update=dict(last_at=now, enabled=not r.trigger.date)))
+            await fire(r)
+    active = [r for r in plans.watching() if routines.in_window(r, now)]
+    wanted = {c for r in active for c in r.trigger.cameras or ip_cameras()}
+    if any(not r.trigger.cameras for r in active):
+        wanted |= {c for c in watch if c in plans.data.cameras or c == routines.WEBCAM} or (set() if ip_cameras() else {routines.WEBCAM})
+    for camera in wanted:
+        state = watch_state(camera)
+        if not state["lost"] and not state["stopped"] and now - state["at"] > QUIET:
+            state.update(lost=True, people=0, known=[], image="")
+            await tell("lost", routines.SAY[cfg.language]["lost"].format(camera=camera_name(camera)))
+
+
+def ip_cameras():
+    return [c.id for c in all_cameras(cfg) if c.kind != "synthetic"]
+
+
+async def poll(camera):
+    """Câmeras IP: o próprio Studio busca a imagem. A webcam vem do painel aberto."""
+    state = watch_state(camera)
+    if state["busy"]:
+        return
+    state["busy"] = True
+    try:
+        image, _ = await capture(find_camera(camera))
+        await look(camera, photo(image))
+    except HTTPException:
+        pass  # sem imagem; o tempo parado vira aviso em tick
+    finally:
+        state["busy"] = False
+
+
+async def routine_loop():
+    polls = set()
+    while True:
+        try:
+            await tick()
+            now, own = time.time(), {c.id for c in all_cameras(cfg)}
+            for camera in {c for r in plans.watching() if routines.in_window(r, now) for c in r.trigger.cameras or ip_cameras()} & own:
+                state = watch_state(camera)
+                if now - state["polled"] < pace(camera, now):
+                    continue
+                state["polled"] = now
+                task = asyncio.create_task(poll(camera))
+                polls.add(task)
+                task.add_done_callback(polls.discard)
+        except Exception as exc:
+            log.warning("As rotinas falharam nesta volta: %s", type(exc).__name__)
+        await asyncio.sleep(1)
+
+
+class WatchFrame(BaseModel):
+    image: str = Field(min_length=100, max_length=700000)
+    camera: str = Field(default=routines.WEBCAM, pattern=r"^(?:webcam|usb-[a-f0-9]{8})$")
+    name: str = Field(default="", max_length=60)
+
+
+@app.post("/watch/frame", **PLAN)
+async def watch_frame(f: WatchFrame):
+    """Imagem de uma câmera USB, mandada pelo painel enquanto houver rotina de câmera ligada. Diz quando mandar a próxima."""
+    if not plans.watching(f.camera):
+        raise faces.Problem("idle", "Nenhuma rotina usa esta câmera.", 409)
+    name = " ".join(f.name.split())
+    if name and plans.data.cameras.get(f.camera) != name:
+        await plan_change(lambda: plans.commit(cameras={**plans.data.cameras, f.camera: name}))
+    state = watch_state(f.camera)
+    if not state["busy"]:
+        state["busy"] = True
+        try:
+            await look(f.camera, photo(f.image))
+        finally:
+            state["busy"] = False
+    return dict(watch_public(f.camera), next=pace(f.camera, time.time()))
+
+
+@app.post("/watch/stop", **PLAN)
+async def watch_stop():
+    """A pessoa parou as câmeras do painel: não é falha delas."""
+    for camera, state in watch.items():
+        if camera not in {c.id for c in all_cameras(cfg)}:
+            state.update(stopped=True, people=0, known=[], image="")
+    watch_state(routines.WEBCAM)["stopped"] = True
+    tracks.clear()
+    return [watch_public(c) for c in watch]
+
+
+def watch_public(camera):
+    state, names = watch.get(camera) or {}, {p.id: p.name for p in book.data.people}
+    return dict(camera=camera, name=camera_name(camera), on=watching_now(camera), people=state.get("people", 0), known=[names[k] for k in state.get("known", []) if k in names])
+
+
+async def watch_note():
+    """O que as câmeras vigiadas veem agora, para a conversa responder “onde está meu pai?”."""
+    live = [watch_public(c) for c in watch if watching_now(c)]
+    if not live:
+        return ""
+    named, parts = await name_allowed(cfg, book), []
+    for c in live:
+        who = f" ({', '.join(c['known'])})" if named and c["known"] else ""
+        parts.append(f"{c['name']}: {c['people'] or 'nenhuma'} pessoa(s){who}")
+    for r, p in tracks.values():
+        if r.trigger.label and (named or not r.trigger.who) and p.where:
+            when = "está agora" if time.time() - p.last < 8 else f"foi visto há {round(time.time() - p.last)} segundos"
+            parts.append(f"{r.trigger.label} {when} em {camera_name(p.where)}")
+    return "Câmeras vigiadas agora: " + "; ".join(parts) + ". "
+
+
+def cited_view(question):
+    """Imagem recente da câmera que a pergunta cita: “o que tem na cozinha?”."""
+    asked = policy.words(question)
+    found = [c for c, n in cameras_known(rooms=True).items() if c != routines.WEBCAM and policy.words(n) & asked - {"camera", "webcam"}]
+    if len(found) != 1:
+        return None, None
+    state = watch.get(found[0]) or {}
+    return found[0], state["image"] if state.get("image") and time.time() - state["at"] < 10 else ""
+
+
+@app.get("/routines", **PLAN)
+async def routines_list():
+    cameras = [dict(id=i, name=n, ip=i in {c.id for c in all_cameras(cfg)}) for i, n in cameras_known().items()]
+    return dict(
+        routines=[dict(r.model_dump(), text=routines.describe(r, cfg.language, cfg.entities, cameras_known())) for r in plans.data.routines], phone=plans.data.phone,
+        broken=plans.broken, detector=looker.available(), faces=book.enabled, people=[dict(id=p.id, name=p.name) for p in book.data.people] if book.enabled else [],
+        cameras=cameras, devices=[dict(entity_id=e.entity_id, name=e.name) for e in chat.usable(cfg.entities) if not chat.careful(e)],
+        watch=[watch_public(c) for c in sorted(watch) if plans.watching(c)], active=bool(plans.watching()))
+
+
+@app.post("/routines", **PLAN)
+async def routines_save(r: routines.Routine):
+    old = plans.get(r.id) if r.id else None
+    await plan_change(plans.save, check_plan(r.model_copy(update=dict(last_at=old.last_at if old and old.trigger == r.trigger else 0))))
+    return await routines_list()
+
+
+PlanId = Annotated[str, FlowPath(pattern=r"^r-[a-f0-9]{12}$")]
+
+
+@app.post("/routines/{routine_id}/enabled", **PLAN)
+async def routines_enable(routine_id: PlanId, m: WebAccess):
+    r = plans.get(routine_id)
+    await plan_change(plans.save, (check_plan(r) if m.enabled else r).model_copy(update=dict(enabled=m.enabled)))
+    return await routines_list()
+
+
+@app.post("/routines/{routine_id}/test", **PLAN)
+async def routines_test(routine_id: PlanId):
+    """Dispara agora, inclusive os aparelhos e o celular, para a pessoa conferir."""
+    await fire(plans.get(routine_id))
+    return {"ok": True}
+
+
+@app.delete("/routines/{routine_id}", **PLAN)
+async def routines_drop(routine_id: PlanId):
+    await plan_change(plans.drop, routine_id)
+    return await routines_list()
+
+
+@app.get("/routines/phones", **PLAN)
+async def routines_phones():
+    """Celulares com o aplicativo do Home Assistant."""
+    url, token = ha_ready()
+    code, found = await house.call(url, "GET", "/api/services", token)
+    names = next((d["services"] for d in found or [] if d.get("domain") == "notify"), {}) if code == 200 else {}
+    return [dict(id=n, name=n.removeprefix("mobile_app_").replace("_", " ")) for n in sorted(names) if n.startswith("mobile_app_")]
+
+
+class Phone(BaseModel):
+    phone: str = Field(default="", pattern=r"^(?:mobile_app_[a-z0-9_]{1,68})?$")
+
+
+@app.post("/routines/phone", **PLAN)
+async def routines_phone(p: Phone):
+    await plan_change(lambda: plans.commit(phone=p.phone))
+    return await routines_list()
+
+
+@app.get("/alerts", **PLAN)
+async def alerts_list():
+    # O nome só vai à voz do Google se foi autorizado, como no resto da conversa.
+    return [dict(a.model_dump(), private=keep_home(a.text)) for a in reversed(plans.data.alerts)]
+
+
+class Seen(BaseModel):
+    id: str = Field(default="", max_length=20)
+
+
+@app.post("/alerts/seen", **PLAN)
+async def alerts_seen(s: Seen):
+    await plan_change(plans.seen, s.id)
+    return await alerts_list()
+
+
 @app.get("/usage", dependencies=[Depends(admin)])
 def usage_summary():
     """Chamadas e tokens do Gemini hoje e no mês. Só o que passou por este Studio."""
@@ -2523,9 +3008,11 @@ async def main():
         for a, p in [(app, 8787), (voice, 8011)]
     ]
     tasks = [asyncio.create_task(s.serve()) for s in servers]
+    clock = asyncio.create_task(routine_loop())
     try:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
+        clock.cancel()
         for s in servers:
             s.should_exit = True
         await asyncio.gather(*tasks)

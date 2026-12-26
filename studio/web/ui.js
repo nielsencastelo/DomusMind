@@ -460,6 +460,7 @@ async function ask() {
       image: mode === "image" ? picture : mode === "text" && stream && el("talkSee").checked ? grab() : "",
       chat: mode === "text" || mode === "image",
       now: localNow(),
+      zone: localZone(),
       core: mode === "core" || mode === "query",
       readonly: mode === "query",
       session,
@@ -538,6 +539,7 @@ task("mic", async () => {
 
 // ---- conversa por voz: ouvir, entender, responder e falar, em turnos
 let dictated = {}; // última fala ditada, com quem falou
+const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
 const localNow = () => new Date().toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const heardAs = (r) => ({ heard: r.heard || "", speaker: r.person?.id || "" });
 let talking = 0,
@@ -545,8 +547,18 @@ let talking = 0,
   audio = null,
   hush = null;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+let ears = [], micName = ""; // outros microfones da casa, abertos só na conversa
+const earsSaved = () => {
+  try {
+    return JSON.parse(localStorage.getItem("domus_ears")) || [];
+  } catch {
+    return [];
+  }
+};
 function closeMic() {
   mic?.getTracks().forEach((t) => t.stop());
+  for (const x of ears) x.stream.getTracks().forEach((t) => t.stop());
+  ears = [];
   mic = null;
   el("talkLevel").hidden = true;
 }
@@ -597,7 +609,7 @@ task("outputTest", async () => {
     tone.stop(at + 0.25);
   });
 });
-async function openMic(want = el("mics").value) {
+async function openMic(want = el("mics").value, house = false) {
   if (!navigator.mediaDevices) throw Error("Abra em localhost ou HTTPS para usar o microfone.");
   const open = (id) =>
     navigator.mediaDevices.getUserMedia({
@@ -620,9 +632,47 @@ async function openMic(want = el("mics").value) {
   }
   el("mics").value = mic.getAudioTracks()[0].getSettings().deviceId;
   el("mics").hidden = false;
+  const main = el("mics").value, saved = earsSaved();
+  micName = saved.find((x) => x.id === main)?.name || el("mics").selectedOptions[0]?.text || "";
+  if (house)
+    for (const x of saved.filter((x) => x.id !== main).slice(0, 5))
+      try {
+        ears.push({ name: x.name, stream: await open(x.id) });
+      } catch {
+        notice("Um dos microfones da casa não abriu. Confira se está conectado.");
+      }
   await soundOn();
   await listOutputs();
 }
+async function drawEars() {
+  const box = el("ears"), saved = earsSaved();
+  let found = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput" && !["default", "communications"].includes(d.deviceId));
+  if (!found.some((d) => d.label)) {
+    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((x) => x.stop());
+    found = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput" && !["default", "communications"].includes(d.deviceId));
+  }
+  const rows = found.map((d) => {
+    const line = node("div", "", "fields"), check = node("label", d.label || "Microfone", "check"), on = node("input"), named = node("label", "Onde ele fica, como “Sala”"), name = node("input"), old = saved.find((x) => x.id === d.deviceId);
+    on.type = "checkbox";
+    on.checked = !!old;
+    name.maxLength = 40;
+    name.value = old?.name || "";
+    check.prepend(on);
+    named.append(name);
+    line.append(check, named);
+    on.onchange = name.onchange = async () => {
+      const rest = earsSaved().filter((x) => x.id !== d.deviceId), said = name.value.replace(/[^\p{L}\p{N} .,()-]/gu, "").trim();
+      localStorage.setItem("domus_ears", JSON.stringify(on.checked ? [...rest, { id: d.deviceId, name: said || (d.label || "Microfone").replace(/[^\p{L}\p{N} .,-]/gu, "").trim().slice(0, 40) }] : rest));
+      if (talking) await openMic(undefined, true).catch((err) => notice(err.message));
+    };
+    return line;
+  });
+  box.replaceChildren(node("p", "Marque os que devem ouvir você na conversa e diga onde ficam. O Domus usa o que captar melhor e entende “aqui” como esse lugar."), ...rows);
+}
+task("earsOpen", async () => {
+  el("ears").hidden = !el("ears").hidden;
+  if (!el("ears").hidden) await drawEars();
+});
 async function wav16(blob, from) {
   const src = await audio.decodeAudioData(await blob.arrayBuffer()),
     off = new OfflineAudioContext(1, Math.max(1, Math.ceil((src.duration - from) * 16000)), 16000),
@@ -652,41 +702,53 @@ async function wav16(blob, from) {
   return btoa(s);
 }
 // Grava até a pessoa parar de falar. Devolve "" se ninguém falou.
+let place = ""; // microfone que captou melhor a última fala
 async function record(alive, patience, limit = 25000) {
   while (alive() && !mic) await pause(50); // trocando de microfone
   if (!alive()) return "";
-  const rec = new MediaRecorder(mic),
-    parts = [],
-    node = audio.createAnalyser(),
-    src = audio.createMediaStreamSource(mic),
-    data = new Float32Array(1024),
-    began = performance.now();
-  let floor = 0.01, loud = 0, spoke = 0, last = 0;
-  node.fftSize = 1024;
-  src.connect(node);
-  rec.ondataavailable = (e) => parts.push(e.data);
-  const ended = new Promise((r) => (rec.onstop = r));
-  rec.start();
+  const began = performance.now();
+  // Com vários microfones, todos escutam a mesma fala; fica o que ouviu melhor, comparado ao ruído de cada um.
+  const all = [{ stream: mic, name: micName }, ...ears].map((x) => {
+    const rec = new MediaRecorder(x.stream), node = audio.createAnalyser(), src = audio.createMediaStreamSource(x.stream), parts = [];
+    node.fftSize = 1024;
+    src.connect(node);
+    rec.ondataavailable = (e) => parts.push(e.data);
+    const ended = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    return { ...x, rec, node, src, parts, ended, floor: 0.01, loud: 0, sum: 0, n: 0 };
+  });
+  const data = new Float32Array(1024);
+  let spoke = 0, last = 0;
   el("talkLevel").hidden = false;
   while (alive() && mic?.active) {
     await pause(40);
     const now = performance.now();
-    node.getFloatTimeDomainData(data);
-    const rms = Math.sqrt(data.reduce((a, x) => a + x * x, 0) / data.length);
-    el("talkLevel").value = Math.min(1, rms * 8);
-    if (rms > Math.max(0.012, floor * 3)) {
-      if (++loud >= 3) spoke = spoke || now, (last = now);
-    } else {
-      loud = 0;
-      floor = Math.min(0.03, floor * 0.95 + rms * 0.05);
+    let level = 0;
+    for (const x of all) {
+      x.node.getFloatTimeDomainData(data);
+      const rms = Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length);
+      level = Math.max(level, rms);
+      if (rms > Math.max(0.012, x.floor * 3)) {
+        x.sum += rms / Math.max(0.003, x.floor);
+        x.n++;
+        if (++x.loud >= 3) spoke = spoke || now, (last = now);
+      } else {
+        x.loud = 0;
+        x.floor = Math.min(0.03, x.floor * 0.95 + rms * 0.05);
+      }
     }
+    el("talkLevel").value = Math.min(1, level * 8);
     if (spoke ? now - last > 1000 || now - spoke > limit : now - began > patience) break;
   }
-  src.disconnect();
-  if (rec.state !== "inactive") rec.stop();
-  await ended;
+  for (const x of all) {
+    x.src.disconnect();
+    if (x.rec.state !== "inactive") x.rec.stop();
+  }
+  await Promise.all(all.map((x) => x.ended));
   if (!spoke || !alive()) return "";
-  return wav16(new Blob(parts, { type: rec.mimeType }), Math.max(0, (spoke - began) / 1000 - 0.5));
+  const best = all.reduce((a, b) => (b.sum > a.sum * 1.15 ? b : a)); // a soma premia quem ouviu mais forte e por mais tempo
+  place = ears.length ? best.name : "";
+  return wav16(new Blob(best.parts, { type: best.rec.mimeType }), Math.max(0, (spoke - began) / 1000 - 0.5));
 }
 // Voz feminina do idioma. As deste computador vêm antes; com localOnly, só elas. Nenhuma feminina: a primeira que servir.
 const FEMALE = /maria|francisca|thalita|helo[ií]sa|raquel|zira|aria|jenny|hazel|susan|samantha|luciana|helena|laura|sabina|elvira|dalia|m[oó]nica|paulina|female|feminina/i;
@@ -791,7 +853,7 @@ async function talkLoop(id) {
         q = heard.text;
       if (!on() || !q) continue;
       language = heard.language || language;
-      bubble(t("Você"), q, true);
+      bubble(t("Você") + (place ? " · " + place : ""), q, true);
       localStorage.setItem("domus_talked", "yes");
       if (GOODBYE.test(q.replace(/[,!.]/g, "").trim())) {
         state("Falando…");
@@ -799,7 +861,7 @@ async function talkLoop(id) {
         break;
       }
       state("Pensando…");
-      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, chat: true, now: localNow(), session, ...heardAs(heard) });
+      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, chat: true, now: localNow(), zone: localZone(), place, session, ...heardAs(heard) });
       asking.catch(() => {}); // o erro aparece no await abaixo
       if (heard.person && !greeted.has(heard.person.name)) {
         greeted.add(heard.person.name);
@@ -837,7 +899,7 @@ el("talkGo").onclick = async () => {
       }
       if (!stream) await webcam();
     }
-    await openMic();
+    await openMic(undefined, true);
     if (talking !== id) return closeMic();
     el("capture").disabled = true;
     await talkLoop(id);
@@ -849,7 +911,7 @@ el("talkGo").onclick = async () => {
 };
 el("mics").onchange = () => {
   if (talking)
-    openMic().catch((err) => {
+    openMic(undefined, true).catch((err) => {
       talkEnd();
       notice(err.message);
     });
@@ -991,9 +1053,13 @@ task("terminalForm", async () => {
 }, "onsubmit");
 task("cameraForm", async () => {
   const v = values(el("cameraForm"));
+  // Yoosee é RTSP com caminho próprio; o segundo canal é menor e basta para analisar.
+  if (v.kind === "yoosee") Object.assign(v, { kind: "rtsp", path: v.path || "/onvif2", username: v.username || "admin" });
   render(await api("/cameras", { ...v, id: slug(v.name, registry.cameras) }));
   el("cameraForm").reset();
+  el("yooseeHelp").hidden = true;
 }, "onsubmit");
+el("cameraForm").elements.kind.onchange = (e) => (el("yooseeHelp").hidden = e.target.value !== "yoosee");
 task("entityForm", async () => {
   render(await api("/entities", values(el("entityForm"))));
   el("entityForm").reset();

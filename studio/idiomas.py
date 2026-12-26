@@ -103,7 +103,7 @@ def portuguese(q):
 # Idioma da fala. Só palavras que não existem nos outros dois idiomas; as comuns, como "para" e "luz", não contam.
 WORDS = {
     "pt-BR": set(
-        "apaga abre tu todavia tudo todos todas outra outro essa novo tira bota poe o e os um uma uns umas do dos das em ao aos pelo pela nao sim voce voces eu meu minha meus minhas seu sua isso isto esse essa ele ela"
+        "deixa pra pro pros pras apaga abre tu todavia tudo todos todas outra outro essa novo tira bota poe o e os um uma uns umas do dos das em ao aos pelo pela nao sim voce voces eu meu minha meus minhas seu sua isso isto esse essa ele ela"
         " qual quais quem onde quando quanto quantos porque sao estou esta estao tem tenho temos foi vai vou fica faz fazer pode posso quero"
         " bom boa dia tarde noite oi ola obrigado obrigada toca toque coloca coloque hoje amanha ontem agora aqui ali muito mais tambem ligue liga desligue desliga"
         " acenda acende acendeu ligou desligou apagou apague abra feche diga fale conte explique responda horas tempo falando vendo rosto voz ainda depois entao mas com".split()

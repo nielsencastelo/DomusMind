@@ -218,6 +218,8 @@ const facePanel = (() => {
       return browserVoice(r.answer, true, r.language);
     },
     open(r) {
+      if (r.action === "watch") return routinePanel.sync(true).catch(err => notice(err.message));
+      if (r.action === "open_routines") return go("routines");
       if (r.action === "open_voices") {
         go("assistant");
         el("voiceTitle").focus();

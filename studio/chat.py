@@ -65,13 +65,13 @@ YES = re.compile(
     r"^(?:(?:sim|isso|quero|pode|claro|por favor|ok|okay|ta|ta bom|beleza|uhum|aham|manda|vai|liga|desliga|confirmo|com certeza|faz isso|yes|yeah|sure|please|do it|go ahead"
     r"|si|dale|claro que sim|claro que si|ser|sim por favor) ?)+$")
 SAY = {
-    "pt-BR": dict(kept="Tudo bem, não mexi em nada.", later="Ainda não consigo programar para depois. Me peça na hora que eu faço.", on="Pronto, liguei {0}.", off="Pronto, desliguei {0}.", ask_on="Quer que eu ligue {0}?", ask_off="Quer que eu desligue {0}?",
+    "pt-BR": dict(kept="Tudo bem, não mexi em nada.", later="Não entendi para quando. Diga o dia e a hora, como “apaga a luz todo dia às 22h”.", on="Pronto, liguei {0}.", off="Pronto, desliguei {0}.", ask_on="Quer que eu ligue {0}?", ask_off="Quer que eu desligue {0}?",
                   failed="Mandei o comando, mas {0} não confirmou.", which="Qual deles: {0}?", missing="Não tenho esse aparelho. Tenho: {0}.", and_=" e ", or_=" ou ",
                   disabled="Ligar e desligar está desativado. Ative em Assistente."),
-    "en-US": dict(kept="All right, I left everything as it is.", later="I can't schedule things yet. Ask me at the time and I'll do it.", on="Done, I turned on {0}.", off="Done, I turned off {0}.", ask_on="Want me to turn on {0}?", ask_off="Want me to turn off {0}?",
+    "en-US": dict(kept="All right, I left everything as it is.", later="I didn't get when. Say the day and time, such as “turn off the light every day at 10 pm”.", on="Done, I turned on {0}.", off="Done, I turned off {0}.", ask_on="Want me to turn on {0}?", ask_off="Want me to turn off {0}?",
                   failed="I sent the command, but {0} did not confirm.", which="Which one: {0}?", missing="I don't have that device. I have: {0}.", and_=" and ", or_=" or ",
                   disabled="Turning devices on and off is disabled. Allow it in Assistant."),
-    "es-ES": dict(kept="Está bien, no toqué nada.", later="Todavía no puedo programar para después. Pídemelo en el momento y lo hago.", on="Listo, encendí {0}.", off="Listo, apagué {0}.", ask_on="¿Quieres que encienda {0}?", ask_off="¿Quieres que apague {0}?",
+    "es-ES": dict(kept="Está bien, no toqué nada.", later="No entendí para cuándo. Di el día y la hora, como “apaga la luz todos los días a las 22”.", on="Listo, encendí {0}.", off="Listo, apagué {0}.", ask_on="¿Quieres que encienda {0}?", ask_off="¿Quieres que apague {0}?",
                   failed="Envié la orden, pero {0} no confirmó.", which="¿Cuál: {0}?", missing="No tengo ese aparato. Tengo: {0}.", and_=" y ", or_=" o ",
                   disabled="Encender y apagar está desactivado. Actívalo en Asistente."),
 }
@@ -101,10 +101,14 @@ def listed(items, last=" e ", language=""):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + last + names[-1] if names else ""
 
 
-def request_text(question, said):
+def near(place):
+    return f"Quem fala está perto do microfone “{place}”: “aqui” é esse lugar. " if place else ""
+
+
+def request_text(question, said, place=""):
     """Só a fala da pessoa e as respostas sobre aparelhos: nada que tenha vindo de imagem ou da internet."""
     before = "\n".join(f"- Pessoa: {q}" + (f"\n  Domus: {a}" if a else "") for q, a in said[-5:])
-    return (f"Falas anteriores:\n{before}\n" if before else "") + "Fala de agora: " + question
+    return (f"Falas anteriores:\n{before}\n" if before else "") + (f"A pessoa está perto do microfone “{place}”. Sem dizer o cômodo, ela quer o aparelho desse lugar.\n" if place else "") + "Fala de agora: " + question
 
 
 def instructions(devices):

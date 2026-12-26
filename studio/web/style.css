@@ -741,3 +741,18 @@ code { display: block; background: #0b0d0c; border: 1px solid var(--stroke); bor
 #modeReady > .meta { margin-top: 14px; }
 #modeStatus:empty { display: none; }
 #modeBox .tabs button { white-space: normal; }
+[data-go="routines"] {
+  --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'><path d='M22 13a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M13 8v5l3 2 M2 6l4-3 M20 3l3 3'/></svg>");
+}
+#watchTag { min-height: 0; border: 0; font-size: 12px; cursor: pointer; }
+#watchTag::before { content: "●"; margin-right: 6px; }
+#routinePanel > section { margin-top: 20px; }
+.eyes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+.eyes video { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #0b0d0c; border-radius: 8px; display: block; }
+.days { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+#alarm { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: #1a0c0aee; }
+#alarm > div { width: min(560px, 100%); padding: 32px; border: 2px solid #f2a59d; border-radius: 14px; background: #2a1512; text-align: center; }
+#alarm p { font-size: 22px; color: #fff; margin: 0 0 22px; }
+#alarm button { min-height: 56px; font-size: 18px; width: 100%; }
+#ears { flex: 1 1 100%; }
+#ears .fields { margin-top: 10px; align-items: end; }

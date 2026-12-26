@@ -5,8 +5,8 @@ cd "$(dirname "$0")/../studio"
 [ -f .env ] || { echo "Falta studio/.env. Rode: python3 studio/setup_studio.py"; exit 1; }
 py="${DM_VENVS:-$HOME/dm11}/studio/bin/python"
 [ -x "$py" ] || { python3 -m venv "$(dirname "$(dirname "$py")")"; }
-"$py" -c "import fastapi, cv2, onnxruntime, cryptography, websockets" 2>/dev/null || "$py" -m pip install -q -r requirements.txt
-"$py" faces.py; "$py" speakers.py
+"$py" -c "import fastapi, cv2, onnxruntime, cryptography, websockets, tzdata" 2>/dev/null || "$py" -m pip install -q -r requirements.txt
+"$py" faces.py; "$py" speakers.py; "$py" people.py
 # Voz local, só quando pedida: baixa cerca de 850 MB uma vez. Depois, nada é baixado.
 if [ "${DM_LOCAL_VOICE:-}" = 1 ]; then
   uv="$(command -v uv || echo "${DM_VENVS:-$HOME/dm11}/uv")"

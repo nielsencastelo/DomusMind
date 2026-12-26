@@ -23,7 +23,7 @@
       </div>
       <div id="tools" hidden>
         <nav aria-label="Seções">
-          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="diagnostics">Diagnóstico</button><button data-go="help">Ajuda</button>
+          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="routines">Rotinas</button><button data-go="diagnostics">Diagnóstico</button><button data-go="help">Ajuda</button>
         </nav>
         <button id="exit">Sair</button>
       </div>
@@ -72,7 +72,7 @@
           <div class="eyebrow">CENTRAL RESIDENCIAL</div>
           <h1>Visão e conversa</h1>
         </div>
-        <span><span id="modeTag" class="tag good" hidden>Modo local</span> <span id="voice"></span></span>
+        <span><button type="button" id="watchTag" class="tag good" hidden></button> <span id="modeTag" class="tag good" hidden>Modo local</span> <span id="voice"></span></span>
       </div>
       <div class="grid">
         <section>
@@ -135,6 +135,8 @@
             <select id="mics" hidden aria-label="Escolha o microfone"></select>
             <select id="outputs" hidden aria-label="Escolha a saída de som"></select>
             <button type="button" id="outputTest">Testar som</button>
+            <button type="button" id="earsOpen">Microfones da casa</button>
+            <div id="ears" class="full" hidden></div>
             <label class="check"><input id="talkSee" type="checkbox" checked />Mostrar a webcam ao Domus na conversa</label>
           </div>
           <div id="feed" aria-live="polite"></div>
@@ -326,9 +328,11 @@
         <div id="cameras" class="cards"></div>
         <form id="cameraForm" class="fields">
           <label>Nome<input name="name" required maxlength="60" /></label><label>Cômodo<input name="room" maxlength="60" /></label>
-          <label>Tipo<select name="kind"><option value="rtsp">Hikvision ou RTSP</option><option value="synthetic">Sintética, para teste</option></select></label>
+          <label>Tipo<select name="kind"><option value="rtsp">Hikvision ou RTSP</option><option value="yoosee">Yoosee</option><option value="synthetic">Sintética, para teste</option></select></label>
           <label>IP privado<input name="host" /></label>
           <label>Usuário<input name="username" autocomplete="off" /></label><label>Senha<input name="password" type="password" autocomplete="new-password" /></label>
+          <label class="full">Caminho RTSP, só se for diferente do padrão<input name="path" maxlength="120" placeholder="/onvif1" /></label>
+          <p id="yooseeHelp" class="meta full" hidden>No aplicativo Yoosee, abra as configurações da câmera, ative RTSP ou “conexão NVR” e crie uma senha. O usuário costuma ser admin. O IP aparece nas informações do aparelho ou no roteador. Nem todo modelo tem essa opção.</p>
           <div class="buttons full"><button class="accent" id="cameraSave">Adicionar câmera</button></div>
         </form>
       </section>
@@ -411,6 +415,12 @@
         <p>As fotos são analisadas neste computador quando a visão usa o Ollama, e não são gravadas em disco. A Alexa sempre usa a internet: a pergunta e a resposta passam pela Amazon e pelo seu site, em texto.</p>
       </section>
     </main>
+    <main class="screen" data-view="routines" hidden>
+      <div class="eyebrow">ROTINAS</div>
+      <h1>O que o Domus faz por você</h1>
+      <p>Peça falando na Central: “fica de olho na câmera e, se meu pai sair, me chama” ou “apaga a luz todo dia às 22h”. Aqui você vê, testa e edita.</p>
+      <div id="routinePanel"></div>
+    </main>
     <main class="screen" data-view="diagnostics" hidden>
       <div class="line"><div><div class="eyebrow">DIAGNÓSTICO</div><h1>Saúde por camada</h1></div>
       <div class="buttons"><button id="diagRun" class="accent">Verificar agora</button><button id="diagExport">Exportar relatório</button></div></div>
@@ -425,5 +435,6 @@
     <script src="/assets/speakers.js"></script>
     <script src="/assets/meet.js"></script>
     <script src="/assets/house.js"></script>
+    <script src="/assets/routines.js"></script>
   </body>
 </html>

@@ -55,7 +55,7 @@ class Net:
         if path == "/api/chat":
             return httpx.Response(200, json={"message": {"content": self.text}})
         if path.startswith("/api/services/"):
-            if not self.stuck:
+            if not self.stuck and "entity_id" in body:
                 self.states[body["entity_id"]] = path.rsplit("_", 1)[1]
             return httpx.Response(200, json=[])
         if path == "/api/states":
