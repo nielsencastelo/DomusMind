@@ -1,5 +1,19 @@
 # Decisões
 
+## 26/12/2026 · Idioma de quem fala e nomes na memória
+
+Origem: pedido do usuário para o Domus responder a quem fala inglês ou espanhol.
+
+| Decisão | Por quê |
+|---|---|
+| Idioma detectado por palavras exclusivas de cada um (`idiomas.detect`), sem modelo | Previsível, local e sem outra chamada |
+| Frase curta ou duvidosa mantém o idioma da conversa | "Ok" não pode trocar o idioma |
+| "Responda em inglês" vale até outro pedido ou até a conversa ficar parada | Serve para quem quer praticar |
+| Só a resposta muda; a tela segue o idioma do painel | Trocar a tela a cada frase confunde |
+| Nomes cadastrados saem da memória enviada quando quem fala não foi reconhecido | Outra pessoa era chamada pelo nome da anterior |
+
+🟢 `test_languages.py` e `check_panel.py`. 🟡 Só três idiomas: em outro, responde no da conversa. Alexa e Assist não mudaram.
+
 ## 26/12/2026 · Saudação na Central
 
 Origem: pedido do usuário para cadastrar rosto e voz logo no início e ser cumprimentado pelo nome.

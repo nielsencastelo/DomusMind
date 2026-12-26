@@ -205,9 +205,9 @@ const facePanel = (() => {
       bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
     },
     speak(r) {
-      if (!r.private) return say(r.answer); // private: cita um nome que não foi autorizado para o Google
+      if (!r.private) return say(r.answer, r.language); // private: cita um nome que não foi autorizado para o Google
       quiet();
-      return browserVoice(r.answer, true);
+      return browserVoice(r.answer, true, r.language);
     },
     open(r) {
       if (r.action === "open_voices") {

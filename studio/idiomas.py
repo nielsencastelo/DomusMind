@@ -98,3 +98,53 @@ def portuguese(q):
         if GATES.match(q[re.match(polite, q).end():]):
             return "abra"
     return re.sub(r"\b(?:encendid|prendid)([ao]s?)\b", r"ligad\1", q)
+
+
+# Idioma da fala. Só palavras que não existem nos outros dois idiomas; as comuns, como "para" e "luz", não contam.
+WORDS = {
+    "pt-BR": set(
+        "o e os um uma uns umas do dos das em ao aos pelo pela nao sim voce voces eu meu minha meus minhas seu sua isso isto esse essa ele ela"
+        " qual quais quem onde quando quanto quantos porque sao estou esta estao tem tenho temos foi vai vou fica faz fazer pode posso quero"
+        " bom boa dia tarde noite oi ola obrigado obrigada toca toque coloca coloque hoje amanha ontem agora aqui ali muito mais tambem ligue liga desligue desliga"
+        " acenda apague abra feche diga fale conte explique responda horas tempo falando vendo rosto voz ainda depois entao mas com".split()
+    ),
+    "en-US": set(
+        "the and but about or is are am was were be been i you your yours my mine he she it its we they this that these those what who whose why how when where"
+        " which does did can could would should will have has had not don t s and of to in on off for with from at please thanks thank hello"
+        " hi hey good morning afternoon evening night today tomorrow yesterday now here there tell say show turn switch light lights weather"
+        " time see look looking talking speaking know recognize want need yes".split()
+    ),
+    "es-ES": set(
+        "el la los las unos unas y del al en yo tu tus mis usted ustedes eso esto ese quien quienes cual cuales donde cuando cuanto cuantos es son"
+        " soy eres estoy estas estan tiene tengo tienes hay fue voy hace hacer puede puedo quiero buenos buenas dias tardes noches hola gracias"
+        " hoy manana ayer ahora aqui alli muy mas tambien enciende encender apaga prende abre cierra dime habla cuentame explica responde hora"
+        " tiempo hablando viendo rostro todavia despues entonces pero con si".split()
+    ),
+}
+STRONG = set("ligue liga desligue desliga acenda apague turn switch enciende encender apaga prende conte tell cuentame dime".split())  # valem por duas
+_COUNT = {w: sum(w in words for words in WORDS.values()) for words in WORDS.values() for w in words}
+MARKS = {"pt-BR": re.compile(r"[ãõçêôà]", re.I), "es-ES": re.compile(r"[ñ¿¡]", re.I)}
+NAMED = {"pt-BR": "portugues|portuguese|brasileiro", "en-US": "ingles|english", "es-ES": "espanhol|espanol|castellano|spanish"}
+WANTED = re.compile(
+    r"\b(?:fal[ae]r?|respond[aeo]r?|convers[ae]r?|continu[ae]r?|habl[aeo]r?|answer|speak|talk|reply|respond|continue)"
+    r"(?: (?:comigo|conmigo|me|to me|with me|so|solo|only|sempre|always|agora|ahora|now|por favor|please))*"
+    r" (?:(?:em|en|in) )?(?P<name>" + "|".join(NAMED.values()) + r")\b"
+)
+
+
+def asked(q):
+    """Idioma pedido na frase normalizada: “responda em inglês”. “Como se diz mesa em inglês?” não conta."""
+    m = WANTED.search(q)
+    if not m or re.search(r"\b(?:nao|not|don t|no) (?:\w+ )?$", q[: m.start()]):
+        return ""
+    return next(language for language, names in NAMED.items() if m["name"] in names.split("|"))
+
+
+def detect(text, q):
+    """Idioma de uma fala, ou "" se for curta ou duvidosa demais. text é a frase; q, a forma normalizada."""
+    words = q.split()
+    points = {language: sum(1 + (w in STRONG) for w in words if w in known and _COUNT[w] == 1) for language, known in WORDS.items()}
+    for language, mark in MARKS.items():
+        points[language] += 2 * bool(mark.search(text))
+    (best, top), (_, second) = sorted(points.items(), key=lambda p: -p[1])[:2]
+    return best if top >= 2 * second and (top >= 2 or (top == 1 and len(words) <= 3)) else ""

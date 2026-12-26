@@ -52,25 +52,25 @@ const meetPanel = (() => {
     }
     return found;
   }
-  function hello(names) {
-    const hour = new Date().getHours(), language = config.language || LANG;
+  function hello(names, language = config.language) {
+    const hour = new Date().getHours();
     const part = t(hour >= 5 && hour < 12 ? "Bom dia" : hour >= 12 && hour < 18 ? "Boa tarde" : "Boa noite", language);
     return names.length ? part + ", " + names.join(", ") + "!" : part + "!";
   }
   // O nome só vai à voz do Google com a autorização daquele cadastro. Senão, fala a voz deste computador.
-  async function speak(text, cloud) {
-    if (cloud) return say(text);
+  async function speak(text, cloud, language) {
+    if (cloud) return say(text, language);
     quiet();
     for (let i = 0; i < 10 && window.speechSynthesis && !speechSynthesis.getVoices().length; i++) await pause(100);
-    return browserVoice(text, true);
+    return browserVoice(text, true, language);
   }
-  async function greet(names, source, how) {
-    const text = hello(names);
+  async function greet(names, source, how, language) {
+    const text = hello(names, language);
     status(text);
     localStorage.setItem("domus_met", Date.now());
     bubble("Domus · " + t(how), text);
     // Sem nenhum clique na página, o navegador não deixa falar: a saudação fica escrita.
-    if (navigator.userActivation?.hasBeenActive !== false) await speak(text, source.cloud_name);
+    if (navigator.userActivation?.hasBeenActive !== false) await speak(text, source.cloud_name, language);
   }
   async function meet(voiceOnly = false) {
     stop();
@@ -164,6 +164,6 @@ const meetPanel = (() => {
       }
       return names;
     },
-    voice: name => greet([name], voices || {}, "Reconhecido pela voz"),
+    voice: (name, language) => greet([name], voices || {}, "Reconhecido pela voz", language),
   };
 })();

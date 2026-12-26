@@ -81,7 +81,7 @@ class Speakers(unittest.TestCase):
         self.assertFalse(self.ui.get("/speakers").json()["enabled"])
         for r in (self.enroll(), self.ui.post("/speakers/identify", json=dict(audio=wav()))):
             self.assertEqual((r.status_code, r.json()["code"]), (409, "disabled"))
-        self.assertEqual(self.ui.post("/listen", json=dict(audio=wav())).json(), {"text": "Oi."})
+        self.assertEqual(self.ui.post("/listen", json=dict(audio=wav())).json(), {"text": "Oi.", "language": "pt-BR"})
         self.assertEqual(self.talk("Quem está falando?")["answer"], "Oi.")  # segue para o modelo, como antes
         self.assertEqual(self.engine.calls, 0)
         self.assertFalse((s.DATA / "speakers.bin").exists())
@@ -186,9 +186,9 @@ class Speakers(unittest.TestCase):
         self.on()
         self.enroll()
         with patch.object(self.engine, "vector", side_effect=RuntimeError("x")):
-            self.assertEqual(self.ui.post("/listen", json=dict(audio=wav())).json(), {"text": "Oi."})
+            self.assertEqual(self.ui.post("/listen", json=dict(audio=wav())).json(), {"text": "Oi.", "language": "pt-BR"})
         fake = base64.b64encode(b"RIFF" + b"\0" * 100).decode()
-        self.assertEqual(self.ui.post("/listen", json=dict(audio=fake)).json(), {"text": "Oi."})
+        self.assertEqual(self.ui.post("/listen", json=dict(audio=fake)).json(), {"text": "Oi.", "language": "pt-BR"})
         self.engine.ready = False
         self.assertEqual(self.ui.post("/speakers/settings", json=dict(enabled=True)).status_code, 503)
 

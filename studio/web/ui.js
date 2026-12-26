@@ -617,11 +617,11 @@ function pickVoice(lang, localOnly) {
     rank = (v) => (FEMALE.test(v.name) ? 4 : 0) + (v.localService ? 2 : 0) + (v.lang.replace("_", "-") === lang ? 1 : 0);
   return fits.sort((a, b) => rank(b) - rank(a))[0];
 }
-function browserVoice(text, localOnly = false) {
+function browserVoice(text, localOnly = false, language = config.language) {
   return new Promise((done) => {
     if (!window.speechSynthesis) return done();
     const s = new SpeechSynthesisUtterance(text);
-    s.lang = config.language || "pt-BR";
+    s.lang = language || "pt-BR";
     const voice = pickVoice(s.lang, localOnly);
     if (voice) s.voice = voice;
     else if (localOnly) return done();
@@ -637,10 +637,10 @@ function quiet() {
   hush?.();
   hush = null;
 }
-async function say(text) {
+async function say(text, language = config.language) {
   quiet();
   const mine = turn;
-  if (config.speech !== "gemini") return browserVoice(text);
+  if (config.speech !== "gemini") return browserVoice(text, false, language);
   const sources = new Set();
   let at = 0, reader = null;
   try {
@@ -681,7 +681,7 @@ async function say(text) {
     if (mine !== turn) return;
     if (!at) {
       notice((err.message || "A voz do Gemini falhou.") + " Usei a voz do navegador.");
-      return browserVoice(text);
+      return browserVoice(text, false, language);
     }
   }
   while (mine === turn && audio.currentTime < at) await pause(50);
@@ -702,7 +702,7 @@ async function talkLoop(id) {
     state = (s) => on() && ((el("talkState").textContent = s), (el("talkBox").dataset.on = s));
   state("Falando…");
   const greeted = new Set(await meetPanel.opening(on));
-  let errors = 0;
+  let errors = 0, language = config.language; // o da conversa, que segue o de quem fala
   while (on()) {
     state("Ouvindo… pode falar");
     const wav = await record(on, 15000);
@@ -712,11 +712,12 @@ async function talkLoop(id) {
       const heard = await api("/listen", { audio: wav }),
         q = heard.text;
       if (!on() || !q) continue;
+      language = heard.language || language;
       bubble(t("Você"), q, true);
       localStorage.setItem("domus_talked", "yes");
       if (GOODBYE.test(q.replace(/[,!.]/g, "").trim())) {
         state("Falando…");
-        await say(t("Até logo!", config.language));
+        await say(t("Até logo!", language), language);
         break;
       }
       state("Pensando…");
@@ -724,9 +725,10 @@ async function talkLoop(id) {
       asking.catch(() => {}); // o erro aparece no await abaixo
       if (heard.person && !greeted.has(heard.person.name)) {
         greeted.add(heard.person.name);
-        await meetPanel.voice(heard.person.name);
+        await meetPanel.voice(heard.person.name, language);
       }
       const r = await asking;
+      language = r.language || language;
       if (!on()) return;
       facePanel.reply(r);
       state("Falando…");

@@ -30,6 +30,7 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | O token do `INICIAR` só vai após o `#` e some do endereço | Não ir a log nem a histórico | `ui.js` · `check_panel.py` |
 | 🟡 Um processo só, sem vários workers | Estado em RAM | `server.py:main` |
 | A Central só liga webcam ou microfone por clique ou com "ao abrir o painel" marcado; sair da tela os desliga | Privacidade | `meet.js` · `check_panel.py` |
+| O nome de quem falou antes não chega à resposta de quem não foi reconhecido | Trocar pessoas | `server.py:without_names` · `test_name_does_not_pass_to_the_next_person` |
 | A saudação não guarda o nome no navegador nem o envia ao Google sem autorização | Privacidade | idem |
 
 Rosto e voz têm listas próprias: [rostos](../rostos/nao-quebrar.md) e [vozes](../vozes/nao-quebrar.md).

@@ -253,6 +253,16 @@ def check_meet(page, name, dictation):
     page.evaluate("async () => { await facePanel.speak({answer: 'Você parece ser Ana.', model: 'rostos'}); }")
     check(len(spoken) == 3 and "Ana!" in spoken[0] and "Bia!" in spoken[1] and page.evaluate("!said.length"),
           f"{name}: nome autorizado fala tudo na voz do Gemini; botão só de voz ignora o rosto")
+    # Quem fala em inglês é cumprimentado e respondido em inglês; a tela continua em português.
+    engine.queue = []
+    s.contexts.clear()
+    spoken.clear()
+    dictation.append("What is the capital of France?")
+    page.click("#talkGo")
+    wait(page, "/Good (morning|afternoon|evening), Bia!/.test(feed.textContent)", 60)
+    wait(page, "talkState.textContent.includes('encerrada')", 60)
+    check(any(x.startswith("Good ") for x in spoken) and page.inner_text("#talkGo") == "Conversar por voz", f"{name}: conversa segue o idioma de quem fala")
+    page.click("#stop")
     s.cfg = before
     page.evaluate("async () => apply(await api('/settings'))")
     engine.queue = []

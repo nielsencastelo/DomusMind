@@ -24,6 +24,10 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 | "Por que o céu é azul?" | pergunta geral, sem falar da imagem |
 | "Encerrar conversa" | sai e desliga o microfone |
 
+## Idiomas
+
+Fale em português, inglês ou espanhol: ele responde no mesmo idioma. "Responda em inglês" fixa o idioma da conversa; "fale em português" desfaz.
+
 ## Saída de som
 
 Em **Central**, clique em **Testar som**: três notas tocam e aparece a lista de saídas. A escolha fica salva no navegador.
