@@ -24,6 +24,14 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 | "Por que o céu é azul?" | pergunta geral, sem falar da imagem |
 | "Encerrar conversa" | sai e desliga o microfone |
 
+## Saída de som
+
+Em **Central**, clique em **Testar som**: três notas tocam e aparece a lista de saídas. A escolha fica salva no navegador.
+
+- Vale para a voz do Gemini e para o teste. A voz do navegador sai sempre pela saída padrão do Windows.
+- Se a saída escolhida sumir, o painel usa a padrão e avisa.
+- Escolher a saída exige Chrome ou Edge.
+
 ## Problemas
 
 | Sintoma | O que fazer |

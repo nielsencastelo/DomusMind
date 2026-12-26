@@ -164,6 +164,21 @@ def check_faces(page, name):
     check(not s.book.enabled, f"{name}: apagar todos desliga o recurso")
 
 
+def check_output(page, name):
+    page.click("[data-go=desk]")
+    page.click("#outputTest")
+    wait(page, "!outputs.hidden && outputs.options.length > 1")
+    choice = page.evaluate("outputs.options[1].value")
+    page.select_option("#outputs", choice)
+    wait(page, f"audio.sinkId === '{choice}'")
+    page.evaluate("async () => { await openMic(); closeMic(); }")
+    check(page.evaluate("audio.sinkId") == choice == page.input_value("#outputs"), f"{name}: saída de som escolhida continua valendo")
+    page.evaluate("localStorage.setItem('domus_output', 'sumiu')")
+    page.click("#outputTest")
+    wait(page, "audio.sinkId === '' && toast.textContent.includes('não está disponível')")
+    check(page.input_value("#outputs") == "", f"{name}: saída ausente volta para a padrão, com aviso")
+
+
 def check_voices(page, name, talk):
     def record(n):
         page.click("#voiceRecord")
@@ -341,6 +356,7 @@ with sync_playwright() as p:
                 page.screenshot(path=str(out / f"{name}-{view}-{language}.png"), full_page=True)
             check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
         check_faces(page, name)
+        check_output(page, name)
         check_voices(page, name, dictation)
         check(not errors, f"{name}: sem erro no console {errors[:3]}")
         ctx.close()

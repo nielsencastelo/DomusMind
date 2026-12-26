@@ -30,3 +30,16 @@ Toda saída HTTP passa por `server.py:request`, que aplica o modo local estrito.
 
 `.env`: `ADMIN_TOKEN`, `VOICE_TOKEN`, `STORAGE_KEY`, `ASSIST_TOKEN` (opcional), `OLLAMA_URL`, `DOMUS_URL` e `HA_URL`. O restante fica
 cifrado no volume e é editado no painel. `compose.ha.yaml` acrescenta a rede do Home Assistant.
+
+## Rodar no WSL, sem Docker
+
+Para testes. No PowerShell, na raiz: `.\RODAR-WSL.ps1`. Para desligar: `.\RODAR-WSL.ps1 -Parar`. Exige Python no Windows.
+
+| Parte | Papel |
+|---|---|
+| `scripts/studio_wsl.sh` | Inicia o Studio no WSL com as chaves de `studio/.env` |
+| `scripts/ponte_wsl.py` | Leva o WSL ao Ollama, que só escuta em `127.0.0.1` do Windows. Abre só na rede interna do WSL |
+
+- Os dados ficam em `~/.local/share/domusmind`, no WSL, separados dos do Docker. Configurações e cadastros não passam de um para o outro.
+- Registros em `%LOCALAPPDATA%\DomusMind`. O Studio do Docker e o do WSL usam a mesma porta: ligue um por vez.
+- Use `http://127.0.0.1:8787`. Com `localhost`, o Windows tenta IPv6 antes e cada acesso pode demorar 2 s.

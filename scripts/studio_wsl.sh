@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Studio direto no WSL, sem Docker. Chamado por RODAR-WSL.ps1. Ambiente em $DM_VENVS/studio; dados em ~/.local/share/domusmind.
+set -euo pipefail
+cd "$(dirname "$0")/../studio"
+[ -f .env ] || { echo "Falta studio/.env. Rode: python3 studio/setup_studio.py"; exit 1; }
+py="${DM_VENVS:-$HOME/dm11}/studio/bin/python"
+[ -x "$py" ] || { python3 -m venv "$(dirname "$(dirname "$py")")"; }
+"$py" -c "import fastapi, cv2, onnxruntime, cryptography" 2>/dev/null || "$py" -m pip install -q -r requirements.txt
+"$py" faces.py; "$py" speakers.py
+set -a; . <(tr -d '\r' <.env); set +a
+windows="$(ip route show default | awk '{print $3; exit}')"
+export OLLAMA_URL="http://$windows:11434" HA_URL="http://$windows:8123" DOMUS_URL="http://$windows:8000"
+export DM_HOME="${DM_HOME:-$HOME/.local/share/domusmind}" PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$DM_HOME"; chmod 700 "$DM_HOME"
+echo "Studio iniciando; dados em $DM_HOME"
+echo $$ >"$DM_HOME/studio.pid"
+exec "$py" server.py

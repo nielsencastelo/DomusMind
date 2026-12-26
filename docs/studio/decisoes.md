@@ -1,5 +1,11 @@
 # Decisões
 
+## 26/12/2026 · Saída de som e execução no WSL
+
+- **Saída de som** no painel, por `AudioContext.setSinkId`: o Windows pode ter uma saída padrão e outra de comunicações. 🟢 `check_panel.py`. 🔴 Não foi ouvido em aparelho físico.
+- **Ponte para o Ollama** em vez de `OLLAMA_HOST=0.0.0.0`, que o abriria para a rede da casa.
+- **Dados próprios no WSL**, para um teste não alterar a instalação do Docker.
+
 ## 25/12/2026 · Três idiomas e primeiros passos
 
 Origem: pedido do usuário para que outras pessoas usem o projeto, com o painel em português, inglês e espanhol.

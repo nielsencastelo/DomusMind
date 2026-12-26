@@ -470,6 +470,53 @@ function closeMic() {
   mic = null;
   el("talkLevel").hidden = true;
 }
+// Saída de som: a escolhida pela pessoa ou a padrão do sistema. A voz do navegador segue sempre a do sistema.
+async function soundOn() {
+  audio = audio || new AudioContext();
+  const want = localStorage.getItem("domus_output") || "";
+  if (audio.setSinkId && audio.sinkId !== want)
+    try {
+      await audio.setSinkId(want);
+    } catch {
+      localStorage.removeItem("domus_output");
+      if (audio.sinkId) await audio.setSinkId("");
+      notice("A saída de som escolhida não está disponível. Usei a padrão do sistema.");
+    }
+  await audio.resume();
+}
+async function listOutputs() {
+  const pick = el("outputs"),
+    found = (await navigator.mediaDevices.enumerateDevices()).filter(
+      (d) => d.kind === "audiooutput" && d.label && !["default", "communications"].includes(d.deviceId));
+  if (!found.length || !audio.setSinkId) return;
+  pick.replaceChildren(new Option(t("Saída padrão do sistema"), ""), ...found.map((d) => new Option(d.label, d.deviceId)));
+  pick.value = localStorage.getItem("domus_output") || "";
+  if (pick.selectedIndex < 0) pick.value = "";
+  pick.hidden = false;
+}
+task("outputs", async () => {
+  if (el("outputs").value) localStorage.setItem("domus_output", el("outputs").value);
+  else localStorage.removeItem("domus_output");
+  if (audio) await soundOn();
+}, "onchange");
+task("outputTest", async () => {
+  if (!navigator.mediaDevices) throw Error("Abra em localhost ou HTTPS para usar o microfone.");
+  // O navegador só mostra o nome das saídas depois da permissão de microfone.
+  if (!mic && !(await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === "audiooutput" && d.label))
+    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((x) => x.stop());
+  await soundOn();
+  await listOutputs();
+  [523, 659, 784].forEach((hz, i) => {
+    const tone = audio.createOscillator(), volume = audio.createGain(), at = audio.currentTime + 0.05 + i * 0.25;
+    tone.frequency.value = hz;
+    volume.gain.setValueAtTime(0, at);
+    volume.gain.linearRampToValueAtTime(0.2, at + 0.02);
+    volume.gain.linearRampToValueAtTime(0, at + 0.24);
+    tone.connect(volume).connect(audio.destination);
+    tone.start(at);
+    tone.stop(at + 0.25);
+  });
+});
 async function openMic(want = el("mics").value) {
   if (!navigator.mediaDevices) throw Error("Abra em localhost ou HTTPS para usar o microfone.");
   const open = (id) =>
@@ -493,8 +540,8 @@ async function openMic(want = el("mics").value) {
   }
   el("mics").value = mic.getAudioTracks()[0].getSettings().deviceId;
   el("mics").hidden = false;
-  audio = audio || new AudioContext();
-  await audio.resume();
+  await soundOn();
+  await listOutputs();
 }
 async function wav16(blob, from) {
   const src = await audio.decodeAudioData(await blob.arrayBuffer()),
@@ -590,8 +637,7 @@ async function say(text) {
   const sources = new Set();
   let at = 0, reader = null;
   try {
-    audio = audio || new AudioContext();
-    await audio.resume();
+    await soundOn();
     hush = () => (reader?.cancel().catch(() => {}), sources.forEach((x) => x.stop()));
     const res = await fetch("/speak", {
       method: "POST",
