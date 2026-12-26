@@ -22,7 +22,7 @@ Versão de teste para Windows 11, Docker Desktop com WSL2 e Ollama. Base conferi
 | 8787 | painel | só esta máquina |
 | 8011 | ponte de voz, só texto | só esta máquina |
 | 11434 | Ollama, no Windows | já existente |
-| 8000 e 8123 | backend original e Home Assistant, opcionais | já existentes |
+| 8123 | Home Assistant, opcional | já existentes |
 
 ![Studio 1.1 com câmera simulada](studio/painel.png)
 
@@ -72,7 +72,7 @@ git check-ignore studio/.env
 bash iniciar.sh
 ```
 
-Copie de uma extração limpa, antes de gerar credenciais. Se studio já existir, revise as diferenças e preserve o .env e a chave de armazenamento. Não mescle às cegas. O pacote mantém backend, docker-compose.yml da raiz e esquema de dados originais. Na 1.0, a única alteração em arquivo original era um link em frontend/src/components/app-shell.tsx no menu lateral desktop. A 1.1 também altera arquivos em `backend/app`, listados em [HANDOFF.md](docs/voice-1.1/HANDOFF.md). Eles são necessários para o modo “DomusMind · somente consulta”. Compare e adicione apenas o link se desejar. O endereço localhost pressupõe que o navegador está no Precision. O Studio funciona sem esse link.
+Copie de uma extração limpa, antes de gerar credenciais. Se studio já existir, revise as diferenças e preserve o .env e a chave de armazenamento. Não mescle às cegas. O endereço localhost pressupõe que o navegador está no Precision. O Studio funciona sem esse link.
 
 ## Configuração da IA
 
@@ -99,7 +99,6 @@ A foto identifica a marca. IP, canal e modelo exatos precisam ser verificados no
 
 ## Integrações e limites
 
-- **DomusMind original**. Com o backend já ativo em 8000, use Diagnóstico → Verificar agora. “DomusMind · somente consulta” nunca aciona dispositivos nem câmeras do backend. Em “DomusMind · agentes e ações”, o painel encaminha o texto ao POST /api/v1/chat com sessão própria. Esse modo pode executar os fluxos existentes de dispositivos, memória, provedores e câmera, mediante confirmação no painel. Não herda os bloqueios, credenciais ou a seleção visual do Studio. O botão Limpar troca a sessão, não apaga o banco original. Não use esse modo para fotos privadas sem revisar a configuração original. Na 1.1, uma câmera inexistente ou ambígua gera erro, sem cair na padrão.
 - **Home Assistant**. Em Automação, configure o token e a entidade exata, como switch.luz_escritorio. O botão Estado no HA consulta somente essa entidade. Ligar e desligar por voz vem desativado e exige permissão geral, do terminal e da entidade. Conserve os Sonoff no caminho original da Alexa.
 - **Ditado e leitura**. O botão Ditar usa reconhecimento disponível no navegador e pede confirmação, pois pode enviar áudio ao fornecedor. Não há escuta permanente. Leitura usa a síntese do navegador. Não confundir com os serviços Whisper e XTTS do backend original.
 - **Rede**. As portas 8787 e 8011 são mapeadas em loopback. Se Gemini funcionar e Ollama não, confira se o Ollama aceita tráfego da rede Docker e revise OLLAMA_URL no studio/.env. DOMUS_URL e HA_URL também são configuráveis. Use rota interna e firewall. Evite expor Ollama, RTSP, Home Assistant, o painel ou o backend na internet. A instalação padrão assume Docker Desktop. Se alterar URLs, rode docker compose up -d --force-recreate na pasta studio.

@@ -12,6 +12,8 @@ Origem: pedido do usuário. "Fica de olho na câmera e, se um idoso ou meu pai s
 | 20 segundos sem ver antes de avisar, ajustável de 5 a 600 | Evita alarme por um passo fora do quadro |
 | Câmera USB pelo navegador, com relógio em `Worker` | O WSL não acessa a webcam, e a aba escondida atrasa os relógios |
 | Celular pelo Home Assistant | Já é a ponte da casa; não cria outra conta |
+| Todos os campos do formato são obrigatórios | Com `start` e `end` opcionais, "entre dez da noite e seis da manhã" sumia em 4 de 6 tentativas; depois, 24 de 24 certas |
+| O modelo não diz que apagou ou mudou rotina | Disse "Rotina apagada" sem apagar |
 | O formato não usa opção vazia | O Gemini respondia erro 400 e só o teste com o modelo real mostrou |
 
 **Medições:** pessoas achadas em 240 de 240 cenas montadas com fotos públicas, nenhuma em 20 imagens de ruído, cerca de 100 ms por imagem.

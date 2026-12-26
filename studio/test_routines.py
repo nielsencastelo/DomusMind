@@ -274,6 +274,8 @@ class Routines(unittest.TestCase):
         self.text = "Pode deixar, vou te avisar se alguém aparecer."
         answer = self.ui.post("/ask", json=dict(question="me avisa se aparecer alguém na cozinha", talk=True, chat=True)).json()["answer"]
         self.assertIn("não guardei essa rotina", answer)
+        self.text = "Rotina apagada."
+        self.assertIn("Não mexi", self.ui.post("/ask", json=dict(question="sim", talk=True, chat=True)).json()["answer"])
         self.assertNotIn('""', json.dumps(routines.SCHEMA))  # o Gemini recusa opção vazia em enum
 
     # ── Celular ───────────────────────────────────────────────────────────

@@ -12,35 +12,6 @@
 - **Reversão:** voltar a versão basta, pois `settings.bin` não mudou. Não executada com a 1.1.0 real.
 - **Bloqueio:** imagem Docker não construída, porque o Docker Desktop estava fechado.
 
-## 25/12/2026 · Acesso à Platform e formato dos eventos
-
-- **Branch:** `main`. O SHA entregue é o último commit que toca este arquivo.
-- **Contrato:** v2, com acesso e eventos: [eventos.openapi.json](eventos.openapi.json) e [eventos.exemplo.json](eventos.exemplo.json). Gere de novo com `scripts/contratos.py`.
-- **Arquivos:** `backend/app/core/auth.py`, `errors.py`, `accounts.py`, `api/v1/auth.py`, `api/v1/events.py`, `models/events.py`, migração `004`; ajustes em chat, devices, health, router, orquestrador, Compose e Studio (`DOMUS_TOKEN`).
-- **Integrado:** simuladores (`d2ba7fc`), com os testes `tests/cx` no `run_wsl.sh`.
-- **Permissões:** detalhes em [../acesso/](../acesso/README.md). Dependências só de teste: `pgserver` e `alembic`.
-- **Reversão:** migração desfeita e refeita em PostgreSQL temporário, com os dados antigos intactos.
-- **Pendências:** Docker não executado; padrão `AUTH_REQUIRED=false`; Platform sem modo local estrito.
-
-## 25/12/2026 · Histórico de eventos
-
-- **Contrato:** v3.
-- **Arquivos:** `backend/app/services/event_sources.py`, `history.py`, `history_query.py`, `workers/history_worker.py`, `api/v1/events.py`, `api/v1/chat.py`, migração `005`, Compose.
-- **Testes:** `backend/tests/test_history.py`, 18 testes em PostgreSQL 16, com o Frigate simulado no transporte HTTP. O formato foi lido no código do Frigate 0.18.4.
-- **Hardware e serviço real:** nenhum Frigate nem câmera.
-- **Permissões e retenção:** [../eventos/](../eventos/README.md). Dependência nova: `tzdata`.
-- **Reversão:** migração 005 desfeita e refeita com os dados antigos intactos.
-
-## 25/12/2026 · Memória, sugestões, avisos e voz
-
-- **Contrato:** v4.
-- **Arquivos:** `backend/app/services/facts.py`, `proposals.py`, `alerts.py`, `ha_reader.py`, `vocabulary.py`, `agents/shortcuts.py`, `workers/home_worker.py`, rotas `facts`, `proposals`, `alerts`, migrações `006` e `007`.
-- **Testes:** `test_facts.py` e `test_home.py`, 11 cada, em PostgreSQL 16; Home Assistant simulado no HTTP.
-- **Medições:** [voz](../voz/decisoes.md) e [memória](../memoria/discovery/D01-graphiti.md).
-- **Permissões e retenção:** [memoria/](../memoria/README.md) e [sugestoes/](../sugestoes/README.md). Avisos por 30 dias. Nenhuma dependência nova em produção.
-- **Reversão:** migrações desfeitas até a 003 e refeitas com os dados antigos intactos.
-- **Pendências:** Docker, Home Assistant, Frigate e áudio reais.
-
 ## 25/12/2026 · Vozes no Studio, segunda sugestão e resumo dos avisos
 
 - **Contrato:** v5.

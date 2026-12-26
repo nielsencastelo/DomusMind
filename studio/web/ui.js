@@ -437,13 +437,6 @@ async function ask() {
     q = el("question").value.trim();
   if (!q) return;
   if (mode === "image" && !picture) throw Error("Capture um quadro primeiro.");
-  if (
-    mode === "core" &&
-    !confirm(
-      t("O chat original pode executar ações, acessar outras câmeras e usar provedores próprios. Enviar?"),
-    )
-  )
-    return;
   busy = true;
   el("send").disabled = true;
   bubble(
@@ -461,8 +454,6 @@ async function ask() {
       chat: mode === "text" || mode === "image",
       now: localNow(),
       zone: localZone(),
-      core: mode === "core" || mode === "query",
-      readonly: mode === "query",
       session,
       ...(dictated.text === q && heardAs(dictated)),
     });

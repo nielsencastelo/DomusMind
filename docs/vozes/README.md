@@ -30,7 +30,7 @@ Autoridade: testes > código > documentação.
 - Fale pelo menos um segundo e meio. Em perguntas mais curtas ele pede uma frase maior.
 - A conversa por voz já envia o áudio ao Google para transcrever, e isso não mudou. O cadastro e o reconhecimento não enviam nada.
 - O nome só vai ao Gemini com a autorização própria desta tela.
-- Funciona só no painel. Alexa, Assist e a Platform não reconhecem quem fala.
+- Funciona só no painel. Alexa e Assist não reconhecem quem fala.
 
 **Modelo:** o Docker baixa na construção. Fora dele, `pip install -r requirements.txt` e `python speakers.py` em `studio/`: 28 MB, com SHA-256 conferido.
 

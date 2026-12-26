@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request, Path as Fl
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import chat, faces, house, idiomas, local_voice, people, policy, radar, routines, speakers, store, tasks, usage, web_access
+import chat, faces, house, idiomas, local_voice, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 from models import (
@@ -66,6 +66,7 @@ cfg = store.load(FILE, vault)
 book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
 voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
 plans = routines.Book(DATA / "routines.bin", vault)
+diary = recall.Book(DATA / "recall.bin", vault)
 looker = people.Engine(faces.FOLDER)
 watch = {}  # câmera -> situação; só a última imagem, na memória, por poucos segundos
 tracks = {}  # rotina -> (rotina, quem ela acompanha em todas as câmeras)
@@ -154,7 +155,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "routines.js", "tick.js", "style.css"] or not (ROOT / "web" / f).is_file():
+    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "routines.js", "memory.js", "tick.js", "style.css"] or not (ROOT / "web" / f).is_file():
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 
@@ -567,6 +568,12 @@ PROMISE = re.compile(
     r"|(?:estou|fico|ficarei) (?:de olho|monitorando|vigiando)|monitoramento (?:ativ|inici|lig)\w*|(?:lembrete|alarme|alerta|rotina) (?:definid|criad|salv|programad|agendad|ativad|configurad)\w*"
     r"|i (?:ll|will) (?:let you know|keep|watch|monitor|remind|alert|call|notify)|(?:reminder|alarm|alert|routine) (?:is )?(?:set|created|saved)"
     r"|te (?:avisare|llamare|recordare)|voy a (?:avisarte|vigilar|monitorear|recordarte)|recordatorio (?:cread|guardad)\w*)\b")
+UNDONE = re.compile(r"\b(?:rotina|lembrete|routine|reminder|rutina|recordatorio) (?:is |was |has been |foi |esta )?(?:apagad|excluid|removid|cancelad|pausad|alterad|atualizad|deleted|removed|cancelled|paused|updated|borrad|eliminad)\w*")
+NOT_UNDONE = {
+    "pt-BR": "Não mexi em nenhuma rotina. Diga o nome dela, como “apaga a rotina da luz”, ou use a tela Rotinas.",
+    "en-US": "I did not change any routine. Say its name, such as “delete the light routine”, or use Routines.",
+    "es-ES": "No cambié ninguna rutina. Di su nombre, como “borra la rutina de la luz”, o usa Rutinas.",
+}
 NOT_KEPT = {
     "pt-BR": "Ainda não guardei essa rotina. Diga de novo com o que devo vigiar ou a hora, e o que fazer, como “se alguém sair da câmera, me chama”.",
     "en-US": "I have not saved that routine yet. Say again what to watch or the time, and what to do, such as “if someone leaves the camera, call me”.",
@@ -701,8 +708,13 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         text = rest if len(rest) > 12 else untouched
     if ORDER.search(policy.norm(question)) and CLAIM.search(policy.norm(text)):
         text = untouched
-    if routines.HINT.search(policy.norm(question)) and PROMISE.search(policy.norm(text)):
+    claimed = False
+    if talk and UNDONE.search(policy.norm(text)):
+        text = NOT_UNDONE[language or c.language]
+    elif routines.HINT.search(policy.norm(question)) and PROMISE.search(policy.norm(text)):
         text = NOT_KEPT[language or c.language]  # quem vigia e lembra é a rotina salva, nunca a promessa do modelo
+    elif talk and recall.CLAIM.search(policy.norm(text)):
+        text, claimed = recall.SAY[language or c.language]["offer"], True  # só diz que guardou quem guardou; um “sim” guarda
     if (talk or not image) and c is cfg and c.memory_turns:
         remember(key, question, text)
     return {
@@ -711,6 +723,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         "provider": provider,
         "inference_ms": ms,
         **({"sources": pages} if pages else {}),
+        **({"offer_memory": True} if claimed else {}),
     }
 
 
@@ -939,6 +952,68 @@ async def plan_change(change, *args):
     return found
 
 
+async def memory_request(q, language):
+    """“Lembra que…”, “não gosto mais de…”, “esquece aquilo”. Quem interpreta recebe só a fala da pessoa e as memórias que ela pode ver."""
+    offered, asked = context("painel", q.session).pop("keep", None), q.question
+    if offered and chat.YES.match(policy.norm(asked)):
+        asked = "Lembra que: " + offered
+    elif not recall.wanted(asked, diary.data.facts):
+        return None
+    person, say = await who_asks(q), recall.SAY[language]
+    facts, said = diary.visible(person), [turn[0] for turn in context("painel", q.session).get("said", [])[-2:]]
+    before = "".join(f"Disse antes: {x}\n" for x in said)
+    found = recall.parse(await read_as_json(recall.instructions(facts), before + "Fala de agora: " + asked, recall.SCHEMA, 200), facts)
+    if not found:
+        return {"answer": say["failed"], "model": "memória", "provider": "casa"}
+    if found[0] == "none":
+        return None
+    intent, text, chosen, mine = found
+    done = lambda speech: {"answer": speech, "model": "memória", "provider": "casa"}
+    if intent == "private":
+        context("painel", q.session)["private"] = True
+        diary.data.talks = [x for x in diary.data.talks if x.session != q.session]
+        diary.save()
+        return done(say["private"])
+    try:
+        if intent == "forget":
+            for f in chosen:
+                diary.drop(f.id)
+            speech = say["gone"].format("”, “".join(f.text for f in chosen)) if chosen else say["none"]
+        else:
+            old = chosen[0] if intent == "correct" and chosen else None
+            kept = diary.put(text, old.person if old else person if mine else "", old.id if old else "")
+            speech = say["changed" if old else "saved"].format(kept.text)
+    except faces.Problem as exc:
+        return done(exc.message)
+    if intent != "remember":
+        memory.pop(("panel", "talk"), None)  # o modelo não pode repetir o que foi apagado ou corrigido
+        context("painel", q.session).pop("said", None)
+    return done(speech)
+
+
+async def who_asks(q):
+    """Nome de quem fala, por rosto ou voz, ou "" se houver dúvida. Só separa memórias; não autoriza nada."""
+    voice = by_voice(q)
+    seen = await who_speaks(photo(q.image)) if q.image else []
+    face = seen[0]["person"] if len(seen) == 1 else None
+    if voice and face and faces.plain(voice["name"]) != faces.plain(face["name"]):
+        return ""
+    return (voice or face or {}).get("name", "")
+
+
+async def past_note(q, person):
+    """Memórias, acontecimentos e conversas antigas que ajudam nesta pergunta."""
+    named = await name_allowed(cfg, book) and await name_allowed(cfg, voices)
+    try:
+        zone = routines.zone(q.zone)
+    except ValueError:
+        fail("Fuso horário desconhecido.")
+    happened = recall.events_note(diary, q.question, cameras_known(), zone)
+    if happened and not named:
+        happened = without_names([[happened]], "")[0][0]
+    return recall.facts_note(diary, q.question, person, named) + happened + recall.talks_note(diary, q.question, person, zone)
+
+
 def check_plan(r):
     """O que o formato não garante: aparelho autorizado, rosto e câmera que existem."""
     able = {e.entity_id: e for e in chat.usable(cfg.entities)}
@@ -1123,6 +1198,8 @@ async def panel_reply(q, language):
     elif voice_of and faces.plain(voice_of["name"]) != faces.plain(person["name"]):
         person = None  # rosto e voz discordam: pode ser outra pessoa na imagem
     named = bool(person) and await name_allowed(cfg, source)
+    if q.chat:
+        scene += await past_note(q, person["name"] if person else "")
     result = await generate(cfg, q.question, image, language=language, talk=q.talk or q.chat, person=person["name"] if named else "", how=how,
                             scene=scene, brief=q.talk, now=q.now)
     if person:
@@ -1154,6 +1231,8 @@ async def ask(q: Question):
     elif q.chat and (plan := await routine_request(q, language)):
         result = plan
         device_turn(q, plan["answer"])
+    elif q.chat and (kept := await memory_request(q, language)):
+        result = kept
     elif (device := await panel_device(q, language)) and "answer" in device:
         result = device
     elif known := panel_voice(q, language) or await panel_face(q, language):
@@ -1189,6 +1268,10 @@ async def ask(q: Question):
                 context("painel", q.session).setdefault("said", []).append((q.question[:300], ""))
     if keep_home(result["answer"]):
         result["private"] = True
+    if result.pop("offer_memory", False) and q.chat:
+        context("painel", q.session)["keep"] = q.question
+    if q.chat and not q.core and result["model"] != "memória" and not context("painel", q.session).get("private"):
+        diary.tell(q.session, (result.get("person") or {}).get("name", ""), q.question, result["answer"])
     return dict(result, language=language, seconds=round(time.monotonic() - start, 2))
 
 
@@ -1622,6 +1705,7 @@ async def switch(c, entity, on, language="pt-BR"):
     for _ in range(4):
         state = await ha_state(c, entity.entity_id)
         if state == want:
+            diary.note("device", f"{entity.name}: {'ligado' if on else 'desligado'} pelo Domus")
             return True, idiomas.say(language, "done", want, name=entity.name)
         await asyncio.sleep(0.4)
     return False, idiomas.say(language, "failed", state, name=entity.name)
@@ -2616,6 +2700,8 @@ async def look(camera, picture, now=None):
         h, w = picture.shape[:2]
         seen = [(f["person"]["id"] if f["person"] else "", (f["box"][0] + f["box"][2] / 2) / w, (f["box"][1] + f["box"][3] / 2) / h) for f in await who_speaks(picture)]
     boxes = boxes or [[f[1] - .1, f[2] - .1, .2, .4] for f in seen]
+    people_known = {p.id: p.name for p in book.data.people}
+    diary.see(camera, len(boxes), [people_known[f[0]] for f in seen if f[0] in people_known], now)
     state.update(people=len(boxes), known=[f[0] for f in seen if f[0]], empty=0.0 if boxes else state["empty"] or now)
     for r in active:
         track = tracks.setdefault(r.id, (r, routines.Presence()))[1]
@@ -2651,6 +2737,8 @@ async def fire(r, where=""):
 async def tell(kind, text, routine=""):
     """Alerta no painel e, se escolhido, no celular pelo aplicativo do Home Assistant."""
     await plan_change(plans.alert, kind, text, routine)
+    if kind != "say":
+        diary.note("alert", text)
     if plans.data.phone and kind != "say":
         try:
             await request(f"{HA}/api/services/notify/{plans.data.phone}", {
@@ -2698,9 +2786,12 @@ async def poll(camera):
 
 
 async def routine_loop():
-    polls = set()
+    polls, saved = set(), time.time()
     while True:
         try:
+            if diary.dirty and not diary.broken and time.time() - saved > 20:
+                saved = time.time()
+                diary.save()
             await tick()
             now, own = time.time(), {c.id for c in all_cameras(cfg)}
             for camera in {c for r in plans.watching() if routines.in_window(r, now) for c in r.trigger.cameras or ip_cameras()} & own:
@@ -2780,6 +2871,60 @@ def cited_view(question):
         return None, None
     state = watch.get(found[0]) or {}
     return found[0], state["image"] if state.get("image") and time.time() - state["at"] < 10 else ""
+
+
+PAST = dict(dependencies=[Depends(admin)], tags=["memória"])
+
+
+class PastSettings(BaseModel):
+    days: Literal[0, 7, 30, 90]
+    keep_talks: bool
+
+
+class FactIn(BaseModel):
+    id: str = Field(default="", pattern=r"^(?:m-[a-f0-9]{12})?$")
+    text: str = Field(min_length=2, max_length=300)
+    person: str = Field(default="", max_length=60)
+
+
+@app.get("/memory", **PAST)
+async def past_state():
+    """Tela Memória. Quem tem a senha do painel vê tudo, inclusive as memórias pessoais."""
+    diary.expire()
+    d, names = diary.data, cameras_known()
+    return dict(
+        broken=diary.broken, days=d.days, keep_talks=d.keep_talks, talks=len(d.talks), facts=[f.model_dump() for f in sorted(d.facts, key=lambda f: -f.at)],
+        people=sorted({p.name for b in (book, voices) for p in b.data.people} | {f.person for f in d.facts if f.person}),
+        events=[dict(e.model_dump(), camera=names.get(e.camera, e.camera)) for e in sorted(d.events, key=lambda e: -e.at)[:100]],
+        spans=[dict(x.model_dump(), camera=names.get(x.camera, x.camera)) for x in sorted(d.spans, key=lambda x: -x.at)[:20]])
+
+
+@app.post("/memory/facts", **PAST)
+async def past_fact(f: FactIn):
+    diary.put(f.text, f.person, f.id)
+    if f.id:
+        memory.pop(("panel", "talk"), None)
+    return await past_state()
+
+
+@app.delete("/memory/facts/{fact_id}", **PAST)
+async def past_forget(fact_id: str):
+    diary.drop(fact_id)
+    memory.pop(("panel", "talk"), None)
+    return await past_state()
+
+
+@app.post("/memory/settings", **PAST)
+async def past_settings(c: PastSettings):
+    diary.settings(c.days, c.keep_talks)
+    return await past_state()
+
+
+@app.delete("/memory/{what}", **PAST)
+async def past_wipe(what: Literal["facts", "talks", "events"]):
+    diary.wipe(what)
+    memory.pop(("panel", "talk"), None)
+    return await past_state()
 
 
 @app.get("/routines", **PLAN)
@@ -2905,11 +3050,6 @@ async def probe_ollama():
     return f"{len(names)} modelos. Texto: {cfg.local}. Visão: {vision}."
 
 
-async def probe_domus():
-    d = await request(DOMUS + "/api/v1/health", timeout=5)
-    return "Backend: " + str(d.get("status", "respondeu"))[:40]
-
-
 async def probe_ha():
     if not cfg.ha_token:
         fail("Token do Home Assistant não configurado.")
@@ -2969,7 +3109,6 @@ async def diagnostics():
         layer("Ollama", "Abra o Ollama e confira OLLAMA_URL e o modelo escolhido em Assistente.", probe_ollama()),
         layer("Ponte de voz", "Ative a ponte em Assistente e cadastre um terminal.", probe_voice()),
         layer("Home Assistant", "Confira HA_URL e o token salvo em Automação.", probe_ha()),
-        layer("Backend DomusMind", "Opcional. Suba o backend original ou ignore esta linha.", probe_domus()),
         *(
             [layer("Site da Alexa", "Confira RELAY_URL e RELAY_TOKEN em studio/.env e o site no ar.", probe_relay())]
             if relay
@@ -3025,6 +3164,8 @@ async def main():
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
         clock.cancel()
+        if diary.dirty and not diary.broken:
+            diary.save()
         for s in servers:
             s.should_exit = True
         await asyncio.gather(*tasks)

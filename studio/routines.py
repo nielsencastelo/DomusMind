@@ -254,18 +254,19 @@ SCHEMA = {  # sem opção vazia em enum: o Gemini recusa o pedido inteiro
             "type": {"type": "string", "enum": ["alert", "say", "device"]}, "text": {"type": "string"},
             "device": {"type": "integer"}, "on": {"type": "boolean"}}, "required": ["type"]}},
     },
-    "required": ["intent", "target", "trigger", "actions"],
+    # Tudo obrigatório: campo opcional o modelo às vezes esquece, e "entre dez e seis" sumia em silêncio.
+    "required": ["intent", "target", "name", "trigger", "at", "days", "date", "cameras", "event", "who", "wait", "start", "end", "actions"],
 }
 ASK = (
     "Você transforma o que uma pessoa disse em uma rotina da casa. Responda só com o JSON. Agora são {now}.\n"
     "intent: create (algo que deve acontecer depois, em um horário, todo dia, ou quando alguém sair ou aparecer na câmera; inclui lembretes e “apaga a luz às 22h”), "
-    "edit (mudar uma rotina salva ou o rascunho), delete, pause, resume, list (perguntou quais existem) ou none (pedido para agora, pergunta, conversa).\n"
+    "edit (mudar uma rotina salva ou o rascunho), delete (“apaga essa rotina”), pause, resume, list (perguntou quais existem) ou none (pedido para agora, pergunta, conversa, ou fato para guardar, como “lembra que o lixo passa na terça”; lembrete é “me lembra de…”).\n"
     "target: número da rotina salva a que se refere, ou 0.\n"
     "name: nome curto para a rotina.\n"
     "trigger: time ou camera. at: hora HH:MM em 24 h. days: 0 segunda a 6 domingo; vazio é todo dia. date: AAAA-MM-DD se for uma vez só, como “hoje às 22h”, "
     "“amanhã” ou “daqui a 10 minutos”; vazio se repete. Pedido com hora e sem dizer que repete é uma vez só, na próxima ocorrência.\n"
     "event: leaves (sair, sumir, levantar e ir embora) ou appears (chegar, entrar, aparecer). who: a pessoa com as palavras ditas, como “meu pai”, “Ana”, “eu”; "
-    "“alguém” se for qualquer pessoa. wait: segundos sem ver antes de avisar, se ela disser. start e end: HH:MM, se só valer em um período, como “à noite” (18:00 a 06:00).\n"
+    "“alguém” se for qualquer pessoa. wait: segundos sem ver antes de avisar, se ela disser. start e end: HH:MM, se só valer em um período: “à noite” é 18:00 a 06:00, “entre dez da noite e seis da manhã” é 22:00 a 06:00. Nunca deixe de fora o período que ela disse.\n"
     "cameras: nomes das câmeras ou cômodos, só se ela disser quais; vazio é todas.\n"
     "actions: alert (avisar, alertar ou chamar quem falou), say (falar uma frase em voz alta: preencha text) ou device (ligar ou desligar: device é o número do aparelho, on true para ligar). "
     "Lembrete é say com o texto do lembrete. Não invente ações que ela não pediu.\n"

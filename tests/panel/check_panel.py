@@ -1,4 +1,6 @@
-"""T09: painel no Chrome com webcam simulada, desktop e celular. Uso: check_panel.py <pasta das telas> [desktop|celular]
+"""T09: painel no Chrome com webcam simulada, desktop e celular. Uso: check_panel.py <pasta das telas> [desktop|celular] [telas|rotinas|pessoas]
+
+Sem o último argumento, roda tudo; separadas, as partes podem rodar ao mesmo tempo.
 
 Requer playwright e o Google Chrome instalado. O Studio roda aqui com câmeras sintéticas e Ollama simulado.
 """
@@ -63,6 +65,7 @@ for _ in range(150):
 else:
     raise RuntimeError("Studio de teste não iniciou")
 failed = []
+PARTS = sys.argv[3:] or ["telas", "rotinas", "pessoas"]
 
 # Microfone falso: 1 s de som em "sílabas" e silêncio, em laço. Um tom contínuo seria apagado pelo redutor de ruído. A voz devolvida pelo Gemini falso é um som curto.
 folder = tempfile.TemporaryDirectory()
@@ -369,6 +372,41 @@ def check_routines(page, name):
     page.click("#earsOpen")
 
 
+def check_memory(page, name):
+    """Memória: criar, editar, apagar, retenção e conversas, com texto da pessoa mostrado sem virar HTML."""
+    page.click("[data-go=memory]")
+    page.click("#memoryPanel button:has-text('Nova memória')")
+    page.fill("#memoryPanel form input", "Gosta da <b>luz</b> fraca")
+    page.click("#memoryPanel form button:has-text('Salvar memória')")
+    wait(page, "memoryPanel.innerText.includes('Gosta da <b>luz</b> fraca')")
+    page.click("#memoryPanel button:has-text('Editar')")
+    page.fill("#memoryPanel form input", "Gosta da luz bem fraca à noite")
+    page.click("#memoryPanel form button:has-text('Salvar memória')")
+    wait(page, "memoryPanel.innerText.includes('bem fraca')")
+    check(len(s.diary.data.facts) == 1, f"{name}: memória criada e editada na tela")
+    for i in range(3):
+        s.diary.see("webcam", 1, ["Ana"], time.time() - 200 + i * 20)
+    page.click("[data-go=memory]")
+    wait(page, "memoryPanel.innerText.includes('1 pessoa')")
+    page.click("#keepTalks")
+    for _ in range(50):
+        if s.diary.data.keep_talks:
+            break
+        page.wait_for_timeout(100)
+    check(s.diary.data.keep_talks, f"{name}: guardar conversas só depois de marcar")
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(out / f"{name}-memoria.png"), full_page=True)
+    page.click("#memoryPanel button:has-text('Apagar todas as memórias')")
+    wait(page, "memoryPanel.innerText.includes('Nenhuma memória ainda')")
+    page.click("#memoryPanel button:has-text('Apagar acontecimentos')")
+    wait(page, "memoryPanel.innerText.includes('Nada registrado')")
+    page.click("#keepTalks")
+    for _ in range(50):
+        if not s.diary.data.keep_talks:
+            break
+        page.wait_for_timeout(100)
+
+
 def check_voices(page, name, talk):
     def record(n):
         page.click("#voiceRecord")
@@ -429,7 +467,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream=device-count=2", "--use-fake-ui-for-media-stream", "--mute-audio",
                                                        f"--use-file-for-fake-audio-capture={mic}"])
     for name, size in (("desktop", (1280, 900)), ("celular", (390, 844))):
-        if sys.argv[2:] and name not in sys.argv[2:]:
+        if sys.argv[2:3] and name != sys.argv[2]:
             continue
         ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera", "microphone"], locale="pt-BR")
         # Nada de som nos alto-falantes de quem está testando: a voz do sistema vira registro em `said`.
@@ -515,14 +553,14 @@ with sync_playwright() as p:
         page.click("#stop")
         s.cfg = before
         page.evaluate("async () => apply(await api('/settings'))")
-        for view in ("desk", "terminals", "assistant", "vision", "routines", "automation", "diagnostics", "help"):
+        for view in ("desk", "terminals", "assistant", "vision", "routines", "memory", "automation", "diagnostics", "help"):
             page.click(f"[data-go={view}]")
             if view == "vision":
                 page.click("#compareLocal")
                 wait(page, "document.querySelector('#compareResult').innerText.includes('caixa')")
             if view == "diagnostics":
                 page.click("#diagRun")
-                wait(page, "document.querySelector('#layers').children.length === 4")
+                wait(page, "document.querySelector('#layers').children.length === 3")
             if view == "help":
                 wait(page, "document.querySelector('#setupSteps').children.length === 5")
             wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
@@ -540,7 +578,7 @@ with sync_playwright() as p:
             page.locator("[data-view=assistant] .save button").click()
             wait(page, "document.querySelector('#toast').innerText.includes('salva')")
             check(s.cfg.strict_local and len(s.cfg.terminals) == 3 and s.cfg.password == "p", "salvar mantém cadastros e senha")
-        for language, word in (("en-US", "Automation"), ("es-ES", "Automatización"), ("pt-BR", "Automação")):
+        for language, word in () if "telas" not in PARTS else (("en-US", "Automation"), ("es-ES", "Automatización"), ("pt-BR", "Automação")):
             page.select_option("#lang", language)
             wait(page, f"document.querySelector('[data-go=automation]').innerText === '{word}'")
             for _ in range(50):
@@ -549,7 +587,7 @@ with sync_playwright() as p:
                 page.wait_for_timeout(100)
             check(s.cfg.language == language, f"{name}: {language} vale também para a resposta")
             left = []
-            for view in ("desk", "terminals", "assistant", "vision", "routines", "automation", "diagnostics", "help"):
+            for view in ("desk", "terminals", "assistant", "vision", "routines", "memory", "automation", "diagnostics", "help"):
                 page.click(f"[data-go={view}]")
                 if view == "diagnostics":
                     page.click("#diagRun")
@@ -562,12 +600,15 @@ with sync_playwright() as p:
                     left.append(f"{view}: rolagem {wide}px")
                 page.screenshot(path=str(out / f"{name}-{view}-{language}.png"), full_page=True)
             check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
-        check_routines(page, name)
-        check_faces(page, name)
-        check_meet(page, name, dictation)
-        check_local(page, name)
-        check_output(page, name)
-        check_voices(page, name, dictation)
+        if "rotinas" in PARTS:
+            check_routines(page, name)
+            check_memory(page, name)
+        if "pessoas" in PARTS:
+            check_faces(page, name)
+            check_meet(page, name, dictation)
+            check_local(page, name)
+            check_output(page, name)
+            check_voices(page, name, dictation)
         errors = [e for e in errors if "403" not in e]  # o navegador registra a recusa do token errado
         check(not errors, f"{name}: sem erro no console {errors[:3]}")
         page.click("#exit")

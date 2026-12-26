@@ -23,7 +23,7 @@
       </div>
       <div id="tools" hidden>
         <nav aria-label="Seções">
-          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="routines">Rotinas</button><button data-go="diagnostics">Diagnóstico</button><button data-go="help">Ajuda</button>
+          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="routines">Rotinas</button><button data-go="memory">Memória</button><button data-go="diagnostics">Diagnóstico</button><button data-go="help">Ajuda</button>
         </nav>
         <button id="exit">Sair</button>
       </div>
@@ -148,8 +148,6 @@
           <select id="mode" aria-label="Modo">
             <option value="text">Pergunta geral</option>
             <option value="image">Pergunta sobre o quadro exibido</option>
-            <option value="query">DomusMind · somente consulta</option>
-            <option value="core">DomusMind · agentes e ações</option>
           </select>
           <form id="ask">
             <textarea
@@ -421,6 +419,12 @@
       <p>Peça falando na Central: “fica de olho na câmera e, se meu pai sair, me chama” ou “apaga a luz todo dia às 22h”. Aqui você vê, testa e edita.</p>
       <div id="routinePanel"></div>
     </main>
+    <main class="screen" data-view="memory" hidden>
+      <div class="eyebrow">MEMÓRIA</div>
+      <h1>O que o Domus lembra</h1>
+      <p>Peça falando na Central: “lembra que eu gosto da luz fraca à noite”, “esquece isso” ou “o que aconteceu ontem?”. Fica cifrado neste computador.</p>
+      <div id="memoryPanel"></div>
+    </main>
     <main class="screen" data-view="diagnostics" hidden>
       <div class="line"><div><div class="eyebrow">DIAGNÓSTICO</div><h1>Saúde por camada</h1></div>
       <div class="buttons"><button id="diagRun" class="accent">Verificar agora</button><button id="diagExport">Exportar relatório</button></div></div>
@@ -436,5 +440,6 @@
     <script src="/assets/meet.js"></script>
     <script src="/assets/house.js"></script>
     <script src="/assets/routines.js"></script>
+    <script src="/assets/memory.js"></script>
   </body>
 </html>

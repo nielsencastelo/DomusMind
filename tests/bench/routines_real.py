@@ -1,6 +1,6 @@
 """Rotinas pedidas ao Gemini de verdade, com casa e câmeras simuladas. Nada real é acionado.
 
-Uso: GEMINI_API_KEY=... python tests/bench/routines_real.py    (ambiente do Studio; usa a cota da chave)
+Uso: GEMINI_API_KEY=... python tests/bench/routines_real.py [repetições] [conversas]    (ambiente do Studio; usa a cota da chave)
 """
 
 import os
@@ -58,7 +58,8 @@ def talk(name):
 
 
 if __name__ == "__main__":
+    chosen = [n for n in TALKS if not sys.argv[2:] or n in sys.argv[2:]] * int((sys.argv[1:] or [1])[0])
     with ProcessPoolExecutor(3) as pool:
-        results = list(pool.map(talk, TALKS))
+        results = list(pool.map(talk, chosen))
     print("\n".join(text for _, text in results))
     print(f"\nrotinas: {sum(ok for ok, _ in results)} de {len(results)} conversas certas")

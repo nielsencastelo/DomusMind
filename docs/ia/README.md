@@ -13,8 +13,6 @@
 | 🚶 **YOLOX-S** | Vê se há pessoas na câmera, para as [rotinas](../rotinas/README.md) | seu computador | ✅ |
 | 🔊 **CAM++** | Percebe quem está falando | seu computador | ✅ |
 
-Na **Platform**: agentes com LangGraph, detecção com YOLO, faster-whisper, voz XTTS v2, e Ollama, Gemini, OpenAI ou Claude por agente.
-
 ## Tudo neste computador
 
 Em **Assistente → Onde o Domus pensa → Tudo neste computador, sem internet**.
@@ -57,6 +55,5 @@ Repetir: `tests/bench/chat_real.py`. O maior ganho do Gemini está em **ver**; a
 | YuNet, SFace, CAM++ | MIT, Apache-2.0, Apache-2.0 | [rostos](../rostos/decisoes.md), [vozes](../vozes/decisoes.md) |
 | YOLOX-S | Apache-2.0 | [rotinas](../rotinas/decisoes.md) |
 | Qwen, Gemma e outros do Ollama | cada um tem a sua | Confira na página do modelo |
-| XTTS v2 e YOLO, na Platform | termos próprios | Podem restringir uso comercial |
 
 Os arquivos baixados têm SHA-256 fixado em `studio/local_voice.py`, `faces.py`, `speakers.py` e `people.py`.

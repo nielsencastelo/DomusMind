@@ -13,19 +13,12 @@ DomusMind brings local AI, cameras and Home Assistant together on your computer.
 
 </div>
 
-> **“What happened in the yard in the last two hours?”**<br>
-> A cat appeared at 1:15 pm. The camera records cover only part of those two hours, so there may have been other events.
+> **“Remember that I like dim light at night.”** … a week later, **“How do I like the office light?”**<br>
+> Domus remembers what you tell it, what the cameras saw and what it did at home. The memory stays encrypted on your computer.
 
-![Simulated timeline from noon to 2 pm. Coverage runs from 1 to 1:30 pm, with a cat detected at 1:15 pm.](docs/assets/yard-timeline.svg)
-
-That’s a [reproducible Platform demo](docs/implementacao/testes.md) with two simulated homes. Open the evidence to see the time, camera and source. The second home’s event stays out of the answer. With your own setup, [Frigate](docs/eventos/README.md) supplies the detections.
-
-| Start with | What you can do | What you need |
-| --- | --- | --- |
-| **[Studio 1.1](#quick-start)** | Get a personal greeting, ask about a snapshot, talk to Domus or control approved lights and plugs. | Docker and a local model or Gemini. Try the built-in scene without a camera. |
-| **[Platform 2.0.5](#platform)** | Search past events, manage personal memory and review automation suggestions. | The separate application stack, an account and a source for the features you enable. |
-
-The two applications run independently. **Studio is the easiest place to start.**
+| What you can do | What you need |
+| --- | --- |
+| Get a personal greeting, ask about a snapshot, talk to Domus, create routines, ask about the past or control approved lights and plugs. | Docker or WSL, and a local model or Gemini. Try the built-in scene without a camera. |
 
 ## Quick start
 
@@ -96,6 +89,7 @@ Open **Home → Domus, it's me! → Face and voice records**. Each person can en
 | **Home Assistant Assist** | Can run locally with local speech recognition, synthesis and model configuration. | [Connect the conversation agent](docs/voice-1.1/INSTALACAO_HA.md) |
 | **Studio hands-free conversation** | With Gemini, audio goes to Google. In [local mode](docs/ia/README.md), Whisper and Kokoro keep it on your computer. Camera input is optional. | [Set up voice in the panel](docs/studio/conversa.md) |
 | **Studio routines** | Say “keep an eye on the camera and call me if someone leaves”. It combines several cameras, acts on a schedule and can be edited. People are detected on your computer. Not a safety device; not yet tested with real cameras. | [Routines](docs/rotinas/README.md) |
+| **Studio memory** | Say “remember that I like dim light” or ask “what happened yesterday?”. Memories and home events stay encrypted on your computer; with Gemini, the relevant ones go with your question. | [Memory](docs/lembrar/README.md) |
 | **Amazon Echo** | The custom Alexa skill uses Amazon’s cloud and requires internet access. The model can run at home. | [Hosted relay](docs/alexa/README.md) or [AWS Lambda](docs/voice-1.1/ALEXA.md) |
 
 The included Alexa skill speaks Brazilian Portuguese. After setup, say **“Alexa, abrir Central Domus.”** The skill runs alongside existing Alexa routines. Open **Help** in Studio for supported phrases and setup checks.
@@ -125,7 +119,6 @@ After [configuring Gemini](docs/studio/conversa.md), choose **Home → Talk by v
 > **No internet? No problem.** Open **Assistant → Where Domus thinks → Everything on this computer**. Studio blocks its own internet requests, and your Gemini settings come
 > back when you switch off local mode. Install the local ears and voice once with `RODAR-WSL.ps1 -Local`, `INICIAR.bat -Local` or `bash iniciar.sh --local`.
 
-Platform adds its own crew: **LangGraph** agents, **YOLO** detection, **faster-whisper**, **XTTS v2** and a choice of Ollama, Gemini, OpenAI or Claude per agent.
 [See every model, licence and measured result](docs/ia/README.md).
 
 ## AI models in Studio
@@ -156,42 +149,6 @@ With the hosted relay, the agent at home initiates the HTTPS connection. The rel
 - **Local inference** — Ollama handles text and vision. Studio’s strict local mode blocks its own outbound internet requests. Gemini image sharing requires separate permission.
 - **Device access** — Assign cameras and permissions to each voice terminal. Revoke a terminal without changing the others.
 
-## Platform
-
-Use the full stack when you want the assistant to work with records collected over time. Each person signs in to their own account.
-
-| Try this | What happens |
-| --- | --- |
-| [**“What happened in the yard?”**](docs/eventos/README.md) | The history service looks up authorized Frigate events, shows local times and flags gaps in coverage. |
-| [**“Remember that I prefer the office lights dim.”**](docs/memoria/README.md) | Review, correct or erase personal facts. Shared terminals cannot retrieve personal memories. |
-| [**Review a rule for outdoor lights at dawn or dusk.**](docs/sugestoes/README.md) | Inspect the affected devices, simulate the rule, then approve or reject it. Approval lets you export a proposal. It never installs or runs it. |
-| [**Preview an alert.**](docs/sugestoes/README.md) | Choose whether to receive alerts and configure quiet hours before enabling them. A local model can summarize unread alerts. |
-
-<details>
-<summary><strong>Run Platform with Docker Compose</strong></summary>
-
-> [!WARNING]
-> Platform publishes network ports and login is **off by default**. Use a trusted, isolated network for setup. History, personal memory, suggestions and alerts require an account even when general login is off.
-
-The current Compose file requests a GPU. Review [operations and rollback](docs/implementacao/operacao.md) before starting. The latest Platform features have been tested with a temporary PostgreSQL database and Chrome. The full updated Docker deployment still awaits validation.
-
-1. From the repository root, copy [`.env.example`](.env.example) to `.env`. Set strong `DB_PASSWORD` and `REDIS_PASSWORD` values and update `DATABASE_URL` and `REDIS_URL` to match. Configure the model provider you want to use.
-2. Start the stack and create an administrator. Replace `YOUR_NAME` with the account name.
-
-   ```bash
-   docker compose up -d --build
-   docker compose exec backend python -m app.accounts criar YOUR_NAME --admin
-   ```
-
-3. Set `AUTH_REQUIRED=true` in the root `.env`, configure allowed origins as described in the [access guide](docs/acesso/README.md), then run `docker compose up -d --build backend frontend`.
-4. Open the [console](http://localhost:3000), [API docs](http://localhost:8000/docs) or [health endpoint](http://localhost:8000/api/v1/health).
-
-The stack uses Next.js, React, FastAPI, LangGraph, PostgreSQL with pgvector, Redis and Celery. [Explore the architecture](docs/ARCHITECTURE.md).
-
-Stop it with `docker compose down`. Adding `-v` deletes persisted databases and Home Assistant configuration.
-
-</details>
-
 ## Benchmarks
 
 ![Local Qwen 3.5 4B median and 95th percentile response times. Text 266 and 391 ms. Vision 578 and 797 ms.](docs/assets/ollama-latency.svg)
@@ -203,7 +160,6 @@ These are [recorded Studio bridge measurements](docs/voice-1.1/VALIDACAO.md#medi
 | Tested | What the tests covered |
 | --- | --- |
 | **Studio** | Docker image, synthetic scenes, upgrades and rollback. One physical USB webcam was tried with four local models. |
-| **Platform** | Chrome at 390 and 1280 pixels, temporary PostgreSQL, two simulated homes and simulated Frigate and Home Assistant data. |
 | **Voice** | Home Assistant Core without audio. The relay was exercised with a simulated Alexa and a real local model. |
 | **Face recognition** | Real models on a public dataset and a simulated enrollment flow in the browser. |
 | **Speaker recognition** | Real model on public Portuguese speech and a simulated enrollment flow in the browser. |
@@ -222,7 +178,7 @@ After preparing the [WSL environments](docs/voice-1.1/VALIDACAO.md), run the sui
 bash tests/run_wsl.sh
 ```
 
-For a run with external networking blocked, use `bash tests/isolated_wsl.sh`. See the [browser test instructions](docs/implementacao/testes.md) for synthetic fixtures and the history demo.
+For a run with external networking blocked, use `bash tests/isolated_wsl.sh`. See the [browser test instructions](docs/implementacao/testes.md).
 
 ## Repository layout
 
@@ -230,7 +186,6 @@ For a run with external networking blocked, use `bash tests/isolated_wsl.sh`. Se
 studio/               Panel, voice bridge, relay agent and Alexa skill files
 kinghost/             Django relay for web hosting
 custom_components/    Home Assistant conversation agent
-backend/  frontend/   Full platform: FastAPI and Next.js
 tests/                Integration, panel, relay and upgrade tests
 docs/                 Guides, invariants and design decisions
 ```
@@ -245,7 +200,6 @@ docs/                 Guides, invariants and design decisions
 | [Home Assistant setup](docs/casa/README.md) | Guided setup, network discovery and supported installation modes |
 | [docs/README.md](docs/README.md) | Documentation index |
 | [docs/rostos](docs/rostos/README.md), [docs/vozes](docs/vozes/README.md) | Face and speaker recognition |
-| [docs/memoria](docs/memoria/README.md), [docs/sugestoes](docs/sugestoes/README.md), [docs/eventos](docs/eventos/README.md) | Memory, suggestions and alerts, event history |
 | [CONTRATO_V2.md](docs/voice-1.1/CONTRATO_V2.md) | Voice bridge API |
 | [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md) | Returning to 1.0 |
 | [REUSO.md](docs/voice-1.1/REUSO.md) | Third-party reuse and licenses |
