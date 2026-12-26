@@ -183,11 +183,10 @@ def check_meet(page, name, dictation):
     page.click("#faceSave")
     wait(page, "!desk.hidden && meetSteps.textContent.includes('Cadastrados: Ana') && !meetNow.disabled")
     before = len(net.calls)
-    page.evaluate("""() => { window.said = []; const real = speechSynthesis.speak.bind(speechSynthesis);
-      speechSynthesis.speak = (x) => { said.push(x.text); real(x); }; }""")
     page.click("#meetNow")
     wait(page, "/^(Bom dia|Boa tarde|Boa noite), Ana!$/.test(meetStatus.textContent) && meetNow.textContent === 'Me reconheça agora'", 20)
     check(len(net.calls) == before, f"{name}: saudação pelo rosto, com o nome, sem sair do computador")
+    check(page.evaluate("said.length === 1 && said[0][0].endsWith('Ana!') && said[0][1] === 'Microsoft Maria'"), f"{name}: saudação falada uma vez, com a voz feminina deste computador")
     page.screenshot(path=str(out / f"{name}-saudacao.png"), full_page=True)
     engine.queue = [[] for _ in range(9)]
     page.click("#meetNow")
@@ -195,6 +194,13 @@ def check_meet(page, name, dictation):
     check(True, f"{name}: sem rosto, não inventa nome")
     engine.queue = [[face(vec(ANA))] for _ in range(9)]
     page.check("#meetAuto")
+    page.reload()
+    page.fill("#token", s.ADMIN)
+    page.click("#auth button")
+    wait(page, "!meetBox.hidden && meetAuto.checked")
+    page.wait_for_timeout(800)
+    check(page.evaluate("!meetStatus.textContent && !said.length"), f"{name}: recarregar a página não repete a saudação")
+    page.evaluate("localStorage.removeItem('domus_met')")
     page.reload()
     page.fill("#token", s.ADMIN)
     page.click("#auth button")
@@ -311,10 +317,16 @@ def check_voices(page, name, talk):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+    browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--mute-audio",
                                                        f"--use-file-for-fake-audio-capture={mic}"])
     for name, size in (("desktop", (1280, 900)), ("celular", (390, 844))):
         ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), permissions=["camera", "microphone"], locale="pt-BR")
+        # Nada de som nos alto-falantes de quem está testando: a voz do sistema vira registro em `said`.
+        ctx.add_init_script("""window.said = [];
+          speechSynthesis.getVoices = () => [["Microsoft Daniel", "pt-BR", true], ["Google português do Brasil", "pt-BR", false], ["Microsoft Maria", "pt-BR", true], ["Microsoft Zira", "en-US", true]]
+            .map(([name, lang, localService]) => ({name, lang, localService}));
+          Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", {get() { return this.chosen; }, set(v) { this.chosen = v; }});
+          speechSynthesis.speak = (x) => { said.push([x.text, x.voice?.name]); setTimeout(() => x.onend?.(), 50); };""")
         page, errors = ctx.new_page(), []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))

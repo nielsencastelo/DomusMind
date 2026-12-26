@@ -1,5 +1,20 @@
 # Decisões
 
+## 26/12/2026 · Saudação na Central
+
+Origem: pedido do usuário para cadastrar rosto e voz logo no início e ser cumprimentado pelo nome.
+
+| Decisão | Por quê |
+|---|---|
+| Quadro "Domus, sou eu!" na Central, em `web/meet.js` | O cadastro ficava escondido em Visão e Assistente |
+| Tenta o rosto; se não reconhecer, a voz | O rosto não pede que a pessoa fale |
+| Ao abrir o painel, só com a caixa marcada, e no máximo a cada 30 minutos | Webcam sem pedido invade; repetir a cada recarga incomoda |
+| O nome é falado pela voz do computador, salvo autorização do cadastro | A voz do Gemini receberia o nome |
+| Voz feminina preferida (`ui.js:pickVoice`) | Pedido do usuário; o Windows listava a masculina primeiro |
+| Os testes do painel não usam os alto-falantes | A saudação de teste foi ouvida como se fosse real |
+
+🟢 `check_panel.py`. 🔴 Falta testar com pessoas. Sem nenhum clique na página, o navegador bloqueia a fala e a saudação aparece só escrita.
+
 ## 26/12/2026 · Saída de som e execução no WSL
 
 - **Saída de som** no painel, por `AudioContext.setSinkId`: o Windows pode ter uma saída padrão e outra de comunicações. 🟢 `check_panel.py`. 🔴 Não foi ouvido em aparelho físico.

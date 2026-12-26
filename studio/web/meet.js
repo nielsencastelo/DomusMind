@@ -62,6 +62,7 @@ const meetPanel = (() => {
   async function greet(names, source, how) {
     const text = hello(names);
     status(text);
+    localStorage.setItem("domus_met", Date.now());
     bubble("Domus · " + t(how), text);
     // Sem nenhum clique na página, o navegador não deixa falar: a saudação fica escrita.
     if (navigator.userActivation?.hasBeenActive !== false) await speak(text, source.cloud_name);
@@ -133,7 +134,9 @@ const meetPanel = (() => {
     refresh, stop,
     async open() {
       await refresh();
-      if ($("Auto").checked && (usable(faces) || usable(voices))) await meet();
+      // Recarregar a página não repete a saudação: no máximo uma automática a cada meia hora. Guarda só a hora, nunca o nome.
+      const last = Number(localStorage.getItem("domus_met")) || 0;
+      if ($("Auto").checked && Date.now() - last > 30 * 60000 && (usable(faces) || usable(voices))) await meet();
     },
     // Começo da conversa por voz: o cumprimento usa a webcam que a pessoa já ligou.
     async opening(on) {

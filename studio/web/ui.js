@@ -610,16 +610,21 @@ async function record(alive, patience, limit = 25000) {
   if (!spoke || !alive()) return "";
   return wav16(new Blob(parts, { type: rec.mimeType }), Math.max(0, (spoke - began) / 1000 - 0.5));
 }
+// Voz feminina do idioma. As deste computador vêm antes; com localOnly, só elas. Nenhuma feminina: a primeira que servir.
+const FEMALE = /maria|francisca|thalita|helo[ií]sa|raquel|zira|aria|jenny|hazel|susan|samantha|luciana|helena|laura|sabina|elvira|dalia|m[oó]nica|paulina|female|feminina/i;
+function pickVoice(lang, localOnly) {
+  const fits = speechSynthesis.getVoices().filter((v) => v.lang.slice(0, 2) === lang.slice(0, 2) && (v.localService || !localOnly)),
+    rank = (v) => (FEMALE.test(v.name) ? 4 : 0) + (v.localService ? 2 : 0) + (v.lang.replace("_", "-") === lang ? 1 : 0);
+  return fits.sort((a, b) => rank(b) - rank(a))[0];
+}
 function browserVoice(text, localOnly = false) {
   return new Promise((done) => {
     if (!window.speechSynthesis) return done();
     const s = new SpeechSynthesisUtterance(text);
     s.lang = config.language || "pt-BR";
-    if (localOnly) {
-      const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.slice(0, 2) === s.lang.slice(0, 2));
-      if (!voice) return done();
-      s.voice = voice;
-    }
+    const voice = pickVoice(s.lang, localOnly);
+    if (voice) s.voice = voice;
+    else if (localOnly) return done();
     s.onend = s.onerror = hush = done;
     speechSynthesis.cancel();
     speechSynthesis.speak(s);
