@@ -130,6 +130,7 @@
           </div>
           <div id="talkBox">
             <button id="talkGo" class="accent">Conversar por voz</button>
+            <button id="talkHush" title="Tecla Esc" hidden>Parar de falar</button>
             <span id="talkState" role="status">Fale com o Domus sem usar o teclado.</span>
             <meter id="talkLevel" min="0" max="1" value="0" hidden aria-label="Volume do microfone"></meter>
             <select id="mics" hidden aria-label="Escolha o microfone"></select>
@@ -137,7 +138,7 @@
             <button type="button" id="outputTest">Testar som</button>
             <button type="button" id="earsOpen">Microfones da casa</button>
             <div id="ears" class="full" hidden></div>
-            <label class="check"><input id="talkSee" type="checkbox" checked />Mostrar a webcam ao Domus na conversa</label>
+            <label class="check"><input id="talkSee" type="checkbox" checked />Mostrar a câmera ativa ao Domus na conversa</label>
           </div>
           <div id="feed" aria-live="polite"></div>
           <div class="buttons">
@@ -247,9 +248,11 @@
       <div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div>
       <section id="voices" aria-labelledby="voiceTitle">
         <h2 tabindex="-1" id="voiceTitle">Vozes</h2>
-        <p>Experimental. O Domus reconhece quem fala para tratar pelo nome. Pode errar, e uma gravação engana: nunca libera acesso nem ação. O Studio guarda só assinaturas cifradas neste computador.</p>
+        <p>Experimental. O Domus reconhece quem fala para tratar pelo nome. Pode errar, e uma gravação engana: serve para recusar estranhos, não para proteger a casa. O Studio guarda só assinaturas cifradas neste computador.</p>
         <div id="voiceSettings" hidden>
           <label class="check"><input type="checkbox" id="voiceOn" />Reconhecer vozes localmente</label>
+          <label class="check"><input type="checkbox" id="voiceGuard" />Obedecer só às vozes cadastradas</label>
+          <p class="meta">Quem não for reconhecido conversa, mas não liga aparelhos, não vê câmeras, não pesquisa nem mexe em rotinas e memórias. O que é digitado no painel continua valendo. Uma gravação da sua voz pode enganar.</p>
           <label class="check"><input type="checkbox" id="voiceCloud" />Permitir enviar ao Google o nome reconhecido pela voz</label>
           <p>A conversa por voz continua enviando o áudio ao Google para transcrever. Esta tela não envia nada.</p>
           <div id="voiceList"></div>
@@ -432,6 +435,7 @@
       <section aria-labelledby="usageTitle"><h2 id="usageTitle">Uso do Gemini</h2><p>Só o que passou por este painel. São números, sem perguntas nem respostas. O preço depende da sua chave e do modelo.</p><div id="usage" class="scroll"></div></section>
       <section><h2>Últimos pedidos</h2><p id="latency"></p><div id="events" class="scroll"></div></section>
     </main>
+    <div id="talkBar" role="region" aria-label="Conversa por voz" hidden><span id="talkBarState"></span><button type="button" id="talkBarHush" hidden>Parar de falar</button><button type="button" id="talkBarBack">Voltar à conversa</button><button type="button" id="talkBarEnd" class="danger">Encerrar conversa</button></div>
     <div id="toast" hidden role="alert"></div>
     <script src="/assets/i18n.js"></script>
     <script src="/assets/ui.js"></script>

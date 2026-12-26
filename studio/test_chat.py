@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
@@ -9,6 +10,7 @@ from testkit import Net, config, reset, s
 
 import chat
 from models import Entity
+from test_speakers import wav
 
 H = {"Authorization": "Bearer " + s.ADMIN}
 LUZ = dict(entity_id="switch.s_1", name="Luz do escritório", room="Escritório", actions=True)
@@ -144,6 +146,54 @@ class Chat(unittest.TestCase):
         for text in ("isto não é json", '{"action": "explodir", "devices": [1]}', '{"action": "on", "devices": "1"}', "[]", ""):
             self.assertIsNone(chat.plan(text, "clareia", [Entity(**LUZ)]), text)
         self.assertEqual(self.ask("Por que o céu é azul?"), "Resposta.")
+
+    def hears(self, text, **k):
+        self.text = text
+        self.net.calls.clear()
+        return self.ui.post("/listen", json=dict(audio=wav(), **k)).json()
+
+    def test_transcription_knows_the_house_and_ignores_its_own_list(self):
+        self.set([LUZ, CANAL], speech="gemini", cameras=[dict(id="frente", name="Hikvision", room="Portaria", kind="synthetic")])
+        self.assertEqual(self.hears("Abre a Hikvision.")["text"], "Abre a Hikvision.")
+        sent = json.dumps(self.net.calls[-1][2], ensure_ascii=False)
+        for name in ("Hikvision", "Portaria", "Webcam", "Luz do escritório"):
+            self.assertIn(name, sent)
+        # Visto em uso real: com ruído, o modelo devolvia a lista de nomes como se fosse a fala.
+        self.assertEqual(self.hears("Domus, Luz do escritório, Canal2, Hikvision")["text"], "")
+        self.assertEqual(self.hears("Luz do escritório")["text"], "Luz do escritório")
+
+    def test_talking_over_stops_but_echo_does_not(self):
+        self.set([LUZ], speech="gemini")
+        over = "Uma rotina saudável inclui caminhada leve, boa comida e, para dormir, horário certo. Apague a luz do escritório ao deitar."
+        for text in ("Para.", "Domus, para de falar.", "Chega, Domus!", "Pode parar", "Tá, já entendi", "Stop talking, please", "Silencio"):
+            self.assertTrue(self.hears(text, over=over).get("stop"), text)
+            self.assertNotIn("stop", self.hears(text), text)
+        for text in ("Apague a luz do escritório", "rotina saudável inclui uma caminhada leve", "comida"):  # a própria voz dele não vira ordem
+            self.assertEqual(self.hears(text, over=over)["text"], "", text)
+        for text in ("E quantas horas de sono?", "Para que serve a caminhada?", "Liga a luz da sala"):
+            d = self.hears(text, over=over)
+            self.assertEqual((d["text"], d.get("stop")), (text, None))
+        self.assertIn("caminhada leve", json.dumps(self.net.calls[-1][2], ensure_ascii=False))
+
+    def test_knows_which_cameras_it_has(self):
+        self.set([LUZ], cameras=[dict(id="frente", name="Hikvision", kind="synthetic")])
+        self.ask("Quais câmeras você tem acesso?")
+        said = self.sent(False)
+        self.assertIn("a webcam deste painel, Hikvision", json.dumps(said, ensure_ascii=False))
+        self.assertNotIn("inline_data", json.dumps(said))
+        for q in ("O que você vê na Hikvision?", "Acessar a minha câmera IP"):
+            self.ask(q)
+            self.assertIn("inline_data", json.dumps(self.sent(False)), q)
+        live = s.synthetic()
+        with patch.object(s, "camera", side_effect=AssertionError("já veio a imagem ao vivo")):
+            for q in ("O que você está vendo?", "O que você vê na Hikvision?"):
+                self.ask(q, image=live, view="frente")
+                self.assertIn("A imagem é de agora, da câmera Hikvision", json.dumps(self.sent(False), ensure_ascii=False))
+        with patch.object(s, "camera", side_effect=s.HTTPException(502, "Sem imagem.")):
+            self.ask("O que você vê na Hikvision?")
+        said = json.dumps(self.sent(False), ensure_ascii=False)
+        self.assertIn("não respondeu agora", said)
+        self.assertNotIn("inline_data", said)
 
 
 if __name__ == "__main__":

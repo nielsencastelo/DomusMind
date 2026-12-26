@@ -74,7 +74,8 @@ class LocalMode(unittest.TestCase):
     def test_nothing_leaves_and_everything_answers(self):
         self.mode(True)
         self.assertEqual(self.ui.post("/listen", json=dict(audio=wav())).json(), dict(text="Que horas são?", language="pt-BR"))
-        self.assertEqual(self.voice.heard, [["Luz", "Escritório"]])
+        self.assertEqual(self.voice.heard[0][:2], ["Luz", "Escritório"])
+        self.assertIn("Webcam", self.voice.heard[0])  # as câmeras também ajudam a grafia
         r = self.ui.post("/speak", json=dict(text="Oi. **Tudo bem?** 😀 https://a.com", language="es-ES"))
         self.assertEqual((r.content, self.voice.said), (b"\0" * 16, [("Oi.", "es-ES"), ("Tudo bem?", "es-ES")]))
         self.assertEqual(self.ui.post("/ask", json=dict(question="Por que o céu é azul?", talk=True, chat=True)).json()["answer"], "Oi.")

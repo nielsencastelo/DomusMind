@@ -3,6 +3,7 @@ const el = (id) => document.getElementById(id),
   fields = el("options").elements;
 let token = "",
   stream = null,
+  live = null, // câmera de rede ativa: { id, image }
   picture = "",
   usb = false,
   config = {},
@@ -68,18 +69,20 @@ function refresh() {
   el("ready").textContent = usb
     ? "Ative sua webcam"
     : config.host
-      ? "Hikvision pronta para teste"
+      ? "Ative a câmera"
       : "Configure a Hikvision";
   el("hint").textContent = usb
     ? "Selecione a webcam quando o navegador pedir acesso."
     : config.host
-      ? "Capture uma imagem para verificar a conexão."
+      ? "A imagem ao vivo aparece aqui, e o Domus passa a ver por ela."
       : "Informe o IP e as credenciais em Visão.";
   el("capture").textContent = usb
     ? stream
       ? "Capturar quadro"
       : "Ativar webcam"
-    : "Capturar quadro";
+    : live
+      ? "Capturar quadro"
+      : "Ativar câmera";
   el("voice").textContent = config.allow_voice
     ? "Ponte de voz ativa"
     : "Ponte de voz desativada";
@@ -335,7 +338,7 @@ task("state", async () =>
 );
 function closeStream() {
   stream?.getTracks().forEach((t) => t.stop());
-  stream = null;
+  stream = live = null;
   el("video").srcObject = null;
   el("video").hidden = true;
 }
@@ -355,16 +358,66 @@ window.addEventListener("pagehide", () => (talkEnd(), closeStream()));
 for (let id of ["ip", "usb"])
   el(id).onclick = () => {
     talkEnd();
-    usb = id === "usb";
-    el("usb").classList.toggle("on", usb);
-    el("ip").classList.toggle("on", !usb);
+    choose(id === "usb");
+    localStorage.setItem("domus_camera", id);
     reset();
   };
+function choose(webcam) {
+  usb = webcam;
+  el("usb").classList.toggle("on", usb);
+  el("ip").classList.toggle("on", !usb);
+}
 el("stop").onclick = () => {
   talkEnd();
   reset();
 };
-el("cameraPick").onchange = reset;
+el("cameraPick").onchange = () => {
+  const on = talking && live;
+  reset();
+  if (on) ipCamera().catch((err) => notice(err.message)); // trocou de câmera no meio da conversa
+};
+// Câmera de rede ao vivo: o navegador não abre RTSP, então pede ao Studio um quadro atrás do outro.
+async function ipCamera() {
+  const id = el("cameraPick").value || "principal";
+  meetPanel.stop();
+  reset();
+  const mine = (live = { id, image: "" });
+  el("ready").textContent = "Conectando à câmera…";
+  let last = 0, wrong = 0;
+  const next = async () => {
+    const shot = await api("/live?camera_id=" + encodeURIComponent(id) + "&after=" + last);
+    if (live !== mine) return;
+    last = shot.number;
+    mine.image = shot.image;
+    el("still").src = "data:image/jpeg;base64," + shot.image;
+    if (el("still").hidden || wrong) {
+      el("still").hidden = false;
+      el("idle").hidden = true;
+      el("when").textContent = t("Ao vivo") + " · " + shot.source + (shot.simulated ? t(" (simulada)") : "");
+      refresh();
+    }
+    wrong = 0;
+  };
+  try {
+    await next();
+  } catch (err) {
+    if (live === mine) reset();
+    throw err;
+  }
+  (async () => {
+    while (live === mine)
+      try {
+        await next();
+        await pause(document.hidden ? 500 : 60);
+      } catch (err) {
+        if (live !== mine) return;
+        mine.image = ""; // imagem velha não responde pergunta de agora
+        el("when").textContent = "Reconectando à câmera…";
+        if (++wrong > 5) return reset(), notice(err.message);
+        await pause(2000);
+      }
+  })();
+}
 async function webcam() {
   if (!navigator.mediaDevices)
     throw Error("Abra em localhost ou HTTPS para acessar a webcam.");
@@ -399,6 +452,7 @@ task("devices", webcam, "onchange");
 function grab() {
   const video = el("video"),
     canvas = document.createElement("canvas");
+  if (live) return live.image;
   if (!stream || !video.videoWidth) return "";
   canvas.width = Math.min(1024, video.videoWidth);
   canvas.height = (canvas.width * video.videoHeight) / video.videoWidth;
@@ -411,18 +465,23 @@ task("capture", async () => {
   if (usb) {
     if (!el("video").videoWidth) throw Error("Aguarde a prévia.");
     picture = grab();
+    pictureOf = "";
     closeStream();
     el("devices").hidden = true;
   } else {
-    reset();
-    el("cameraPick").disabled = el("usb").disabled = true;
-    try {
-      const shot = await api("/frame?camera_id=" + encodeURIComponent(el("cameraPick").value || "principal"));
-      picture = shot.image;
-      origin = shot.source + (shot.simulated ? t(" (simulada)") : "") + " · " + shot.capture_ms + " ms";
-    } finally {
-      el("cameraPick").disabled = el("usb").disabled = false;
+    if (!live) {
+      el("capture").disabled = true;
+      localStorage.setItem("domus_camera", "ip");
+      try {
+        return await ipCamera();
+      } finally {
+        el("capture").disabled = Boolean(talking);
+      }
     }
+    if (!live.image) throw Error("Aguarde a prévia.");
+    ({ id: pictureOf, image: picture } = live);
+    origin = [...el("cameraPick").options].find((o) => o.value === pictureOf)?.textContent || "Hikvision";
+    live = null;
   }
   el("still").src = "data:image/jpeg;base64," + picture;
   el("still").hidden = false;
@@ -431,6 +490,7 @@ task("capture", async () => {
   el("mode").value = "image";
   refresh();
 });
+let pictureOf = ""; // câmera de rede do quadro capturado; vazio é a webcam
 async function ask() {
   if (busy) return;
   const mode = el("mode").value,
@@ -450,7 +510,8 @@ async function ask() {
     const r = await api("/ask", {
       question: q,
       // Com a webcam ligada e marcada para a conversa, ele vê também quando a pergunta é escrita.
-      image: mode === "image" ? picture : mode === "text" && stream && el("talkSee").checked ? grab() : "",
+      image: mode === "image" ? picture : mode === "text" && el("talkSee").checked ? grab() : "",
+      view: mode === "image" ? pictureOf : live?.id || "",
       chat: mode === "text" || mode === "image",
       now: localNow(),
       zone: localZone(),
@@ -532,10 +593,11 @@ task("mic", async () => {
 let dictated = {}; // última fala ditada, com quem falou
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
 const localNow = () => new Date().toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const heardAs = (r) => ({ heard: r.heard || "", speaker: r.person?.id || "" });
+const heardAs = (r) => ({ heard: r.heard || "", speaker: r.person?.id || "", trust: r.trust || "" });
 let talking = 0,
   mic = null,
-  audio = null,
+  audio = null, // fala
+  ear = null, // ouve: separado de quem fala, para congelar a voz sem deixar de ouvir
   hush = null;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 let ears = [], micName = ""; // outros microfones da casa, abertos só na conversa
@@ -556,6 +618,8 @@ function closeMic() {
 // Saída de som: a escolhida pela pessoa ou a padrão do sistema. A voz do navegador segue sempre a do sistema.
 async function soundOn() {
   audio = audio || new AudioContext();
+  ear = ear || new AudioContext();
+  await ear.resume();
   const want = localStorage.getItem("domus_output") || "";
   if (audio.setSinkId && audio.sinkId !== want)
     try {
@@ -665,7 +729,7 @@ task("earsOpen", async () => {
   if (!el("ears").hidden) await drawEars();
 });
 async function wav16(blob, from) {
-  const src = await audio.decodeAudioData(await blob.arrayBuffer()),
+  const src = await ear.decodeAudioData(await blob.arrayBuffer()),
     off = new OfflineAudioContext(1, Math.max(1, Math.ceil((src.duration - from) * 16000)), 16000),
     node = off.createBufferSource();
   node.buffer = src;
@@ -694,19 +758,33 @@ async function wav16(blob, from) {
 }
 // Grava até a pessoa parar de falar. Devolve "" se ninguém falou.
 let place = ""; // microfone que captou melhor a última fala
-async function record(alive, patience, limit = 25000) {
+// Volume da voz do Domus nos últimos instantes, para separar o eco dela de alguém falando por cima.
+let tap = null, played = [];
+function spokenLevel() {
+  let now = window.speechSynthesis?.speaking ? 0.1 : 0; // a voz do navegador não passa por aqui: vale um volume médio
+  if (tap) {
+    const data = new Float32Array(1024);
+    tap.getFloatTimeDomainData(data);
+    now = Math.max(now, Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length));
+  }
+  played = [...played.slice(-9), now];
+  return Math.max(...played);
+}
+const rooms = {}; // por microfone: ruído do lugar e quanto da voz do Domus volta por ele
+// over: chamada quando alguém fala por cima da voz do Domus. Sem ela, ouve do jeito normal.
+async function record(alive, patience, limit = 25000, over = null) {
   while (alive() && !mic) await pause(50); // trocando de microfone
   if (!alive()) return "";
   const began = performance.now();
   // Com vários microfones, todos escutam a mesma fala; fica o que ouviu melhor, comparado ao ruído de cada um.
   const all = [{ stream: mic, name: micName }, ...ears].map((x) => {
-    const rec = new MediaRecorder(x.stream), node = audio.createAnalyser(), src = audio.createMediaStreamSource(x.stream), parts = [];
+    const rec = new MediaRecorder(x.stream), node = ear.createAnalyser(), src = ear.createMediaStreamSource(x.stream), parts = [], room = (rooms[x.stream.id] ??= { floor: 0.01, echo: 0, learned: 0 });
     node.fftSize = 1024;
     src.connect(node);
     rec.ondataavailable = (e) => parts.push(e.data);
     const ended = new Promise((r) => (rec.onstop = r));
     rec.start();
-    return { ...x, rec, node, src, parts, ended, floor: 0.01, loud: 0, sum: 0, n: 0 };
+    return { ...x, rec, node, src, parts, ended, room, floor: over ? room.floor : 0.01, loud: 0, sum: 0, n: 0 };
   });
   const data = new Float32Array(1024);
   let spoke = 0, last = 0;
@@ -715,10 +793,24 @@ async function record(alive, patience, limit = 25000) {
     await pause(40);
     const now = performance.now();
     let level = 0;
+    const voice = over && !spoke ? spokenLevel() : 0;
     for (const x of all) {
       x.node.getFloatTimeDomainData(data);
       const rms = Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length);
       level = Math.max(level, rms);
+      if (over && !spoke) {
+        const back = rms / Math.max(voice, 0.01), bar = Math.max(0.015, x.floor * 3, x.room.echo * voice * 1.8);
+        if (voice > 0.01 && x.room.learned < 15) {
+          x.room.learned++; // no primeiro meio segundo, só aprende quanto da própria voz volta
+          x.room.echo = Math.max(x.room.echo, back);
+          continue;
+        }
+        if (voice > 0.01) x.room.echo = back > x.room.echo ? x.room.echo + (Math.min(back, 3) - x.room.echo) * 0.05 : x.room.echo * 0.998;
+        x.loud = Math.max(0, x.loud + (rms > bar ? 1 : -1));
+        if (x.loud < 4) continue;
+        spoke = last = now;
+        over();
+      }
       if (rms > Math.max(0.012, x.floor * 3)) {
         x.sum += rms / Math.max(0.003, x.floor);
         x.n++;
@@ -726,10 +818,11 @@ async function record(alive, patience, limit = 25000) {
       } else {
         x.loud = 0;
         x.floor = Math.min(0.03, x.floor * 0.95 + rms * 0.05);
+        if (!over) x.room.floor = x.floor;
       }
     }
     el("talkLevel").value = Math.min(1, level * 8);
-    if (spoke ? now - last > 1000 || now - spoke > limit : now - began > patience) break;
+    if (spoke ? now - last > (over ? 800 : 1000) || now - spoke > limit : now - began > patience) break;
   }
   for (const x of all) {
     x.src.disconnect();
@@ -739,7 +832,7 @@ async function record(alive, patience, limit = 25000) {
   if (!spoke || !alive()) return "";
   const best = all.reduce((a, b) => (b.sum > a.sum * 1.15 ? b : a)); // a soma premia quem ouviu mais forte e por mais tempo
   place = ears.length ? best.name : "";
-  return wav16(new Blob(best.parts, { type: best.rec.mimeType }), Math.max(0, (spoke - began) / 1000 - 0.5));
+  return wav16(new Blob(best.parts, { type: best.rec.mimeType }), Math.max(0, (spoke - began) / 1000 - (over ? 0.7 : 0.5)));
 }
 // Voz feminina do idioma. As deste computador vêm antes; com localOnly, só elas. Nenhuma feminina: a primeira que servir.
 const FEMALE = /maria|francisca|thalita|helo[ií]sa|raquel|zira|aria|jenny|hazel|susan|samantha|luciana|helena|laura|sabina|elvira|dalia|m[oó]nica|paulina|female|feminina/i;
@@ -767,6 +860,43 @@ function quiet() {
   window.speechSynthesis?.cancel();
   hush?.();
   hush = null;
+  letGo();
+}
+// Congela a voz onde ela está, enquanto confere se alguém falou mesmo; letGo continua do mesmo ponto.
+function hold() {
+  void audio?.suspend();
+  window.speechSynthesis?.pause();
+}
+function letGo() {
+  if (audio?.state === "suspended") void audio.resume();
+  window.speechSynthesis?.resume();
+}
+/** Fala a resposta e escuta ao mesmo tempo. Devolve o que a pessoa disse por cima, ou null se ele terminou de falar. */
+async function sayAndListen(r, on, state) {
+  let over = false, caught = false;
+  const speaking = Promise.resolve(facePanel.speak(r)).catch((err) => notice(err.message)).finally(() => (over = true));
+  while (!over && on()) {
+    caught = false;
+    const wav = await record(() => on() && (caught || !over), Infinity, 25000, () => {
+      caught = true;
+      hold();
+      state("Ouvindo… pode falar");
+    });
+    if (!wav) break;
+    const heard = await api("/listen", { audio: wav, over: r.answer.slice(0, 4000) }).catch(() => null);
+    if (!on()) return null;
+    if (heard?.stop || heard?.text) {
+      quiet();
+      await speaking;
+      return heard;
+    }
+    for (const x of Object.values(rooms)) x.echo = Math.max(x.echo * 1.5, 0.05); // era eco ou barulho: fica menos sensível
+    state("Falando…");
+    letGo();
+  }
+  letGo();
+  await speaking;
+  return null;
 }
 async function say(text, language = config.language) {
   quiet();
@@ -801,7 +931,12 @@ async function say(text, language = config.language) {
         src = audio.createBufferSource();
       for (let i = 0; i < n; i++) out[i] = view.getInt16(i * 2, true) / 32768;
       src.buffer = buf;
-      src.connect(audio.destination);
+      if (!tap) {
+        tap = audio.createAnalyser();
+        tap.fftSize = 1024;
+        tap.connect(audio.destination);
+      }
+      src.connect(tap);
       src.onended = () => sources.delete(src);
       sources.add(src);
       at = Math.max(at, audio.currentTime + 0.12);
@@ -817,42 +952,58 @@ async function say(text, language = config.language) {
   }
   while (mine === turn && audio.currentTime < at) await pause(50);
 }
+const away = () => document.querySelector("[data-view=desk]").hidden;
+function talkBar() {
+  el("talkBar").hidden = !talking || !away();
+  el("talkBarState").textContent = el("talkState").textContent;
+  el("talkBarHush").hidden = el("talkHush").hidden;
+}
 function talkEnd() {
+  const was = talking;
   if (talking) el("talkState").textContent = "Conversa encerrada.";
   talking = 0;
   quiet();
   closeMic();
   el("talkGo").textContent = "Conversar por voz";
+  el("talkHush").hidden = true;
   el("capture").disabled = false;
   el("talkBox").dataset.on = "";
+  talkBar();
+  if (was && away()) reset(); // terminou em outra tela: a webcam não fica ligada sem ninguém ver
 }
 const GOODBYE =
   /^(?:(?:encerrar|encerre|parar|terminar|finalizar|termina)(?: (?:a|la))?(?: (?:conversa|conversación|conversacion))?|(?:end|stop|finish)(?: the)?(?: (?:conversation|chat))?|tchau|até logo|goodbye|bye|bye bye|adiós|adios|hasta luego|chau|chao)(?: domus)?$/i;
 async function talkLoop(id) {
   const on = () => talking === id,
-    state = (s) => on() && ((el("talkState").textContent = s), (el("talkBox").dataset.on = s));
+    state = (s) => on() && ((el("talkState").textContent = s), (el("talkBox").dataset.on = s), (el("talkHush").hidden = s !== "Falando…"), talkBar());
   state("Falando…");
   const greeted = new Set(await meetPanel.opening(on));
   let errors = 0, language = config.language; // o da conversa, que segue o de quem fala
+  let next = null; // o que a pessoa disse por cima da última resposta
   while (on()) {
-    state("Ouvindo… pode falar");
-    const wav = await record(on, 15000);
-    if (!wav) continue;
+    let heard = next, wav = "";
+    next = null;
+    if (!heard) {
+      state("Ouvindo… pode falar");
+      wav = await record(on, 15000);
+      if (!wav) continue;
+    }
     try {
       state("Entendendo…");
-      const heard = await api("/listen", { audio: wav }),
-        q = heard.text;
+      heard = heard || (await api("/listen", { audio: wav }));
+      const q = heard.text;
       if (!on() || !q) continue;
       language = heard.language || language;
       bubble(t("Você") + (place ? " · " + place : ""), q, true);
       localStorage.setItem("domus_talked", "yes");
+      if (heard.stop) continue; // só pediu para parar de falar
       if (GOODBYE.test(q.replace(/[,!.]/g, "").trim())) {
         state("Falando…");
         await say(t("Até logo!", language), language);
         break;
       }
       state("Pensando…");
-      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, chat: true, now: localNow(), zone: localZone(), place, session, ...heardAs(heard) });
+      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", view: live?.id || "", talk: true, chat: true, now: localNow(), zone: localZone(), place, session, ...heardAs(heard) });
       asking.catch(() => {}); // o erro aparece no await abaixo
       if (heard.person && !greeted.has(heard.person.name)) {
         greeted.add(heard.person.name);
@@ -863,7 +1014,7 @@ async function talkLoop(id) {
       if (!on()) return;
       facePanel.reply(r);
       state("Falando…");
-      await facePanel.speak(r);
+      next = await sayAndListen(r, on, state);
       if (on()) facePanel.open(r);
       errors = 0;
     } catch (err) {
@@ -875,6 +1026,12 @@ async function talkLoop(id) {
   }
   if (on()) talkEnd();
 }
+el("talkHush").onclick = el("talkBarHush").onclick = quiet;
+el("talkBarBack").onclick = () => go("desk");
+el("talkBarEnd").onclick = talkEnd;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") quiet();
+});
 el("talkGo").onclick = async () => {
   if (talking) return talkEnd();
   meetPanel.stop();
@@ -883,12 +1040,10 @@ el("talkGo").onclick = async () => {
   try {
     if (!ownVoice()) throw Error("Para conversar por voz, escolha a voz do Gemini em Assistente ou ligue o modo local com a voz instalada.");
     if (el("talkSee").checked) {
-      if (!usb) {
-        usb = true;
-        el("usb").classList.add("on");
-        el("ip").classList.remove("on");
-      }
-      if (!stream) await webcam();
+      // Vale a câmera que a pessoa escolheu; sem escolha, a webcam. Câmera de rede fora do ar não impede a conversa.
+      if (!live && !usb && !(localStorage.getItem("domus_camera") === "ip" && el("cameraPick").options.length)) choose(true);
+      if (usb && !stream) await webcam();
+      else if (!usb && !live) await ipCamera().catch((err) => bubble("Domus", err.message));
     }
     await openMic(undefined, true);
     if (talking !== id) return closeMic();
@@ -1144,7 +1299,9 @@ for (const b of document.querySelectorAll("[data-go]"))
     voicePanel.leave();
     meetPanel.stop();
     if (b.dataset.go === "desk") meetPanel.refresh().catch((err) => notice(err.message));
-    if (b.dataset.go !== "desk") talkEnd(), reset(), refresh();
+    // A conversa por voz continua em qualquer tela, com um aviso fixo para voltar ou encerrar; sem ela, sair da Central desliga a webcam.
+    if (b.dataset.go !== "desk" && !(talking && el("talkSee").checked)) reset(), refresh();
+    talkBar();
     if (b.dataset.go === "vision") facePanel.enter();
     if (b.dataset.go === "assistant") voicePanel.enter();
     try {

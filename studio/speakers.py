@@ -1,6 +1,6 @@
 """Reconhecimento local de quem fala: cadastra e identifica pela voz. Nenhuma gravação é guardada e nada sai deste computador.
 
-Experimental. Serve para tratar a pessoa pelo nome: gravação ou imitação engana o modelo, então ele nunca libera permissão nem ação.
+Experimental. Serve para tratar a pessoa pelo nome: gravação ou imitação engana o modelo, então ele nunca libera o que estava proibido. A trava de voz (trust) só acrescenta uma recusa: quem não parece cadastrado conversa, mas não manda.
 """
 
 import hashlib
@@ -20,6 +20,8 @@ from faces import END, START, Problem, plain
 MODEL = "campplus-zh-en-2024"  # assinaturas de modelos diferentes não se comparam
 # Medidos em tests/bench/bench_speakers.py; veja docs/vozes/decisoes.md antes de mudar.
 THRESHOLD, MARGIN, SAME = 0.6, 0.05, 0.45
+# Para obedecer ou não, a pergunta é outra: é a voz de um cadastrado ou de um estranho? Medido em tests/bench/bench_short.py.
+OBEY, MAYBE, TINY = 0.45, 0.35, 0.6  # semelhança que basta; que basta logo depois de uma certa; e segundos de fala que não dizem nada
 RATE, MIN_SPEECH, MIN_ENROLL, MAX_SPEECH = 16000, 1.5, 3.0, 12.0  # segundos de fala, sem as pausas
 RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
 FILES = {
@@ -155,6 +157,15 @@ class Book(faces.Book):
             return "short", None
         person = self.match(self.engine.vector(talk))
         return ("ok", dict(id=person.id, name=person.name)) if person else ("unknown", None)
+
+    def trust(self, sound):
+        """Obedecer a esta voz? yes, maybe (só se acabou de ouvir alguém cadastrado), tiny (fala curta demais) ou no."""
+        self.require()
+        talk = speech(sound)
+        if len(talk) < TINY * RATE:
+            return "tiny"
+        best = max((score for score, _ in self.rank(self.engine.vector(talk))), default=0)
+        return "yes" if best >= OBEY else "maybe" if best >= MAYBE else "no"
 
 
 VOICE = r"(?:(?:a|my|mi|minha|nossa|la) )*(?:voz|voice)"

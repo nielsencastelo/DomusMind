@@ -73,16 +73,17 @@ mic = Path(folder.name) / "mic.wav"
 with wave.open(str(mic), "wb") as w:
     w.setnchannels(1), w.setsampwidth(2), w.setframerate(48000)
     w.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(i / 60) * math.sin(i / 3800) ** 2) if 24000 < i < 72000 else 0) for i in range(192000)))
-spoken, asked, dictation = [], [], []
+spoken, asked, dictation, overs, speech_seconds = [], [], [], [], [.1]
 
 
 def gemini(body):
     parts = body["contents"][0]["parts"]
     if "responseModalities" in body.get("generationConfig", {}):
         spoken.append(parts[0]["text"])
-        part = {"inlineData": {"data": base64.b64encode(b"\0\0" * 2400).decode()}}
+        part = {"inlineData": {"data": base64.b64encode(b"\0\0" * int(24000 * speech_seconds[0])).decode()}}
         return httpx.Response(200, text="data: " + json.dumps({"candidates": [{"content": {"parts": [part]}}]}) + "\n\n")
     elif any(p.get("inline_data", {}).get("mime_type") == "audio/wav" for p in parts):
+        overs.append("que dizia" in json.dumps(body.get("systemInstruction", {}), ensure_ascii=False))
         part = {"text": dictation.pop() if dictation else "Encerrar conversa." if asked else "O que você vê?"}
     else:
         asked.append([p.get("inline_data", {}).get("mime_type") for p in parts])
@@ -314,6 +315,39 @@ def check_output(page, name):
     page.click("#outputTest")
     wait(page, "audio.sinkId === '' && toast.textContent.includes('não está disponível')")
     check(page.input_value("#outputs") == "", f"{name}: saída ausente volta para a padrão, com aviso")
+
+
+def check_talk_over(page, name):
+    """Falar por cima da voz: barulho não corta, "para de falar" corta. E a conversa continua em outra tela."""
+    overs.clear(), asked.clear(), spoken.clear()
+    dictation[:] = ["Encerrar conversa.", "Domus, para de falar.", "VAZIO", "Conte uma piada."]
+    page.evaluate("window.froze = 0; window.realHold = hold; hold = () => { froze++; realHold(); }; 0")
+    speech_seconds[0] = .1
+    page.click("#talkGo")
+    wait(page, "document.querySelector('#talkState').textContent.includes('Ouvindo')", 20)
+    speech_seconds[0] = 30
+    page.click("[data-go=routines]")
+    check(page.evaluate("!!talking && mic.active && !!stream && !el('talkBar').hidden"), f"{name}: a conversa continua em outra tela, com o aviso à vista")
+    page.screenshot(path=str(out / f"{name}-conversa-em-outra-tela.png"))
+    wait(page, "feed.textContent.includes('Conte uma piada.') && !talkBarHush.hidden", 40)
+    began = time.time()
+    wait(page, "feed.textContent.includes('para de falar')", 25)
+    took = time.time() - began
+    check(overs[:3] == [False, True, True] and page.evaluate("froze") == 2 and len(asked) == 1 and page.evaluate("audio.state === 'running'"),
+          f"{name}: interrompe a fala de 30 s em {took:.0f} s; barulho só pausa {overs} {page.evaluate('[froze, audio.state]')} {len(asked)}")
+    wait(page, "!talking && el('talkBar').hidden && !stream && !mic", 40)
+    check(True, f"{name}: encerrar por voz em outra tela desliga microfone e webcam")
+    speech_seconds[0] = 30
+    page.click("[data-go=desk]")
+    dictation[:] = ["Encerrar conversa."] * 3
+    page.click("#talkGo")
+    wait(page, "!talkHush.hidden", 20)
+    page.keyboard.press("Escape")
+    wait(page, "talkHush.hidden && document.querySelector('#talkState').textContent.includes('Ouvindo')", 10)
+    page.click("#talkGo")
+    check(page.evaluate("!talking && !mic"), f"{name}: a tecla Esc cala a voz")
+    speech_seconds[0] = .1
+    dictation.clear()
 
 
 def check_routine_talk(page, name):
@@ -549,7 +583,18 @@ with sync_playwright() as p:
         page.click("#capture")
         page.wait_for_selector("#still:not([hidden])")
         check("simulada" in page.inner_text("#when"), f"{name}: origem simulada visível")
+        check(page.inner_text("#when").startswith("Ao vivo") and page.is_hidden("#devices"), f"{name}: câmera de rede ativa ao vivo, como a webcam")
+        page.evaluate("window.before = still.src")
+        wait(page, "still.src !== before")
         page.screenshot(path=str(out / f"{name}-simulada.png"), full_page=True)
+        page.click("[data-go=routines]")
+        check(page.evaluate("live === null && still.hidden"), f"{name}: sair da Central solta a câmera de rede")
+        page.click("[data-go=desk]")
+        page.click("#capture")
+        page.wait_for_selector("#still:not([hidden])")
+        page.click("#capture")
+        wait(page, "live === null && picture && pictureOf === 'esc' && document.querySelector('#mode').value === 'image'")
+        check(page.is_visible("#still"), f"{name}: capturar congela o quadro da câmera de rede")
         page.select_option("#cameraPick", "coz")
         check(page.is_hidden("#still") and page.input_value("#mode") == "text", f"{name}: troca limpa o quadro")
         page.click("#usb")
@@ -586,7 +631,17 @@ with sync_playwright() as p:
         check(asked == [[None, "image/jpeg"]] and "Até logo!" in spoken and "Vejo uma caixa." in spoken,
               f"{name}: conversa ouve, vê, responde e encerra por voz")
         check(page.evaluate("voz.readyState") == "ended", f"{name}: microfone desligado ao encerrar")
+        check_talk_over(page, name)
+        page.click("#ip")
+        page.select_option("#cameraPick", "esc")
+        asked.clear()
+        dictation[:] = ["Encerrar conversa.", "O que você está vendo?"]
+        page.click("#talkGo")
+        wait(page, "live?.id === 'esc' && !stream && document.querySelector('#talkState').textContent.includes('Ouvindo')", 20)
+        wait(page, "document.querySelector('#talkState').textContent.includes('encerrada')", 40)
+        check(asked == [[None, "image/jpeg"]] and page.evaluate("!stream && live?.id === 'esc'"), f"{name}: a conversa vê pela câmera de rede escolhida, sem ligar a webcam")
         page.click("#stop")
+        page.click("#usb")
         s.cfg = before
         page.evaluate("async () => apply(await api('/settings'))")
         for view in ("desk", "terminals", "assistant", "vision", "routines", "memory", "automation", "diagnostics", "help"):

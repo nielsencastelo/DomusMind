@@ -34,8 +34,8 @@ LOCAL = {
 class Permission:
     """Escolha da pessoa, em arquivo próprio: versões anteriores do Studio não leem campos novos em settings.bin."""
 
-    def __init__(self, path: Path):
-        self.path, self.enabled = path, False
+    def __init__(self, path: Path, enabled=False):
+        self.path, self.enabled = path, enabled
         try:
             self.enabled = json.loads(path.read_text("utf8")).get("enabled") is True
         except (OSError, ValueError, AttributeError):

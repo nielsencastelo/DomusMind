@@ -71,6 +71,30 @@ class Studio(unittest.TestCase):
             cap.return_value.read.return_value = (False, None)
             self.assertEqual(self.ui.get("/frame").status_code, 502)
 
+    def test_live_camera(self):
+        """Ao vivo como a webcam: uma conexão só, quadros em ordem, e solta a câmera quando ninguém mais vê."""
+        s.cfg = s.Config(username="teste", password="a@b", host="192.168.0.100", camera_name="Hikvision")
+        self.addCleanup(s.lives.clear)
+        with patch.object(s.cv2, "VideoCapture") as cap, patch.object(s, "LIVE_GAP", 0.01), patch.object(s, "LIVE_IDLE", 0.3):
+            cam, frame = cap.return_value, (True, s.np.zeros((40, 50, 3), s.np.uint8))
+            cam.read.return_value = cam.retrieve.return_value = frame
+            cam.grab.side_effect = lambda: s.time.sleep(0.005) or True
+            a = self.ui.get("/live").json()
+            b = self.ui.get("/live", params=dict(after=a["number"])).json()
+            self.assertTrue(b["number"] > a["number"] and b["image"] and b["source"] == "Hikvision")
+            self.assertEqual(self.ui.get("/frame").json()["capture_ms"], 0)  # quem precisar de um quadro usa o que já está aberto
+            self.assertEqual(cap.call_count, 1)
+            s.time.sleep(0.6)
+            cam.release.assert_called_once()
+            cam.grab.side_effect = lambda: False  # caiu: o pedido seguinte abre de novo, contando do começo
+            for _ in range(2):
+                self.assertEqual(self.ui.get("/live", params=dict(after=9)).json()["number"], 1)
+                s.time.sleep(0.05)
+            self.assertEqual(cap.call_count, 3)
+            cam.read.return_value = (False, None)
+            self.assertEqual(self.ui.get("/live").status_code, 502)
+        self.assertEqual(self.ui.get("/live", headers={"Authorization": "Bearer errado"}).status_code, 403)
+
     def test_cloud_permission(self):
         s.cfg = s.Config(vision="gemini", gemini="mock")
         with patch.object(s, "request", AsyncMock()) as req:

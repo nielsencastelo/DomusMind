@@ -72,7 +72,7 @@ class Speakers(unittest.TestCase):
         heard = self.ui.post("/listen", json=dict(audio=wav(tone, seconds))).json()
         self.net.calls.clear()
         return self.ui.post("/ask", json=dict(
-            question=question, talk=True, heard=heard.get("heard", ""), speaker=heard.get("person", {}).get("id", ""), **k)).json()
+            question=question, talk=True, heard=heard.get("heard", ""), speaker=heard.get("person", {}).get("id", ""), trust=heard.get("trust", ""), **k)).json()
 
     def sent(self):
         return json.dumps([c[2] for c in self.net.calls], ensure_ascii=False)
@@ -181,6 +181,47 @@ class Speakers(unittest.TestCase):
         self.assertEqual(self.net.paths("/api/services"), [])
         r = self.ui.post("/ask", json=dict(question="Quem está falando?", heard="ok", speaker="p-" + "0" * 12)).json()
         self.assertNotIn("person", r)
+
+    def test_only_a_registered_voice_gives_orders(self):
+        self.on(cloud_name=True)
+        ana = self.enroll().json()["people"][0]
+        entities = [dict(entity_id="light.a", name="Luz", actions=True)]
+        s.cfg = config(text="gemini", vision="gemini", allow_cloud=True, speech="gemini", gemini="g" * 30, ha_token="h", allow_actions=True, entities=entities)
+        self.net.states.clear()
+        # Sem voz conhecida: conversa, mas nenhum pedido chega a aparelhos, câmera, rotina, memória ou internet.
+        for order in ("Ligue a luz", "A luz está ligada?", "Pesquisa na internet o preço do dólar", "cadastre minha voz"):
+            d = self.talk(order, tone=BIA, chat=True, image=picture(ANA_FACE))
+            self.assertIn("só faço para Ana", d["answer"], order)
+            self.assertNotIn("action", d)
+            self.assertEqual(self.net.calls, [], order)
+        for order in ("me lembra às oito de tomar remédio", "lembra que eu gosto de café", "o que você está vendo?", "Por que o céu é azul?"):
+            self.assertEqual(self.talk(order, tone=BIA, chat=True, image=picture(ANA_FACE))["answer"], "Oi.")
+            self.assertEqual(len(self.net.calls), 1, order)
+            sent = self.sent()
+            self.assertIn("NÃO foi reconhecida", sent)
+            for hidden in ("inline_data", "google_search", "Luz", "responseSchema"):
+                self.assertNotIn(hidden, sent, order)
+        self.net.text = "Paris."
+        self.talk("Qual é a capital da França?", chat=True)
+        self.talk("E da Espanha?", tone=BIA, chat=True)
+        self.assertNotIn("Paris", self.sent())  # nem o que a casa conversou chega ao estranho
+        s.contexts.clear()
+        self.net.text = "Pronto, liguei a luz."  # nem que o modelo afirme
+        self.assertIn("só faço para Ana", self.talk("dá uma claridade aí", tone=BIA, chat=True)["answer"])
+        self.net.text = "Oi."
+        self.assertEqual((self.net.states, s.plans.data.routines), ({}, []))
+        self.assertIn("frase um pouco maior", self.talk("Ligue a luz", tone=ANA, seconds=0.4, chat=True)["answer"])  # curta demais, sem ninguém confirmado
+        self.assertIn("liguei", self.talk("Ligue a luz", chat=True)["answer"])
+        self.assertIn("desliguei", self.talk("Desligue a luz", seconds=0.4, chat=True)["answer"])  # logo depois da voz certa, um pedido curto vale
+        self.assertIn("só faço para Ana", self.talk("Ligue a luz", tone=BIA, chat=True)["answer"])  # e um estranho, nem assim
+        self.assertEqual(self.net.states, {"light.a": "off"})
+        typed = lambda: self.ui.post("/ask", json=dict(question="Ligue a luz", chat=True)).json()["answer"]
+        self.assertIn("liguei", typed())  # digitado no painel: quem digita já entrou com o código
+        self.assertEqual(self.ui.post("/speakers/guard", json=dict(enabled=False)).json(), dict(enabled=False, active=False))
+        self.assertIn("desliguei", self.talk("Desligue a luz", tone=BIA, chat=True)["answer"])
+        self.ui.post("/speakers/guard", json=dict(enabled=True))
+        self.ui.delete("/speakers/people/" + ana["id"])
+        self.assertIn("liguei", self.talk("Ligue a luz", tone=BIA, chat=True)["answer"])  # ninguém cadastrado: não há de quem ser
 
     def test_failure_does_not_block_the_conversation(self):
         self.on()

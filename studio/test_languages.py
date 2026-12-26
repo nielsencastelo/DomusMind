@@ -83,6 +83,8 @@ class Languages(unittest.TestCase):
         self.assertIn("sem traduzir", self.sent())
 
     def test_name_does_not_pass_to_the_next_person(self):
+        self.ui.post("/speakers/guard", json=dict(enabled=False))  # sem a trava, quem não é reconhecido segue na mesma conversa
+        self.addCleanup(self.ui.post, "/speakers/guard", json=dict(enabled=True))
         self.ui.post("/speakers/settings", json=dict(enabled=True, cloud_name=True))
         d = self.ui.post("/speakers/people", json=dict(name="Zuleica", audios=[wav()] * 3, consent=True)).json()
         self.net.text = "Olá, Zuleica! Paris."

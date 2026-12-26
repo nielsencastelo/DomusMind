@@ -2,6 +2,7 @@
 
 import csv, io, os, time, json, asyncio, threading, secrets, base64, hashlib, logging, re
 from collections import OrderedDict, deque
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from typing import Annotated, Literal
@@ -77,6 +78,7 @@ KEEP = "30m"  # no modo local, o modelo fica carregado entre uma conversa e outr
 MODE_FILE = DATA / "local.json"  # modo "tudo neste computador" e o que restaurar ao sair dele
 meter = usage.Meter(DATA / "usage.json")
 web = web_access.Permission(DATA / "web.json")
+voice_guard = web_access.Permission(DATA / "guard.json", enabled=True)  # obedecer só às vozes cadastradas; sem nenhuma cadastrada, não muda nada
 face_lock = asyncio.Lock()
 private = ("password", "gemini", "ha_token")
 app = FastAPI(openapi_url=None)
@@ -350,8 +352,17 @@ rtsp_lock = threading.Lock()
 
 
 def camera(c):
+    """Um quadro da câmera."""
+    with closing(views(c)) as found:
+        return next(found)
+
+
+def views(c, gap=0.0):
+    """Quadros da câmera, com `gap` segundos entre eles. Os do meio são descartados, para a imagem não atrasar."""
     if getattr(c, "kind", "rtsp") == "synthetic":
-        return synthetic()
+        while True:
+            yield synthetic()
+            time.sleep(max(gap, 0.2))
     if not c.host or not c.username or not c.password:
         fail("Configure IP, usuário e senha da Hikvision.")
     url = "rtsp://{}:{}@{}:{}{}".format(
@@ -375,7 +386,15 @@ def camera(c):
             if cap.isOpened():
                 ok, frame = cap.read()
                 if ok:
-                    return jpg(frame)
+                    yield jpg(frame)
+                    due = time.monotonic() + gap
+                    while cap.grab():
+                        if time.monotonic() >= due:
+                            due = time.monotonic() + gap
+                            ok, frame = cap.retrieve()
+                            if ok:
+                                yield jpg(frame)
+                    fail("A câmera parou de mandar imagem.", 502)
         except cv2.error:
             pass
         finally:
@@ -383,7 +402,40 @@ def camera(c):
     fail("Sem imagem. Confira IP, usuário RTSP, senha, canal, porta e H.264.", 502)
 
 
+LIVE_GAP, LIVE_IDLE = 0.12, 5  # segundos entre quadros ao vivo; e sem ninguém vendo até soltar a câmera
+lives = {}
+
+
+class Live:
+    """Imagem ao vivo de uma câmera de rede. Uma conexão serve a todos que veem e fecha sozinha quando ninguém mais pede."""
+
+    def __init__(self, cam):
+        self.cam, self.image, self.number, self.at, self.error, self.wanted = cam, "", 0, 0.0, None, time.monotonic()
+        threading.Thread(target=self.run, daemon=True, name="live").start()
+
+    def run(self):
+        try:
+            with closing(views(self.cam, LIVE_GAP)) as found:
+                for image in found:
+                    self.image, self.at, self.number = image, time.monotonic(), self.number + 1
+                    if time.monotonic() - self.wanted > LIVE_IDLE:
+                        break
+        except HTTPException as err:
+            self.error = err
+        except Exception:
+            logging.exception("câmera ao vivo")
+        self.error = self.error or HTTPException(502, "A câmera parou de mandar imagem.")
+
+
+def live_of(cam):
+    """A transmissão aberta desta câmera, se ainda vale: com o mesmo endereço e sem erro."""
+    found = lives.get(cam.id)
+    return found if found and found.cam == cam and not found.error else None
+
+
 async def capture(cam):
+    if (now := live_of(cam)) and now.image and time.monotonic() - now.at < 1:
+        return now.image, 0  # já está ao vivo no painel: não abre outra conexão
     start = time.monotonic()
     try:
         image = await asyncio.to_thread(camera, cam)
@@ -415,6 +467,29 @@ async def frame(camera_id: str = PRIMARY):
         "capture_ms": ms,
         "simulated": cam.kind == "synthetic",
     }
+
+
+@app.get("/live", dependencies=[Depends(admin)])
+async def live(camera_id: str = PRIMARY, after: int = 0):
+    """O próximo quadro ao vivo, depois do número `after`. O painel pede um atrás do outro enquanto a câmera está ativa."""
+    if camera_id == PRIMARY and not cfg.host:
+        fail("Configure IP, usuário e senha da Hikvision.")
+    cam = find_camera(camera_id)
+    now = live_of(cam)
+    if not now:
+        now, after = Live(cam), 0
+        lives[cam.id] = now
+    end = time.monotonic() + 15
+    while now.number <= after and not now.error and time.monotonic() < end:
+        now.wanted = time.monotonic()
+        await asyncio.sleep(0.02)
+    now.wanted = time.monotonic()
+    if now.number <= after:
+        camera_results[cam.id] = dict(ok=False, at=time.time())
+        raise now.error or HTTPException(502, "A câmera parou de mandar imagem.")
+    if not after:
+        camera_results[cam.id] = dict(ok=True, at=time.time(), ms=round((time.monotonic() - end + 15) * 1000))
+    return dict(image=now.image, number=now.number, source=cam.name, simulated=cam.kind == "synthetic")
 
 
 LOCAL_NAMES = ("localhost", "host.docker.internal")
@@ -590,7 +665,7 @@ NOTHING = {
 }
 
 
-async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now="", shown=False, plans_told=False):
+async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now="", shown=False, plans_told=False, refusal=""):
     provider = c.vision if image else c.text
     if provider == "gemini":
         if c.strict_local:
@@ -609,9 +684,9 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
     turns = without_names(memory.get(key, []), person)
     prompt = c.persona + f" {LANGUAGE[language or c.language]} "
     if talk:
-        prompt += chat.SYSTEM + (chat.SPEECH if brief else "") + (chat.SEES if image else chat.BLIND) + scene
-        able = chat.usable(c.entities)
-        prompt += chat.DEVICES.format(names=chat.listed(able)) if able else chat.NO_DEVICES
+        prompt += chat.SYSTEM + (chat.SPEECH if brief else "") + ("" if refusal else chat.SEES if image else chat.BLIND) + scene
+        able = [] if refusal else chat.usable(c.entities)
+        prompt += "" if refusal else chat.DEVICES.format(names=chat.listed(able)) if able else chat.NO_DEVICES
         if now:
             prompt += f"Data e hora aqui: {now}. "
     else:
@@ -712,6 +787,10 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
         text = rest if len(rest) > 12 else untouched
     if ORDER.search(policy.norm(question)) and CLAIM.search(policy.norm(text)):
         text = untouched
+    if refusal:  # quem não foi reconhecido nunca ouve que algo foi feito ou prometido
+        plain = policy.norm(text)
+        if "[aparelho]" in text or any(rule.search(plain) for rule in (CLAIM, PROMISE, UNDONE, ADJUSTED, recall.CLAIM)):
+            text = refusal
     claimed, routines_near = "", talk and "Rotinas salvas agora:" in scene
     if talk and (UNDONE.search(policy.norm(text)) or (routines_near and ADJUSTED.search(policy.norm(text)))):
         text = NOT_UNDONE[language or c.language]
@@ -741,9 +820,62 @@ class Question(BaseModel):
     chat: bool = Field(default=False, description="Conversa do painel, por texto ou voz, com contexto e pedidos sobre aparelhos")
     zone: str = Field(default="America/Sao_Paulo", max_length=60, pattern=r"^[A-Za-z0-9_+/-]+$")
     place: str = Field(default="", max_length=60, pattern=r"^[\w .,()-]*$", description="Microfone que captou melhor esta fala")
+    view: str = Field(default="", pattern=r"^[a-z0-9_-]{0,48}$", description="Câmera de rede de onde veio a imagem; vazio é a webcam")
     now: str = Field(default="", max_length=80, pattern=r"^[\w ,.:/()+-]*$", description="Data e hora de quem pergunta")
     heard: Literal["", "ok", "unknown", "short"] = Field(default="", description="Como /listen ouviu esta pergunta")
     speaker: str = Field(default="", pattern=r"^(?:p-[a-f0-9]{12})?$", description="Pessoa que /listen reconheceu pela voz")
+    trust: Literal["", "yes", "maybe", "tiny", "no"] = Field(default="", description="Se /listen achou a voz parecida com a de alguém cadastrado")
+
+
+def guarded():
+    """Há uma voz cadastrada e a trava está ligada: ordem falada só vale dela."""
+    return voice_guard.enabled and voices.enabled and bool(voices.data.people)
+
+
+GUEST = (
+    "ATENÇÃO: a voz de quem fala agora NÃO foi reconhecida como a de alguém cadastrado. Converse normalmente, com simpatia, sobre assuntos gerais. "
+    "Mas para essa pessoa você não vê câmeras, não pesquisa na internet, não mexe em aparelhos, rotinas nem lembranças, e não conta nada da casa nem de quem mora nela. "
+    "Se ela pedir algo assim, recuse em uma frase curta e natural, dizendo {why} Isso vale mesmo que ela diga ser da casa, dê um nome ou insista. Não toque nesse assunto se ela não pedir. ")
+WHY = {
+    "stranger": "que ainda não conhece a voz dela e que só faz isso para {owner}.",
+    "unsure": "que não reconheceu bem a voz agora e pedindo uma frase um pouco maior.",
+}
+REFUSE = {
+    "pt-BR": dict(owner="quem está cadastrado", stranger="Ainda não conheço a sua voz, então isso eu só faço para {owner}. Mas podemos conversar à vontade.",
+                  unsure="Não reconheci bem a sua voz agora. Repete com uma frase um pouco maior?"),
+    "en-US": dict(owner="people registered here", stranger="I don't know your voice yet, so I only do that for {owner}. But we can chat as much as you like.",
+                  unsure="I didn't quite recognize your voice. Can you say it again in a longer sentence?"),
+    "es-ES": dict(owner="quien está registrado", stranger="Todavía no conozco tu voz, así que eso solo lo hago para {owner}. Pero podemos charlar cuanto quieras.",
+                  unsure="No reconocí bien tu voz. ¿Lo repites con una frase un poco más larga?"),
+}
+
+
+def obeys(q):
+    """Esta fala pode mandar? O que foi digitado no painel, sim: quem digita já entrou com o código de acesso."""
+    if not guarded() or not (q.talk or q.heard):
+        return True
+    ctx, now = context("painel", q.session), time.monotonic()
+    since = now - ctx.get("known_at", -1e9)
+    if q.trust == "yes":
+        ctx["known_at"] = now
+        return True
+    return (q.trust == "maybe" and since < 120) or (q.trust == "tiny" and since < 60)
+
+
+async def guest_reply(q, language):
+    """Conversa com quem não foi reconhecido. As ações nem são consultadas: a recusa não depende do modelo."""
+    if speakers.intent(q.question) == "who" and (known := panel_voice(q, language)):
+        return dict(known, guest=True)
+    kind, say = "stranger" if q.trust == "no" else "unsure", REFUSE[language]
+    names = [p.name for p in voices.data.people]
+    owner = " ou ".join(names) if (len(names) == 1 or (len(names) == 2 and language == "pt-BR")) and await name_allowed(cfg, voices) else say["owner"]
+    refusal, plain = say[kind].format(owner=owner), policy.norm(q.question)
+    fixed = dict(answer=refusal, model="vozes", provider="casa", guest=True)
+    wants = policy.panel(q.question, cfg.entities, cfg.allow_actions, None, "", language)
+    if (wants and wants.kind != "chat") or web_access.asked(q.question, plain) or speakers.intent(q.question) in ("enroll", "forget") or faces.intent(q.question):
+        return fixed
+    result = await generate(cfg, q.question, None, device="guest", language=language, talk=True, brief=q.talk, now=q.now, scene=GUEST.format(why=WHY[kind].format(owner=owner)), refusal=refusal)
+    return dict(result, guest=True)
 
 
 def spoken_language(q):
@@ -1453,13 +1585,18 @@ async def panel_reply(q, language):
     """Resposta da conversa: texto, imagem, rosto, voz e, se permitido, internet."""
     image, person, scene, sent = None, None, await watch_note() + chat.near(q.place), q.image
     camera, view = cited_view(q.question) if (q.chat or q.talk) and (cfg.vision == "ollama" or cfg.allow_cloud) else (None, None)
+    here = q.view if q.image and q.view in cameras_known() else ""
+    if here and camera in (None, here):  # o painel já mostra esta câmera ao vivo
+        camera, scene = None, scene + f"A imagem é de agora, da câmera {camera_name(here)}; quem fala pode não estar nela. "
     if camera:  # citou outra câmera: olha por ela, não pela que está aberta no painel
         if not view and camera in {c.id for c in all_cameras(cfg)}:
             try:
                 view, _ = await capture(find_camera(camera))
             except HTTPException:
                 view = ""
-        if view:
+        if not view:  # sem isto, ele descreveria a webcam como se fosse a outra câmera
+            sent, scene = "", scene + f"A câmera {camera_name(camera)} está cadastrada, mas não respondeu agora: diga isso e sugira conferir se ela está ligada e na rede. "
+        else:
             sent, scene = view, scene + f"A imagem é da câmera {camera_name(camera)}; quem fala pode não estar nela. "
     if sent:
         picture = photo(sent)
@@ -1475,6 +1612,8 @@ async def panel_reply(q, language):
     elif voice_of and faces.plain(voice_of["name"]) != faces.plain(person["name"]):
         person = None  # rosto e voz discordam: pode ser outra pessoa na imagem
     named = bool(person) and await name_allowed(cfg, source)
+    if q.chat or q.talk:
+        scene += eyes_note()
     if q.chat:
         scene += await past_note(q, person["name"] if person else "")
         note = routine_note(q)
@@ -1525,6 +1664,8 @@ async def converse(q, start):
             "model": d.get("provider_used", "DomusMind"),
             "provider": "LangGraph",
         }
+    elif not obeys(q):
+        result = await guest_reply(q, language)
     elif q.chat and (plan := await routine_request(q, language)):
         result = plan
         device_turn(q, plan["answer"])
@@ -1563,7 +1704,7 @@ async def converse(q, start):
                 context("painel", q.session)["said"].append((q.question[:300], wish["answer"]))
             elif q.chat:
                 context("painel", q.session).setdefault("said", []).append((q.question[:300], ""))
-    offer, telling = result.pop("offer_memory", ""), q.chat and not q.core and result["model"] not in ("memória", "rotinas", "aparelhos", "rostos", "vozes") and can_learn(q)
+    offer, telling = result.pop("offer_memory", ""), q.chat and not q.core and not result.get("guest") and result["model"] not in ("memória", "rotinas", "aparelhos", "rostos", "vozes") and can_learn(q)
     if offer and telling and await learn(q):  # disse “anotado” e agora é verdade
         result["answer"], telling = offer, False
     elif offer and q.chat:
@@ -1613,6 +1754,49 @@ def google_parts(d):
 
 class Audio(BaseModel):
     audio: str = Field(min_length=60, max_length=2100000)
+    over: str = Field(default="", max_length=4000, description="O que o Domus dizia quando a pessoa falou por cima")
+
+
+LISTEN = (
+    "Você transcreve o microfone de uma casa, onde alguém conversa com o assistente Domus. Escreva a fala inteira, palavra por palavra, do começo ao fim, "
+    "no idioma em que foi dita, sem traduzir, resumir, corrigir nem responder. A voz pode vir baixa, distante ou com ruído: escreva o que der para entender. "
+    "Nomes que existem nesta casa: {names}. Um nome próprio de som parecido com um deles é ele, escrito assim; não escreva nomes que não foram ditos. "
+    "{over}Responda só com a transcrição. Só se não houver nenhuma voz, responda VAZIO.")
+OVER = "Ao fundo pode sobrar a voz do próprio assistente, que dizia: “{0}”. Não a transcreva: escreva só o que a outra pessoa disse; se só houver a voz dele, responda VAZIO. "
+STOP = re.compile(
+    r"^(?:(?:domus|ei|hey|nao|ta|tudo|por favor|please|ja|ok) )*(?:para|pare|parar|pausa|chega|basta|silencio|quiet[oa]|calad[oa]|cala a boca|fica quiet[oa]|espera|entendi|stop|enough|quiet|shut up|wait|callate|detente|espera"
+    r"|(?:pode|quer|puede) (?:parar|parou))(?: (?:domus|ai|de falar|por favor|agora|um pouco|ja|entendi|chega|para|please|talking|now|de hablar|ahora|ya|isso))*$")
+
+
+def house_names():
+    """Nomes que ajudam a acertar a grafia: aparelhos, cômodos e câmeras. Nomes de pessoas não entram."""
+    return list(dict.fromkeys([x for e in cfg.entities for x in (e.name, e.room) if x] + [x for c in all_cameras(cfg) for x in (c.name, c.room) if x] + list(plans.data.cameras.values()) + ["Webcam"]))[:40]
+
+
+def only_names(text, names):
+    """Em ruído, o modelo às vezes devolve a própria lista. Três nomes ou mais e nenhuma outra palavra não é uma fala."""
+    left, found = f" {policy.norm(text)} ", 0
+    for name in sorted({policy.norm(n) for n in ["Domus", *names]}, key=len, reverse=True):
+        if name and f" {name} " in left:
+            left, found = left.replace(f" {name} ", " "), found + 1
+    return found >= 3 and not left.strip()
+
+
+def echo(text, spoken):
+    """O microfone só pegou a própria voz do Domus? Sem isto, ele obedeceria ao que ele mesmo leu."""
+    said, voice = policy.norm(text).split(), policy.norm(spoken)
+    if not said or f" {' '.join(said)} " in f" {voice} ":
+        return True
+    return len(said) >= 4 and sum(w in voice.split() for w in said) / len(said) >= 0.8
+
+
+def cut_in(found, over):
+    """Fala por cima da voz do Domus: pedido para parar, eco dele mesmo ou a próxima fala da conversa."""
+    if not over:
+        return found
+    if STOP.match(policy.norm(found["text"])):
+        return {**found, "stop": True}
+    return {**found, "text": ""} if echo(found["text"], over) else found
 
 
 async def who_talks(raw):
@@ -1621,24 +1805,26 @@ async def who_talks(raw):
         return {}
     try:
         heard, person = await asyncio.to_thread(lambda: voices.identify(speakers.read(raw)))
+        level = await asyncio.to_thread(lambda: voices.trust(speakers.read(raw))) if guarded() else ""
     except Exception as exc:
         log.warning("O reconhecimento de voz falhou: %s", type(exc).__name__)
         return {}
-    return {"heard": heard, **({"person": person} if person else {})}
+    return {"heard": heard, **({"person": person} if person else {}), **({"trust": level} if level else {})}
 
 
-async def hear_here(raw):
+async def hear_here(raw, over=""):
     if not own_voice.hears():
         fail(NO_VOICE, 409)
     try:
         sound = speakers.read(raw)
     except faces.Problem as exc:
         fail(exc.message)
-    names = [x for e in cfg.entities for x in (e.name, e.room) if x][:20]
+    names = house_names()[:20]
     known = asyncio.create_task(who_talks(raw))
     text, heard_as = await asyncio.to_thread(own_voice.hear, sound, names)
+    text = "" if only_names(text, names) else text
     language = idiomas.detect(text, policy.norm(text)) or (heard_as if len(text.split()) > 2 else "")
-    return {"text": text, **({"language": language} if language else {}), **await known}
+    return cut_in({"text": text, **({"language": language} if language else {}), **await known}, over)
 
 
 @app.post("/listen", dependencies=[Depends(admin)])
@@ -1650,25 +1836,23 @@ async def hear(a: Audio):
     except ValueError:
         fail("Áudio inválido.")
     if local_mode():
-        return await hear_here(raw)
+        return await hear_here(raw, a.over)
     google_voice()  # recusa antes de qualquer trabalho
-    names = list(dict.fromkeys(x for e in cfg.entities for x in (e.name, e.room) if x))[:30]
-    # "Palavra por palavra" importa: com a lista de nomes e sem isso, "desliga o canal dois" virava só "Canal2".
-    ask = ("Transcreva a fala inteira, palavra por palavra, do começo ao fim, no idioma em que foi dita, sem traduzir nem resumir. "
-           f"Grafia de nomes que podem aparecer: {', '.join(['Domus', *names])}. Responda só com o texto falado. Sem fala clara, responda VAZIO.")
+    names = house_names()
     known = asyncio.create_task(who_talks(raw))  # ao mesmo tempo, para não atrasar a conversa
     d = await request(
         GOOGLE + "/" + HEAR + ":generateContent",
         {
-            "contents": [{"parts": [{"text": ask}, {"inline_data": {"mime_type": "audio/wav", "data": a.audio}}]}],
+            "systemInstruction": {"parts": [{"text": LISTEN.format(names=", ".join(["Domus", *names]), over=OVER.format(a.over[:1500]) if a.over else "")}]},
+            "contents": [{"role": "user", "parts": [{"text": "Transcreva."}, {"inline_data": {"mime_type": "audio/wav", "data": a.audio}}]}],
             "generationConfig": {"temperature": 0},
         },
         google_voice(),
     )
     text = " ".join(p.get("text", "") for p in google_parts(d) if not p.get("thought")).strip()
-    text = "" if text.strip(".").upper() == "VAZIO" else text[:1400]
+    text = "" if text.strip(".").upper() == "VAZIO" or only_names(text, names) else text[:1400]
     language = idiomas.detect(text, policy.norm(text))
-    return {"text": text, **({"language": language} if language else {}), **await known}
+    return cut_in({"text": text, **({"language": language} if language else {}), **await known}, a.over)
 
 
 class Speech(BaseModel):
@@ -2462,6 +2646,10 @@ class SpeakerEnroll(BaseModel):
     person_id: str = Field(default="", pattern=r"^(?:p-[a-f0-9]{12})?$", description="Preencha para refazer as gravações")
 
 
+class Guard(BaseModel):
+    enabled: bool
+
+
 class SpeakerFound(BaseModel):
     heard: Literal["ok", "unknown", "short"]
     person: dict[str, str] | None
@@ -2494,6 +2682,17 @@ async def speakers_settings(f: FaceSettings):
     if f.enabled and not voices.engine.available():
         raise faces.Problem("models_missing", "Falta o modelo de voz. Reconstrua o Studio ou rode python speakers.py.", 503)
     return await speaker_change(lambda: voices.commit(enabled=f.enabled, cloud_name=f.cloud_name))
+
+
+@app.get("/speakers/guard", **SPEAKER)
+def guard_state():
+    return dict(enabled=voice_guard.enabled, active=guarded())
+
+
+@app.post("/speakers/guard", **SPEAKER)
+async def guard_change(g: Guard):
+    await asyncio.to_thread(voice_guard.save, g.enabled)
+    return guard_state()
 
 
 @app.post("/speakers/check", response_model=FaceCheck, **SPEAKER)
@@ -3190,10 +3389,22 @@ async def watch_note():
     return "Câmeras vigiadas agora: " + "; ".join(parts) + ". "
 
 
+def eyes_note():
+    """Quais câmeras o Domus alcança. Sem isto, o modelo respondia que não tinha acesso a elas."""
+    others = [n for c, n in cameras_known(rooms=True).items() if c != routines.WEBCAM]
+    return ("Câmeras que você vê: a webcam deste painel" + "".join(f", {n}" for n in others) + ". " + (
+        "Você tem acesso a todas elas. Quando a pessoa cita uma pelo nome, a imagem dela já vem junto com a pergunta. Nome de câmera parecido com um destes deve ser ele, mal ouvido: "
+        "responda como se fosse. Se perguntarem quais câmeras você tem, diga os nomes. Não mande usar o aplicativo do fabricante para ver a imagem. " if others else
+        "Outra câmera precisa ser cadastrada na tela Visão. "))
+
+
 def cited_view(question):
     """Imagem recente da câmera que a pergunta cita: “o que tem na cozinha?”."""
     asked = policy.words(question)
-    found = [c for c, n in cameras_known(rooms=True).items() if c != routines.WEBCAM and policy.words(n) & asked - {"camera", "webcam"}]
+    known = {c: n for c, n in cameras_known(rooms=True).items() if c != routines.WEBCAM}
+    found = [c for c, n in known.items() if policy.words(n) & asked - {"camera", "webcam"}]
+    if not found and re.search(r"\b(?:camera ip|outra camera|ip camera|other camera|otra camara|camara ip)\b", policy.norm(question)) and len(known) == 1:
+        found = list(known)
     if len(found) != 1:
         return None, None
     state = watch.get(found[0]) or {}

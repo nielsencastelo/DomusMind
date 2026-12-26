@@ -773,3 +773,9 @@ code { display: block; background: #0b0d0c; border: 1px solid var(--stroke); bor
 .bubble.routines .card { padding: 12px 14px; }
 .bubble.routines .card .buttons { margin-top: 8px; }
 .bubble.routines .card button { min-height: 0; padding: 7px 11px; }
+
+#talkBar { position: fixed; right: 20px; bottom: 20px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: calc(100vw - 40px); padding: 12px 16px; border: 1px solid var(--mint); border-radius: 12px; background: #1b211d; box-shadow: 0 8px 30px #000a; }
+#talkBar[hidden] { display: none; }
+#talkBarState::before { content: "●"; margin-right: 8px; color: var(--mint); }
+#talkBar button { min-height: 0; padding: 8px 12px; }
+@media (max-width: 700px) { #talkBar { left: 12px; right: 12px; bottom: 12px; max-width: none; } }

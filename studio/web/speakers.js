@@ -143,7 +143,10 @@ const voicePanel = (() => {
     }
   }
   let entered, comeBack = false;
-  const enter = () => entered = change("/speakers");
+  const enter = () => {
+    api("/speakers/guard").then(g => ($("Guard").checked = g.enabled)).catch(() => {});
+    return entered = change("/speakers");
+  };
   const saved = () => {
     if (comeBack && data && form.hidden) go("desk");
   };
@@ -151,6 +154,14 @@ const voicePanel = (() => {
   $("On").onchange = $("Cloud").onchange = () => {
     const enabled = $("On").checked;
     return change("/speakers/settings", {enabled, cloud_name: enabled && $("Cloud").checked});
+  };
+  $("Guard").onchange = async () => {
+    try {
+      $("Guard").checked = (await api("/speakers/guard", {enabled: $("Guard").checked})).enabled;
+    } catch (error) {
+      $("Guard").checked = !$("Guard").checked;
+      status(error.message);
+    }
   };
   $("Wipe").onclick = () => {
     if (confirm(t("Apagar todas as vozes e desligar o reconhecimento?"))) change("/speakers", undefined, "DELETE");
