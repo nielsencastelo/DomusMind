@@ -113,9 +113,25 @@ let saved = {};
 task(
   "auth",
   async () => {
-    token = el("token").value.trim();
-    apply(await api("/settings"));
+    // Aceita a linha inteira copiada do arquivo.
+    token = el("token").value.trim().replace(/^ADMIN_TOKEN\s*=\s*/, "").replace(/^["']|["']$/g, "");
+    el("loginError").hidden = true;
+    try {
+      apply(await api("/settings"));
+    } catch (err) {
+      token = "";
+      sessionStorage.removeItem("domus_token");
+      el("loginError").textContent = err.status === 403 ? "Token incorreto. Copie só o que vem depois de ADMIN_TOKEN=, sem espaços."
+        : err instanceof TypeError ? "O painel não respondeu. Confira se o Domus está ligado." : err.message;
+      el("loginError").hidden = false;
+      el("token").focus();
+      return;
+    }
+    // Só nesta aba: recarregar não pede o token de novo; fechar a aba ou sair o apaga.
+    sessionStorage.setItem("domus_token", token);
     el("token").value = "";
+    el("token").type = "password";
+    el("tokenShow").checked = false;
     el("login").hidden = true;
     el("desk").hidden = el("tools").hidden = false;
     welcome();
@@ -173,6 +189,7 @@ const go = (view) => document.querySelector(`[data-go=${view}]`).click();
 // O que falta para usar, em ordem. Só o primeiro item é obrigatório.
 async function start(show) {
   if (show) localStorage.removeItem("domus_start");
+  el("desk").classList.toggle("ready", el("firstUse").hidden);
   if (localStorage.getItem("domus_start") === "off") return;
   const steps = [
     ["Escolher a IA", el("firstUse").hidden, "Gemini, com uma chave gratuita ou paga, ou Ollama, neste computador.", "Escolher", () => (el("firstUse").hidden ? go("assistant") : el("geminiKey").focus())],
@@ -209,7 +226,11 @@ el("lang").onchange = async () => {
     notice(err.message);
   }
 };
-el("exit").onclick = () => location.reload();
+el("exit").onclick = () => {
+  sessionStorage.removeItem("domus_token");
+  location.reload();
+};
+el("tokenShow").onchange = () => (el("token").type = el("tokenShow").checked ? "text" : "password");
 task(
   "options",
   async () => {
@@ -787,6 +808,7 @@ function node(tag, text = "", cls = "") {
 function button(label, fn, ask = "") {
   const b = node("button", label);
   b.type = "button";
+  if (/^(Excluir|Apagar|Revogar|Desconectar)/.test(label)) b.className = "danger";
   b.onclick = async () => {
     if (ask && !confirm(t(ask))) return;
     b.disabled = true;
@@ -878,6 +900,7 @@ function render(r) {
   if (r.cameras.some((c) => c.id === was)) pick.value = was;
   pick.hidden = usb || r.cameras.length < 2;
   el("entities").replaceChildren(
+    ...(r.entities.length ? [] : [node("p", "Nenhum aparelho autorizado ainda. Siga os passos acima.", "full")]),
     ...r.entities.map((e) =>
       card(e.name, e.virtual ? "virtual" : e.actions ? "consulta e ação" : "só consulta", false,
         [e.entity_id, e.room && t("Cômodo: ") + e.room],
@@ -1007,7 +1030,10 @@ for (const b of document.querySelectorAll("[data-go]"))
   const m = /^#token=([\w-]{32,})$/.exec(location.hash);
   if (m) {
     history.replaceState(null, "", location.pathname);
-    el("token").value = m[1];
+  }
+  const known = m?.[1] || sessionStorage.getItem("domus_token");
+  if (known) {
+    el("token").value = known;
     el("auth").requestSubmit();
   }
 }

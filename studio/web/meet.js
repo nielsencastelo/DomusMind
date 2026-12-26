@@ -32,6 +32,8 @@ const meetPanel = (() => {
         "Tire três fotos pela webcam. As fotos não ficam guardadas.", "Cadastrar meu rosto", () => facePanel.add(), "vision"),
       step("Sua voz", voices, "Falta o modelo de voz. Reconstrua o Studio ou rode python speakers.py.",
         "Leia três frases. As gravações não ficam guardadas.", "Cadastrar minha voz", () => voicePanel.add(), "assistant"));
+    // Quem já se cadastrou vê só os botões; a conversa sobe na tela.
+    if ($("Box").hidden) $("More").open = !(usable(faces) && usable(voices));
     if (!media && !listening) ready();
     $("Auto").checked = localStorage.getItem("domus_meet") === "yes";
     $("Box").hidden = false;

@@ -5,6 +5,7 @@
 | Studio: painel, ponte de voz e componente do Home Assistant | [studio/](studio/README.md) | `studio/`, `custom_components/domusmind/`, `tests/` | 1.1 implementada, sem validação física |
 | Rostos: cadastro e identificação | [rostos/](rostos/README.md) | `studio/faces.py`, rotas `/faces` | pronto; falta testar com pessoas |
 | Vozes: quem está falando | [vozes/](vozes/README.md) | `studio/speakers.py`, rotas `/speakers` | experimental; falta testar com pessoas |
+| **Luzes e tomadas sem abrir o Home Assistant** | [casa/](casa/README.md) | `studio/house.py`, `radar.py`, rotas `/ha` | testado com Home Assistant real, sem aparelho físico |
 | Acesso à Platform | [acesso/](acesso/README.md) | `backend/app/core/auth.py` | pronto, desligado por padrão |
 | Histórico de eventos | [eventos/](eventos/README.md) | `backend/app/services/history*.py`, `event_sources.py` | pronto, desligado por padrão |
 | Memória por pessoa | [memoria/](memoria/README.md) | `backend/app/services/facts.py` | pronta; exige conta |

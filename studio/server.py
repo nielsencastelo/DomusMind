@@ -4,7 +4,7 @@ import os, time, json, asyncio, secrets, base64, hashlib, logging, re
 from collections import OrderedDict, deque
 from pathlib import Path
 from urllib.parse import quote, urlsplit
-from typing import Literal
+from typing import Annotated, Literal
 
 os.environ.update(
     OPENCV_LOG_LEVEL="SILENT",
@@ -13,11 +13,11 @@ os.environ.update(
 )
 import cv2, numpy as np, httpx, uvicorn
 from cryptography.fernet import Fernet
-from fastapi import FastAPI, HTTPException, Depends, Header, Request
+from fastapi import FastAPI, HTTPException, Depends, Header, Request, Path as FlowPath
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import faces, idiomas, policy, speakers, store, tasks
+import faces, house, idiomas, policy, radar, speakers, store, tasks
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -51,6 +51,11 @@ if ASSIST and (len(ASSIST) < 32 or ASSIST in (ADMIN, VOICE)):
 OLLAMA = os.environ["OLLAMA_URL"].rstrip("/")
 DOMUS = os.environ["DOMUS_URL"].rstrip("/")
 HA = os.environ["HA_URL"].rstrip("/")
+# O navegador alcança o Home Assistant deste computador por outro endereço que não o do contêiner ou do WSL.
+HA_BROWSER = os.getenv("HA_BROWSER_URL", "http://127.0.0.1:8123").rstrip("/")
+HA_FILE = DATA / "ha.json"  # endereço escolhido no painel, se não for o do .env
+# Ajudante que roda fora do contêiner ou do WSL: vê a rede da casa e liga o Home Assistant do Docker.
+HELPER, HELPER_KEY = os.getenv("HELPER_URL", "").rstrip("/"), os.getenv("DM_HELPER", "")
 # Opcional: token de terminal do backend DomusMind, quando ele exige acesso. Alcança só o modo de consulta.
 DOMUS_TOKEN = os.getenv("DOMUS_TOKEN", "")
 GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -139,7 +144,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "meet.js", "style.css"] or not (ROOT / "web" / f).is_file():
+    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "style.css"] or not (ROOT / "web" / f).is_file():
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 
@@ -1801,6 +1806,221 @@ async def entities_found():
         for x in states
         if x["entity_id"].split(".")[0] in policy.SWITCHABLE and x["entity_id"] not in known
     ][:100]
+
+
+# ---------------------------------------------------------------- Home Assistant sem abrir o Home Assistant
+
+logins = {}  # state -> (endereço do painel, validade)
+CASA = dict(dependencies=[Depends(admin)], tags=["casa"])
+
+
+def ha_address():
+    try:
+        return str(json.loads(HA_FILE.read_text("utf8"))["url"])
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+HA_DEFAULT = HA
+HA = ha_address() or HA
+
+
+def ha_open():
+    """Endereço do Home Assistant no navegador da pessoa."""
+    return HA_BROWSER if HA == HA_DEFAULT and urlsplit(HA).hostname not in ("127.0.0.1", "localhost") else HA
+
+
+def ha_ready():
+    if cfg.strict_local and not local_url(HA):
+        fail("Modo local estrito: saída externa bloqueada.", 403)
+    if not cfg.ha_token:
+        raise faces.Problem("ha_token", "Conecte antes o Home Assistant.", 409)
+    return HA, cfg.ha_token
+
+
+def panel_origin(req):
+    """O Home Assistant devolve a pessoa para este mesmo painel, e só para ele."""
+    host = req.headers.get("host", "")
+    if not re.fullmatch(r"[A-Za-z0-9.-]+(?::\d{1,5})?", host):
+        fail("Endereço do painel inválido.")
+    return f"{req.url.scheme}://{host}"
+
+
+async def helper(method, path, timeout=12):
+    if not HELPER:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+            r = await client.request(method, HELPER + path, headers={"X-Domus": HELPER_KEY})
+            return r.json() if r.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
+@app.get("/ha/status", **CASA)
+async def ha_status():
+    found = await house.status(HA, cfg.ha_token)
+    starting = await helper("GET", "/house", 3) if found["state"] == "off" else None
+    return dict(found, open=ha_open(), can_start=bool(starting), starting=(starting or {}).get("step", ""),
+                custom=HA != HA_DEFAULT, allow_actions=cfg.allow_actions)
+
+
+@app.post("/ha/start", **CASA)
+async def ha_start():
+    """Pede ao ajudante para ligar o Home Assistant que vem com o projeto. O comando é fixo e fica do lado dele."""
+    found = await helper("POST", "/house/start")
+    if not found:
+        raise faces.Problem("no_helper", "Não consigo ligar por aqui. Use o comando mostrado na tela.", 409)
+    return found
+
+
+class HaAddress(BaseModel):
+    url: str = Field(default="", max_length=200, pattern=r"^(?:https?://[A-Za-z0-9.-]+(?::\d{1,5})?)?/?$")
+
+
+@app.post("/ha/address", **CASA)
+async def ha_change_address(a: HaAddress):
+    """Usa outro Home Assistant da rede. Vazio volta ao padrão. O acesso antigo é esquecido: era do outro."""
+    global HA
+    url = a.url.rstrip("/")
+    if url and not (local_url(url) or (urlsplit(url).hostname or "").endswith(".local")):
+        fail("Use o endereço do Home Assistant na sua rede, como http://192.168.0.10:8123.")
+    if url and (await house.status(url, ""))["state"] == "off":
+        raise faces.Problem("offline", "Não encontrei um Home Assistant nesse endereço.", 502)
+    if (url or HA_DEFAULT) != HA:
+        if url:
+            store.write(HA_FILE, json.dumps({"url": url}).encode())
+        else:
+            HA_FILE.unlink(missing_ok=True)
+        HA = url or HA_DEFAULT
+        commit(cfg.model_copy(update={"ha_token": ""}))
+    return await ha_status()
+
+
+class HaAccount(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    username: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=128)
+    time_zone: str = Field(default="America/Sao_Paulo", max_length=60, pattern=r"^[A-Za-z0-9_+/-]+$")
+
+
+@app.post("/ha/setup", **CASA)
+async def ha_setup(a: HaAccount, req: Request):
+    """Home Assistant novo: cria a conta da pessoa e o acesso do Domus."""
+    language = {"en-US": "en", "es-ES": "es"}.get(cfg.language, cfg.language)
+    token = await house.create(HA, panel_origin(req) + "/", a.name.strip(), a.username, a.password, language, a.time_zone)
+    commit(cfg.model_copy(update={"ha_token": token}))
+    return await ha_status()
+
+
+@app.post("/ha/login", **CASA)
+def ha_login(req: Request):
+    """Endereço da página do próprio Home Assistant em que a pessoa entra e autoriza. A senha não passa pelo Domus."""
+    now = time.monotonic()
+    for old in [k for k, (_, until) in logins.items() if until < now]:
+        del logins[old]
+    origin, state = panel_origin(req), secrets.token_urlsafe(24)
+    logins[state] = (origin, now + 600)
+    return {"url": f"{ha_open()}/auth/authorize?response_type=code&client_id={quote(origin + '/', safe='')}"
+                   f"&redirect_uri={quote(origin + '/ha/return', safe='')}&state={state}"}
+
+
+@app.get("/ha/return")
+def ha_return():
+    """Página para onde o Home Assistant volta. Só repassa o código à aba do painel, que tem o acesso."""
+    return FileResponse(ROOT / "web/ha-return.html")
+
+
+class HaCode(BaseModel):
+    code: str = Field(min_length=8, max_length=200)
+    state: str = Field(min_length=8, max_length=100)
+
+
+@app.post("/ha/connect", **CASA)
+async def ha_connect(c: HaCode):
+    origin, until = logins.pop(c.state, ("", 0))
+    if until < time.monotonic():
+        raise faces.Problem("ha_login", "O pedido de entrada expirou. Tente de novo.", 409)
+    commit(cfg.model_copy(update={"ha_token": await house.lasting(HA, origin + "/", c.code)}))
+    return await ha_status()
+
+
+@app.get("/ha/devices", **CASA)
+async def ha_devices():
+    """Aparelhos já no Home Assistant e os que ele descobriu e esperam uma confirmação."""
+    url, token = ha_ready()
+    known = {e.entity_id for e in cfg.entities}
+    found, waiting = await asyncio.gather(house.devices(url, token), house.waiting(url, token, cfg.language))
+    return dict(devices=[dict(d, authorized=d["entity_id"] in known) for d in found], waiting=waiting)
+
+
+@app.get("/ha/radar", **CASA)
+async def ha_radar():
+    """Aparelhos que se anunciam na rede da casa. Não entra em nenhum deles."""
+    found = await helper("GET", "/scan")
+    sees = found is not None
+    if found is None:
+        found = await asyncio.to_thread(radar.scan)
+        sees = bool(found)
+    return dict(found=found, sees=sees)
+
+
+class HaPick(BaseModel):
+    entity_id: str = Field(max_length=120)
+    name: str = Field(min_length=1, max_length=60)
+    room: str = Field(default="", max_length=60)
+
+
+class HaPicks(BaseModel):
+    items: list[HaPick] = Field(min_length=1, max_length=64)
+
+
+@app.post("/ha/authorize", **CASA)
+async def ha_authorize(p: HaPicks):
+    """Autoriza de uma vez os aparelhos que a pessoa marcou e libera ligar e desligar."""
+    url, token = ha_ready()
+    exist = {d["entity_id"] for d in await house.devices(url, token)}
+    if any(i.entity_id not in exist for i in p.items):
+        raise faces.Problem("not_found", "Um dos aparelhos não está mais no Home Assistant. Atualize a lista.", 409)
+    chosen = {i.entity_id: Entity(entity_id=i.entity_id, name=i.name.strip(), room=i.room.strip(), actions=True) for i in p.items}
+    kept = [e for e in cfg.entities if e.entity_id not in chosen]
+    if len(kept) + len(chosen) > 64:
+        fail("Limite de cadastros atingido.")
+    commit(cfg.model_copy(update={"entities": [*kept, *chosen.values()], "allow_actions": True}))
+    halt()
+    return registry()
+
+
+class FlowStart(BaseModel):
+    domain: str = Field(pattern=house.DOMAIN)
+
+
+class FlowData(BaseModel):
+    data: dict[str, bool | int | float | str | list[str]] = Field(default_factory=dict, max_length=40)
+
+
+Flow = Annotated[str, FlowPath(pattern=house.FLOW)]
+
+
+@app.post("/ha/flows", **CASA)
+async def ha_flow_start(f: FlowStart):
+    return await house.begin(*ha_ready(), cfg.language, f.domain)
+
+
+@app.get("/ha/flows/{flow_id}", **CASA)
+async def ha_flow(flow_id: Flow):
+    return await house.look(*ha_ready(), cfg.language, flow_id)
+
+
+@app.post("/ha/flows/{flow_id}", **CASA)
+async def ha_flow_answer(flow_id: Flow, f: FlowData):
+    return await house.answer(*ha_ready(), cfg.language, flow_id, f.data)
+
+
+@app.delete("/ha/flows/{flow_id}", **CASA)
+async def ha_flow_cancel(flow_id: Flow):
+    await house.cancel(*ha_ready(), flow_id)
+    return {"ok": True}
 
 
 @app.get("/entities/{entity_id}/state", dependencies=[Depends(admin)])

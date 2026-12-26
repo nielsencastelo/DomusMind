@@ -1,6 +1,6 @@
 # Contrato entre servidor e interface
 
-Versão 5 · 25/12/2026. Acrescenta vozes no Studio e o resumo dos avisos. O restante não mudou.
+Versão 6 · 26/12/2026. Acrescenta `/ha` no Studio, descrito em [casa/](../casa/README.md). O restante não mudou.
 
 | Parte | Situação |
 |---|---|

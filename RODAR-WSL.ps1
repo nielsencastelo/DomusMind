@@ -20,12 +20,19 @@ function Save-Id($p) { "$($p.Id);$($p.StartTime.Ticks)" | Add-Content $registro 
 
 Stop-Domus
 if ($Parar) { Write-Output "Domus desligado."; return }
+# O Windows demora um pouco a soltar a porta de quem acabou de fechar.
+for ($n = 0; $n -lt 20 -and (Get-NetTCPConnection -State Listen -LocalPort 8787 -ErrorAction SilentlyContinue); $n++) { Start-Sleep -Milliseconds 500 }
 if (Get-NetTCPConnection -State Listen -LocalPort 8787 -ErrorAction SilentlyContinue) { throw "A porta 8787 esta em uso. Feche o Studio do Docker antes." }
 if (-not (Test-Path (Join-Path $PSScriptRoot "studio\.env"))) { throw "Falta studio\.env. No WSL, rode: python3 studio/setup_studio.py" }
 
 $ip = (wsl.exe -e sh -c "ip route show default | cut -d' ' -f3" | Select-Object -First 1).Trim()
 $python = (Get-Command python.exe -ErrorAction SilentlyContinue).Source
 if (-not $python) { throw "Instale o Python no Windows: ele leva o WSL ate o Ollama." }
+# Chave nova a cada vez, so entre o Studio e o ajudante do Windows.
+$bytes = New-Object byte[] 24
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:DM_HELPER = [BitConverter]::ToString($bytes) -replace "-"
+$env:WSLENV = (@($env:WSLENV, "DM_HELPER") | Where-Object { $_ }) -join ":"
 $ponte = Start-Process $python -ArgumentList "`"$PSScriptRoot\scripts\ponte_wsl.py`" $ip 11434 8123 8000" -WindowStyle Hidden -PassThru -RedirectStandardError "$pasta\ponte.log"
 Save-Id $ponte
 

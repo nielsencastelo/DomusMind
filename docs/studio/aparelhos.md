@@ -2,6 +2,14 @@
 
 O Domus fala com o Home Assistant, e o Home Assistant fala com a Sonoff. A Alexa e o app eWeLink continuam funcionando.
 
+**Caminho normal:** abra **Automação** no painel e siga os três passos. O Domus liga, conecta e configura o Home Assistant: [como funciona](../casa/README.md).
+
+Sonoff: em **3. Adicionar aparelhos**, escolha **Sonoff (eWeLink)** e entre com o usuário e a senha do app. Se o app do celular pedir login de novo,
+compartilhe os aparelhos, no eWeLink, com uma segunda conta e use essa conta aqui.
+
+<details>
+<summary>Fazer à mão</summary>
+
 ## 1. Ligar o Home Assistant
 
 Na pasta do projeto:
@@ -30,6 +38,8 @@ conta no Home Assistant.
    **Autorizar**.
 4. Em **Assistente**, marque **Permitir ligar e desligar as entidades autorizadas** e salve.
 
+</details>
+
 ## 4. Falar
 
 | Diga ou digite na Central | Resultado |
@@ -50,5 +60,5 @@ não possa desligar.
 | "Ligar e desligar está desativado" | etapa 3, item 4 |
 | "Não encontrei esse aparelho" | use um dos nomes que ele citou |
 | "aparece indisponível" | Sonoff sem Wi-Fi ou fora do eWeLink |
-| "Serviço retornou 401" | gere outro token |
+| "O Home Assistant não aceita mais este acesso" | em **Automação**, clique em **Entrar no Home Assistant** |
 | "Falha de rede" | Home Assistant desligado: repita a etapa 1 |

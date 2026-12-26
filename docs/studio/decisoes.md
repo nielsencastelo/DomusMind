@@ -1,5 +1,12 @@
 # Decisões
 
+## 26/12/2026 · Acesso que sobrevive à recarga
+
+Origem: o painel pedia o `ADMIN_TOKEN` a cada recarga, e a pessoa abria o `studio/.env` toda hora.
+
+- O token fica no `sessionStorage`: vale só na aba. A CSP bloqueia script de fora, o que limita o risco. No computador compartilhado, use **Sair**.
+- O campo aceita a linha inteira `ADMIN_TOKEN=…` e explica quando está errado.
+
 ## 26/12/2026 · Idioma de quem fala e nomes na memória
 
 Origem: pedido do usuário para o Domus responder a quem fala inglês ou espanhol.

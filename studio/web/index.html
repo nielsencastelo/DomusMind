@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>DomusMind · Studio</title
-  ><link rel="icon" href="data:," /><link rel="stylesheet" href="/assets/style.css" />
+  ><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%2369db91' stroke-width='3.4' stroke-linejoin='round'%3E%3Cpath d='M4 18L20 4L36 18V35H4Z M12 26v-5m5 9V16m6 16V13m5 14v-8'/%3E%3C/svg%3E" /><link rel="stylesheet" href="/assets/style.css" />
   <body>
     <header>
       <div class="brand">
@@ -31,19 +31,16 @@
     </header>
     <main id="login">
       <div class="eyebrow">ACESSO LOCAL</div>
-      <h1>Seu assistente residencial</h1>
-      <p>
-        Abra pelo INICIAR para entrar sem senha. Se preferir, cole o ADMIN_TOKEN do arquivo studio/.env.
-      </p>
+      <h1>Entre no Domus</h1>
+      <p>O jeito mais fácil é abrir pelo INICIAR ou pelo RODAR-WSL: o painel já abre com acesso.</p>
       <form id="auth">
-        <input
-          type="password"
-          required
-          placeholder="Token do painel"
-          aria-label="Token do painel"
-          id="token"
-        /><button class="accent">Entrar</button>
+        <label for="token">Token do painel</label>
+        <input type="password" required autocomplete="off" spellcheck="false" id="token" aria-describedby="tokenHelp loginError" />
+        <label class="check"><input type="checkbox" id="tokenShow" />Mostrar o token</label>
+        <p id="loginError" class="warn" role="alert" hidden></p>
+        <button class="accent">Entrar</button>
       </form>
+      <p id="tokenHelp" class="meta">Para entrar à mão, copie o valor de ADMIN_TOKEN do arquivo studio/.env. O acesso vale até você sair ou fechar esta aba.</p>
     </main>
     <main id="desk" class="screen" data-view="desk" hidden>
       <div id="firstUse" class="warn" hidden>
@@ -61,7 +58,7 @@
       <section id="meetBox" aria-labelledby="meetTitle" hidden>
         <h2 id="meetTitle">Domus, sou eu!</h2>
         <p>Cadastre seu rosto e sua voz para o Domus cumprimentar você pelo nome. Tudo fica neste computador. Pode errar, e nunca libera acesso.</p>
-        <div id="meetSteps" class="cards"></div>
+        <details id="meetMore" open><summary>Cadastros de rosto e voz</summary><div id="meetSteps" class="cards"></div></details>
         <div class="buttons"><button id="meetNow" class="accent" disabled>Me reconheça agora</button><button id="meetVoice" disabled>Reconhecer só pela voz</button></div>
         <label class="check"><input id="meetAuto" type="checkbox" />Reconhecer e cumprimentar ao abrir o painel, no máximo a cada 30 minutos. Liga a webcam por alguns segundos e, se preciso, o microfone.</label>
         <p id="meetStatus" role="status"></p>
@@ -213,6 +210,7 @@
       <div class="eyebrow">ASSISTENTE</div>
       <h1>Modelos, estilo e privacidade</h1>
       <section class="fields">
+        <h2 class="full">Inteligência</h2>
         <label>Texto<select form="options" name="text"><option value="ollama">Ollama (local)</option><option value="gemini">Gemini (nuvem)</option></select></label><label>Visão<select form="options" name="vision"><option value="ollama">Ollama (local)</option><option value="gemini">Gemini (nuvem)</option></select></label>
         <label>Modelo Ollama<input form="options" name="local" list="locals" required /></label>
         <label>Modelo Ollama para visão<input form="options" name="local_vision" list="visions" placeholder="Vazio usa o mesmo" /></label>
@@ -221,12 +219,15 @@
         <datalist id="locals"></datalist><datalist id="visions"></datalist><datalist id="clouds"></datalist>
         <div class="buttons full"><button type="button" id="checkLocal">Listar Ollama</button><button type="button" id="checkCloud">Listar Gemini</button></div>
         <div id="list" class="full"></div>
+        <h2 class="full">Voz e idioma</h2>
         <label>Voz do painel<select form="options" name="speech"><option value="browser">Do navegador</option><option value="gemini">Gemini, natural (envia áudio ao Google)</option></select></label>
         <label>Timbre da voz Gemini<select form="options" name="speech_voice"><option>Kore</option><option>Aoede</option><option>Leda</option><option>Zephyr</option><option>Puck</option><option>Charon</option><option>Fenrir</option><option>Orus</option></select></label>
         <label class="full">Modelo de voz Gemini<input form="options" name="speech_model" required /></label>
         <label>Idioma da resposta<select form="options" name="language"><option value="pt-BR">Português</option><option value="en-US">English</option><option value="es-ES">Español</option></select></label>
-        <label>Trocas lembradas por conversa<input form="options" name="memory_turns" type="number" min="0" max="10" required /></label>
+        <h2 class="full">Conversa</h2>
+        <label class="full">Trocas lembradas por conversa<input form="options" name="memory_turns" type="number" min="0" max="10" required /></label>
         <label class="full">Estilo de resposta<textarea form="options" name="persona" maxlength="500"></textarea></label>
+        <h2 class="full">Privacidade e permissões</h2>
         <label class="check full"><input form="options" name="strict_local" type="checkbox" />Modo local estrito: bloqueia toda saída para a internet</label>
         <label class="check full"><input form="options" name="allow_cloud" type="checkbox" />Permitir envio do quadro ao Gemini quando selecionado</label>
         <label class="check full"><input form="options" name="allow_voice" type="checkbox" />Ativar a ponte de voz (Alexa e Assist)</label>
@@ -247,7 +248,7 @@
           <div class="buttons">
             <button id="voiceAdd">Cadastrar voz</button>
             <button id="voiceTry">Testar minha voz</button>
-            <button id="voiceWipe">Apagar todas as vozes</button>
+            <button id="voiceWipe" class="danger">Apagar todas as vozes</button>
           </div>
         </div>
         <form id="voiceForm" hidden autocomplete="off">
@@ -279,7 +280,7 @@
           <div id="faceList"></div>
           <div class="buttons">
             <button id="faceAdd">Cadastrar pessoa</button>
-            <button id="faceWipe">Apagar todos os rostos</button>
+            <button id="faceWipe" class="danger">Apagar todos os rostos</button>
           </div>
         </div>
         <form id="faceForm" hidden autocomplete="off">
@@ -332,14 +333,17 @@
     </main>
     <main class="screen" data-view="automation" hidden>
       <div class="eyebrow">AUTOMAÇÃO</div>
-      <h1>Dispositivos permitidos</h1>
-      <p>O Domus controla os aparelhos pelo Home Assistant, inclusive Sonoff. Só alcança os que você autorizar aqui. Eles continuam funcionando na Alexa. O passo a passo está em docs/studio/aparelhos.md.</p>
+      <h1>Luzes e tomadas</h1>
+      <div id="house"></div>
+      <h2>Aparelhos autorizados</h2>
+      <div id="entities" class="cards"></div>
+      <details id="houseManual">
+        <summary>Configuração manual</summary>
       <section class="fields">
         <label>Token do Home Assistant<input form="options" name="ha_token" type="password" autocomplete="new-password" /></label>
         <label>Entidade do botão Estado no HA<input form="options" name="entity" placeholder="switch.luz_escritorio" /></label>
         <div class="full"><div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div></div>
       </section>
-      <div id="entities" class="cards"></div>
       <section>
         <div class="line"><h2>Autorizar aparelho</h2><button id="findDevices" type="button">Buscar no Home Assistant</button></div>
         <div id="foundDevices" class="cards"></div>
@@ -350,6 +354,7 @@
           <div class="buttons full"><button class="accent" id="entitySave">Autorizar</button></div>
         </form>
       </section>
+      </details>
     </main>
     <main class="screen" data-view="help" hidden>
       <div class="line"><div><div class="eyebrow">AJUDA</div><h1>Como usar o Domus</h1></div><button id="startShow">Ver os primeiros passos</button></div>
@@ -410,5 +415,6 @@
     <script src="/assets/faces.js"></script>
     <script src="/assets/speakers.js"></script>
     <script src="/assets/meet.js"></script>
+    <script src="/assets/house.js"></script>
   </body>
 </html>

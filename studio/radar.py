@@ -28,6 +28,7 @@ SERVICES = {
     "_googlecast._tcp": ("cast", "Google Cast", False),
     "_androidtvremote2._tcp": ("androidtv_remote", "Android TV", False),
     "_airplay._tcp": ("apple_tv", "AirPlay", False),
+    "_amzn-wplay._tcp": ("", "Amazon Echo / Fire TV", False),
     "_sonos._tcp": ("sonos", "Sonos", False),
     "_axis-video._tcp": ("axis", "Axis", False),
 }
@@ -97,7 +98,8 @@ def answers(data):
 
 
 def clean(text):
-    return " ".join(re.sub(r"[^\w .,()'&+-]", " ", str(text)).split())[:60]
+    text = " ".join(re.sub(r"[^\w .,()'&+-]", " ", str(text)).split())
+    return "" if re.search(r"[0-9A-Fa-f]{16}", text) else text[:60]  # código interno não ajuda a pessoa
 
 
 def from_mdns(ip, data):
@@ -120,7 +122,7 @@ def from_ssdp(ip, data):
 
 
 def addresses():
-    """Endereços deste computador nas redes privadas. O 169.254 e a internet ficam de fora."""
+    """Endereços deste computador na rede da casa. Havendo 192.168, fica só nela: as outras costumam ser VPN, Docker ou WSL."""
     found = {a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
     probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -130,7 +132,8 @@ def addresses():
         pass
     finally:
         probe.close()
-    return sorted(a for a in found if re.match(r"10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.", a))
+    private = sorted(a for a in found if re.match(r"10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.", a))
+    return [a for a in private if a.startswith("192.168.")] or private
 
 
 def scan(seconds=4.0):
@@ -140,6 +143,10 @@ def scan(seconds=4.0):
     def add(kind, bind, port=0):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
+            if port == MDNS[1]:  # divide a porta com o sistema, para ouvir quem só responde a todos
+                s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_REUSEPORT", socket.SO_REUSEADDR), 1)
+                for a in mine:
+                    s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(MDNS[0]) + socket.inet_aton(a))
             s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)  # não sai da rede da casa
             s.bind((bind, port))
             sockets.append(s)
@@ -150,7 +157,9 @@ def scan(seconds=4.0):
 
     packets = [question(list(SERVICES)[i:i + 6]) for i in range(0, len(SERVICES), 6)]
     search = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n").encode()
-    pairs = [(add("mdns", a), add("ssdp", a)) for a in addresses()]
+    mine = addresses()
+    pairs = [(add("mdns", a), add("ssdp", a)) for a in mine]
+    add("mdns", "", MDNS[1])
     for port in (6666, 6667):
         add("tuya", "", port)
 
