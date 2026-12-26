@@ -361,7 +361,7 @@ def download(folder, base=ZOO, files=FILES):
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
             print("ok", name)
             continue
-        r = httpx.get(base + place + name, follow_redirects=True, timeout=120)
+        r = httpx.get(base + place + name, follow_redirects=True, timeout=600)
         r.raise_for_status()
         if hashlib.sha256(r.content).hexdigest() != digest:
             raise SystemExit(f"{name}: SHA-256 inesperado; nada foi gravado.")

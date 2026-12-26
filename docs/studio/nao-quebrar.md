@@ -28,6 +28,8 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 | Quem lê os pedidos recebe só a fala da pessoa e as respostas sobre aparelhos: nunca imagem, página da internet ou outra resposta do modelo | Texto em uma placa ou site não pode acionar | `chat.py:request_text` · `test_reader_never_sees_image_or_answers` |
 | Negação, condição, horário e portas são barrados no servidor, diga o modelo o que disser; portão, bomba e afins pedem confirmação e ficam fora de "tudo" | Erro do modelo não pode mover ou aquecer algo | `chat.py:plan` · `test_locks_do_not_depend_on_the_model` |
 | Texto novo na tela ou no servidor ganha linha em `i18n.js` | Senão aparece em português para todos | `check_panel.py` |
+| No modo local, nenhuma fala, foto, resposta ou nome sai do Studio; faltando uma peça, ele explica em vez de usar a nuvem | É a promessa do modo | `server.py:local_mode` · `test_local.py` |
+| Sair do modo local devolve texto, visão, voz e trava como estavam | A configuração do Gemini é da pessoa | `mode_change` · `test_switch_and_back_keeps_every_choice` |
 | O modelo nunca confirma um acionamento: depois de uma ordem não entendida, a frase é trocada por "ainda não acionei nada" | A pessoa sairia achando que ligou | `server.py:CLAIM` · `test_spoken_orders_and_no_false_claims` |
 | Consulta à internet só com a permissão marcada, no painel e com o Gemini; texto de página nunca vira ação, pois as ordens são por regras | Custo e instrução escondida em site | `web_access.py`, `generate` · `test_web.py` |
 | Ordem só aciona se todas as palavras ditas forem de um único aparelho autorizado; só o cômodo, dois alvos ou palavra a mais não acionam | Não ligar o aparelho errado | `policy.py:resolve_action`, `fits` · `test_long_names_from_home_assistant` |

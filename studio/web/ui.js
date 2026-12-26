@@ -93,8 +93,15 @@ function refresh() {
       : "Bloqueadas no Studio";
   el("mode").options[0].textContent = "Pergunta geral · " + config.text;
 }
+let mode = { local: false, voice: false };
+// Voz e escuta pelo Studio: a do Gemini ou a deste computador. Senão, resta a do navegador.
+const ownVoice = () => config.speech === "gemini" || mode.voice;
 function apply(j) {
   config = j.config;
+  mode = j.mode || mode;
+  el("modeTag").hidden = !mode.local;
+  el("modeLocal").classList.toggle("on", mode.local);
+  el("modeCloud").classList.toggle("on", !mode.local);
   for (const [k, v] of Object.entries(config)) {
     let f = fields.namedItem(k);
     if (!f) continue;
@@ -185,6 +192,34 @@ task("geminiForm", async () => {
   await start(true);
   notice("Tudo certo. Clique em Conversar por voz ou faça uma pergunta.");
 }, "onsubmit");
+async function drawMode() {
+  const m = await api("/mode"), line = (name, ok) => {
+    const p = node("p", "", ok ? "good" : "");
+    p.append(node("span", ok ? "✓ " : "○ "), node("span", name), node("span", " · "), node("span", ok ? "pronto" : "falta"));
+    return p;
+  };
+  const parts = [line("Conversar e entender pedidos", m.model), line("Ver pela câmera", m.model && m.sees), line("Ouvir você", m.hears), line("Falar com voz natural", m.speaks)];
+  if (!m.hears || !m.speaks) parts.push(node("p", "Para ouvir e falar sem internet, feche o Domus e rode uma vez, na pasta do projeto:"), node("code", m.install));
+  parts.push(node("p", "Rostos, vozes e aparelhos já funcionam neste computador. Pesquisa na internet fica desligada. A Sonoff e outras marcas podem precisar da internet para funcionar.", "meta"));
+  el("modeReady").replaceChildren(...parts);
+}
+for (const [id, local] of [["modeCloud", false], ["modeLocal", true]])
+  task(id, async () => {
+    if (local === mode.local) return;
+    talkEnd();
+    try {
+      apply(await api("/mode", { local }));
+      el("modeStatus").textContent = local ? "Modo local ligado. Nada sai deste computador. A primeira resposta pode demorar mais." : "Suas escolhas voltaram.";
+    } catch (err) {
+      el("modeStatus").textContent = err.message;
+    }
+    firstUse();
+    await drawMode();
+  });
+document.querySelector("[data-go=assistant]").addEventListener("click", () => {
+  el("modeStatus").textContent = "";
+  drawMode().catch((err) => notice(err.message));
+});
 task("webAccess", async () => {
   const wanted = el("webAccess").checked;
   try {
@@ -468,7 +503,8 @@ task("clear", async () => {
 task("mic", async () => {
   if (talking) throw Error("A conversa por voz já está ouvindo.");
   dictated = {};
-  if (config.speech === "gemini") {
+  if (mode.local && !mode.voice) throw Error("Falta instalar a voz local. Veja o comando em Assistente, no quadro do modo local.");
+  if (ownVoice()) {
     el("mic").textContent = "Ouvindo…";
     try {
       await openMic();
@@ -682,7 +718,7 @@ function quiet() {
 async function say(text, language = config.language) {
   quiet();
   const mine = turn;
-  if (config.speech !== "gemini") return browserVoice(text, false, language);
+  if (!ownVoice()) return browserVoice(text, mode.local, language);
   const sources = new Set();
   let at = 0, reader = null;
   try {
@@ -691,7 +727,7 @@ async function say(text, language = config.language) {
     const res = await fetch("/speak", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text.slice(0, 1500) }),
+      body: JSON.stringify({ text: text.slice(0, 1500), language: language || null }),
     });
     if (!res.ok) throw Error((await res.json()).detail);
     reader = res.body.getReader();
@@ -722,8 +758,8 @@ async function say(text, language = config.language) {
   } catch (err) {
     if (mine !== turn) return;
     if (!at) {
-      notice((err.message || "A voz do Gemini falhou.") + " Usei a voz do navegador.");
-      return browserVoice(text, false, language);
+      notice((err.message || (mode.local ? "A voz local falhou." : "A voz do Gemini falhou.")) + " Usei a voz do navegador.");
+      return browserVoice(text, mode.local, language);
     }
   }
   while (mine === turn && audio.currentTime < at) await pause(50);
@@ -792,7 +828,7 @@ el("talkGo").onclick = async () => {
   const id = (talking = Date.now());
   el("talkGo").textContent = "Encerrar conversa";
   try {
-    if (config.speech !== "gemini") throw Error("Em Assistente, escolha a voz do Gemini e salve para conversar por voz.");
+    if (!ownVoice()) throw Error("Para conversar por voz, escolha a voz do Gemini em Assistente ou ligue o modo local com a voz instalada.");
     if (el("talkSee").checked) {
       if (!usb) {
         usb = true;

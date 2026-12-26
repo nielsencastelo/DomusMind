@@ -7,6 +7,13 @@ py="${DM_VENVS:-$HOME/dm11}/studio/bin/python"
 [ -x "$py" ] || { python3 -m venv "$(dirname "$(dirname "$py")")"; }
 "$py" -c "import fastapi, cv2, onnxruntime, cryptography, websockets" 2>/dev/null || "$py" -m pip install -q -r requirements.txt
 "$py" faces.py; "$py" speakers.py
+# Voz local, só quando pedida: baixa cerca de 850 MB uma vez. Depois, nada é baixado.
+if [ "${DM_LOCAL_VOICE:-}" = 1 ]; then
+  uv="$(command -v uv || echo "${DM_VENVS:-$HOME/dm11}/uv")"
+  "$py" -m pip install -q -r requirements-local.txt 2>/dev/null || "$uv" pip install -q -p "$py" -r requirements-local.txt
+  "$py" local_voice.py
+fi
+export DM_LOCAL_COMMAND='powershell -ExecutionPolicy Bypass -File .\RODAR-WSL.ps1 -Local'
 set -a; . <(tr -d '\r' <.env); set +a
 windows="$(ip route show default | awk '{print $3; exit}')"
 export OLLAMA_URL="http://$windows:11434" HA_URL="http://$windows:8123" DOMUS_URL="http://$windows:8000"

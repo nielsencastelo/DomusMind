@@ -737,3 +737,7 @@ code { display: block; background: #0b0d0c; border: 1px solid var(--stroke); bor
 #houseFlow:not(:empty) { margin-top: 20px; padding: 18px; background: #131614; border: 1px solid #3d6a4d; border-radius: 9px; }
 #houseFlow > :last-child { margin-bottom: 0; }
 .sources { display: block; margin-top: 8px; font-weight: 400; letter-spacing: 0; color: var(--dim); }
+#modeReady > p { margin: 5px 0; }
+#modeReady > .meta { margin-top: 14px; }
+#modeStatus:empty { display: none; }
+#modeBox .tabs button { white-space: normal; }

@@ -57,6 +57,10 @@ SCHEMA = {
 NEGATED = re.compile(r"\b(?:nao|nunca|jamais|nem|don t|do not|never|no) (?:\w+ ){0,3}?(?:des)?(?:lig|acend|apag|ativ|turn|switch|enciend|encend|prend)")
 LATER = re.compile(
     r"\b(?:quando|depois que|daqui a|amanha|mais tarde|as \d+ ?(?:h|hora)|se (?!puder|der|possivel)|when|if|later|tomorrow|at \d+|cuando|manana|mas tarde|si )\b")
+# Palavras que lembram aparelhos, para o modelo local não ser consultado à toa.
+ABOUT = re.compile(
+    r"\b(?:(?:des)?lig\w*|acend\w*|apag\w*|(?:des)?ativ\w*|clare\w*|clarid\w*|escur\w*|ilumin\w*|luz(?:es)?|lampada\w*|abajur\w*|tomada\w*|ventilador\w*|aparelho\w*"
+    r"|bota|tira|tudo|turn|switch|lights?|lamps?|dark|bright\w*|plugs?|enciend\w*|encend\w*|prend\w*|luces|oscur\w*|enchufe\w*)\b")
 YES = re.compile(
     r"^(?:(?:sim|isso|quero|pode|claro|por favor|ok|okay|ta|ta bom|beleza|uhum|aham|manda|vai|liga|desliga|confirmo|com certeza|faz isso|yes|yeah|sure|please|do it|go ahead"
     r"|si|dale|claro que sim|claro que si|ser|sim por favor) ?)+$")

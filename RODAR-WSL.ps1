@@ -1,5 +1,6 @@
 # Roda o Studio direto no WSL, sem Docker, usando o Ollama do Windows. Uso: .\RODAR-WSL.ps1   Para desligar: .\RODAR-WSL.ps1 -Parar
-param([switch]$Parar)
+# Com -Local, instala uma vez a voz e a escuta que funcionam sem internet (cerca de 850 MB).
+param([switch]$Parar, [switch]$Local)
 $ErrorActionPreference = "Stop"
 $pasta = Join-Path $env:LOCALAPPDATA "DomusMind"
 $registro = Join-Path $pasta "wsl.pid"
@@ -32,7 +33,8 @@ if (-not $python) { throw "Instale o Python no Windows: ele leva o WSL ate o Oll
 $bytes = New-Object byte[] 24
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $env:DM_HELPER = [BitConverter]::ToString($bytes) -replace "-"
-$env:WSLENV = (@($env:WSLENV, "DM_HELPER") | Where-Object { $_ }) -join ":"
+$env:WSLENV = (@($env:WSLENV, "DM_HELPER", "DM_LOCAL_VOICE") | Where-Object { $_ }) -join ":"
+$env:DM_LOCAL_VOICE = if ($Local) { "1" } else { "" }
 $ponte = Start-Process $python -ArgumentList "`"$PSScriptRoot\scripts\ponte_wsl.py`" $ip 11434 8123 8000" -WindowStyle Hidden -PassThru -RedirectStandardError "$pasta\ponte.log"
 Save-Id $ponte
 
@@ -41,7 +43,7 @@ $studio = Start-Process wsl.exe -ArgumentList "-e bash `"$raiz/scripts/studio_ws
 Save-Id $studio
 
 Write-Output "Ligando o Domus no WSL..."
-for ($n = 0; $n -lt 120; $n++) {
+for ($n = 0; $n -lt $(if ($Local) { 2400 } else { 120 }); $n++) {
     Start-Sleep -Milliseconds 500
     if ($studio.HasExited) { Get-Content "$pasta\studio.log", "$pasta\studio-erros.log" -Tail 10; throw "O Studio nao iniciou." }
     try { if ((Invoke-RestMethod "http://127.0.0.1:8787/health" -TimeoutSec 2).ok) {

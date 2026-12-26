@@ -1,5 +1,23 @@
 # Decisões
 
+## 26/12/2026 · Tudo neste computador
+
+Origem: pedido do usuário para rodar sem a web, mantendo o Gemini como está.
+
+| Decisão | Por quê |
+|---|---|
+| Uma chave só, que guarda as escolhas e as devolve | Ninguém precisa refazer a configuração do Gemini |
+| O estado fica em `local.json`, e `settings.bin` recebe só valores que a versão antiga conhece | Voltar a versão continua possível |
+| O modo só vale com `strict_local` e Ollama em texto e visão | A trava de rede é a mesma já testada |
+| Whisper `small` e Kokoro no processador | A placa fica para o modelo de conversa |
+| `sherpa-onnx` fixado na linha 1.x | A 2.x deixou de falar português com o Kokoro |
+| Instalação à parte, `requirements-local.txt` | São 850 MB que quem usa o Gemini não precisa |
+| No Ollama, primeiro lê o pedido e só depois responde, e só lê se a fala lembrar aparelhos | Duas chamadas juntas disputavam a mesma placa |
+| Sem o modelo configurado, escolhe outro instalado que veja imagens | O padrão `gemma3:4b` não estava instalado |
+
+🟢 `test_local.py`; conversa completa nesta máquina sem uso do Gemini; voz e escuta com a rede cortada. 🔴 Docker não executado e voz humana não testada.
+🟡 A visão do `qwen3.5:4b` errou o lado em uma de duas rodadas e o objeto nas duas; o Gemini acertou.
+
 ## 26/12/2026 · Uso do Gemini no painel
 
 Origem: o usuário quer economizar e avalia modelos locais. Antes de trocar algo, era preciso saber onde está o gasto.

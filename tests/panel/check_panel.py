@@ -265,6 +265,24 @@ def check_meet(page, name, dictation):
     s.book.wipe(), s.voices.wipe()
 
 
+def check_local(page, name):
+    before = {f: getattr(s.cfg, f) for f in s.CHOICES}
+    page.click("[data-go=assistant]")
+    wait(page, "modeReady.children.length > 3")
+    check(page.is_visible("#modeReady code"), f"{name}: modo local mostra o que falta instalar")
+    page.click("#modeLocal")
+    wait(page, "modeStatus.textContent.includes('Nada sai deste computador')")
+    page.screenshot(path=str(out / f"{name}-local.png"), full_page=True)
+    page.click("[data-go=desk]")
+    check(page.is_visible("#modeTag") and s.local_mode(), f"{name}: Central avisa que está no modo local")
+    page.click("#mic")
+    wait(page, "toast.textContent.includes('Falta instalar a voz local')")
+    page.click("[data-go=assistant]")
+    page.click("#modeCloud")
+    wait(page, "modeStatus.textContent.includes('Suas escolhas voltaram')")
+    check({f: getattr(s.cfg, f) for f in s.CHOICES} == before, f"{name}: sair do modo local devolve as escolhas")
+
+
 def check_output(page, name):
     page.click("[data-go=desk]")
     page.click("#outputTest")
@@ -287,7 +305,8 @@ def check_voices(page, name, talk):
         page.evaluate("window.vtrack = mic.getAudioTracks()[0]")
         wait(page, f"voiceCount.textContent.startsWith('{n} /') && !voiceRecord.disabled", 20)
 
-    before = len(net.calls)
+    outside = lambda: [c[0] for c in net.calls if c[0] not in ("localhost", "127.0.0.1")]
+    before = len(outside())
     page.click("[data-go=desk]")
     page.fill("#question", "cadastre minha voz")
     page.click("#send")
@@ -306,7 +325,7 @@ def check_voices(page, name, talk):
     page.screenshot(path=str(out / f"{name}-vozes.png"), full_page=True)
     page.click("#voiceTry")
     wait(page, "voiceStatus.textContent.includes('Parece ser Ana')", 20)
-    check(len(net.calls) == before, f"{name}: cadastro e teste de voz não saem do computador")
+    check(len(outside()) == before, f"{name}: cadastro e teste de voz não saem do computador")
     page.click("#voiceAdd")
     page.fill("#voiceName", "Bia")
     page.check("#voiceConsent")
@@ -472,6 +491,7 @@ with sync_playwright() as p:
             check(not left, f"{name}: {language} sem texto em português nem rolagem {sorted(set(left))[:12]}")
         check_faces(page, name)
         check_meet(page, name, dictation)
+        check_local(page, name)
         check_output(page, name)
         check_voices(page, name, dictation)
         errors = [e for e in errors if "403" not in e]  # o navegador registra a recusa do token errado

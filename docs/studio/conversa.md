@@ -29,6 +29,10 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 Não há frase certa: "dá uma claridade aqui", "agora desliga a outra", "apaga tudo", "quem está do meu lado?", "e a roupa dela?". Um pedido e uma pergunta
 podem vir juntos: "liga a luz e me diz as notícias". Portão, bomba e aquecedor pedem confirmação. Ele ainda não programa ações para depois.
 
+## Sem internet
+
+Em **Assistente → Onde o Domus pensa**, escolha **Tudo neste computador**. Instalação e diferenças: [as IAs do projeto](../ia/README.md).
+
 ## Idiomas
 
 Fale em português, inglês ou espanhol: ele responde no mesmo idioma. "Responda em inglês" fixa o idioma da conversa; "fale em português" desfaz.

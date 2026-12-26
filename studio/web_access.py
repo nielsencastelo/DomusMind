@@ -24,6 +24,11 @@ SAY = {
     "en-US": "Internet access is off. In Assistant, under Privacy and permissions, tick “Allow internet lookups”. It uses Gemini.",
     "es-ES": "La consulta a internet está desactivada. En Asistente, en Privacidad y permisos, marca “Permitir consultar internet”. Usa Gemini.",
 }
+LOCAL = {
+    "pt-BR": "Estou no modo local, sem internet. Para pesquisar, volte ao Gemini em Assistente.",
+    "en-US": "I am in local mode, without internet. To search, switch back to Gemini in Assistant.",
+    "es-ES": "Estoy en modo local, sin internet. Para buscar, vuelve a Gemini en Asistente.",
+}
 
 
 class Permission:

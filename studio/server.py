@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header, Request, Path as Fl
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-import chat, faces, house, idiomas, policy, radar, speakers, store, tasks, usage, web_access
+import chat, faces, house, idiomas, local_voice, policy, radar, speakers, store, tasks, usage, web_access
 from ipaddress import ip_address
 from models import (
     PRIMARY,
@@ -64,6 +64,9 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 cfg = store.load(FILE, vault)
 book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
 voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
+own_voice = local_voice.Local(faces.FOLDER)
+KEEP = "30m"  # no modo local, o modelo fica carregado entre uma conversa e outra
+MODE_FILE = DATA / "local.json"  # modo "tudo neste computador" e o que restaurar ao sair dele
 meter = usage.Meter(DATA / "usage.json")
 web = web_access.Permission(DATA / "web.json")
 face_lock = asyncio.Lock()
@@ -156,7 +159,91 @@ def settings():
     return dict(
         config=cfg.model_dump(exclude={*private, *REGISTRY, "version", "alexa_registered"}),
         saved={f: bool(getattr(cfg, f)) for f in private},
+        mode=dict(local=local_mode(), voice=local_mode() and own_voice.hears() and own_voice.speaks()),
     )
+
+
+CHOICES = ("text", "vision", "speech", "strict_local")
+
+
+def mode_saved():
+    try:
+        found = json.loads(MODE_FILE.read_text("utf8"))
+        return found if isinstance(found, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def local_mode():
+    """Tudo neste computador: vale só enquanto as travas também valem."""
+    return cfg.strict_local and (cfg.text, cfg.vision) == ("ollama", "ollama") and mode_saved().get("on") is True
+
+
+class Mode(BaseModel):
+    local: bool
+
+
+def pick_local(found):
+    """O modelo escolhido, se estiver instalado. Senão, um que veja imagens e caiba em uma placa comum; o medido vem primeiro."""
+    if cfg.local in found or not found:
+        return cfg.local
+    here = [m for m in found.values() if not m["remote"] and m["vision"]]
+    return min(here, key=lambda m: (m["name"] != "qwen3.5:4b", m["gb"] > 10, m["gb"]))["name"] if here else cfg.local
+
+
+@app.get("/mode", dependencies=[Depends(admin)])
+async def mode_state():
+    """O que já está pronto para funcionar sem internet."""
+    try:
+        found = {m["name"]: m for m in await catalog()}
+    except HTTPException:
+        found = None
+    chosen = pick_local(found or {})
+    model = (found or {}).get(chosen)
+    return dict(
+        local=local_mode(), model_name=chosen, ollama=found is not None, model=bool(model) and not model["remote"],
+        sees=bool(((found or {}).get(cfg.local_vision) or model or {}).get("vision")), hears=own_voice.hears(), speaks=own_voice.speaks(),
+        install=os.getenv("DM_LOCAL_COMMAND", "INICIAR.bat -Local"),
+    )
+
+
+@app.post("/mode", dependencies=[Depends(admin)])
+async def mode_change(m: Mode):
+    """Liga guardando as escolhas atuais; desliga devolvendo todas, inclusive as do Gemini."""
+    if m.local and not local_mode():
+        ready = await mode_state()
+        if not ready["model"]:
+            fail(f"Falta o modelo {ready['model_name']} no Ollama deste computador. Escolha outro em Modelo Ollama e salve." if ready["ollama"]
+                 else "O Ollama não respondeu. Abra-o neste computador e tente de novo.", 409)
+        store.write(MODE_FILE, json.dumps({"on": True, "before": {f: getattr(cfg, f) for f in CHOICES}}).encode())
+        installed = {} if ready["model_name"] == cfg.local else dict(local=ready["model_name"], local_vision="")
+        commit(cfg.model_copy(update=dict(text="ollama", vision="ollama", speech="browser", strict_local=True, **installed)))
+        warming[:] = [asyncio.create_task(asyncio.to_thread(warm_up, cfg.language)), asyncio.create_task(load_model())]
+    elif not m.local and mode_saved().get("on"):
+        before = {f: v for f, v in (mode_saved().get("before") or {}).items() if f in CHOICES}
+        store.write(MODE_FILE, json.dumps({"on": False}).encode())
+        commit(Config.model_validate({**cfg.model_dump(), **before}))
+    memory.clear()
+    contexts.clear()
+    return settings()
+
+
+warming = []
+
+
+async def load_model():
+    """Põe o modelo na memória antes da primeira pergunta. Sem isso, ela esperou 24 s em uma placa ocupada."""
+    try:
+        await request(OLLAMA + "/api/generate", {"model": cfg.local, "keep_alive": KEEP}, timeout=120)
+    except HTTPException:
+        log.warning("O modelo local não carregou antes da primeira pergunta.")
+
+
+def warm_up(language):
+    try:
+        own_voice.warm(language)
+    except Exception as exc:
+        log.warning("A voz local não carregou: %s", type(exc).__name__)
 
 
 @app.post("/settings", dependencies=[Depends(admin)])
@@ -169,6 +256,8 @@ async def update(data: Config):
     for f in (*REGISTRY, "version", "alexa_registered"):
         setattr(data, f, getattr(cfg, f))
     commit(data)
+    if mode_saved().get("on") and not local_mode():  # escolheu a nuvem à mão: o modo local acabou
+        store.write(MODE_FILE, json.dumps({"on": False}).encode())
     memory.clear()
     contexts.clear()
     infos.clear()
@@ -576,6 +665,8 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
             if "thinking" in can:
                 # Sem isto o raciocínio consome num_predict e a resposta volta vazia.
                 body["think"] = False
+            if local_mode():
+                body["keep_alive"] = KEEP
             try:
                 d = await request(OLLAMA + "/api/chat", body)
             except HTTPException as exc:
@@ -680,6 +771,13 @@ async def read_request(question, said, devices):
         return ""
 
 
+def device_talk(q):
+    """Vale gastar uma leitura do modelo local? Sim, se a fala lembra aparelhos ou se a conversa acabou de tratar deles."""
+    ctx, plain = context("painel", q.session), policy.norm(q.question)
+    names = {w for e in cfg.entities for w in policy.words(e.name + " " + e.room)}
+    return bool("offer" in ctx or any(answer for _, answer in ctx.get("said", [])[-2:]) or chat.ABOUT.search(plain) or names & policy.words(q.question))
+
+
 async def panel_request(q, language):
     """Pedido sobre aparelhos entendido pelo contexto. O modelo só escolhe em uma lista fechada, a partir da fala da pessoa."""
     ctx, devices, plain = context("painel", q.session), chat.usable(cfg.entities), policy.norm(q.question)
@@ -757,7 +855,7 @@ def panel_voice(q, language):
 def keep_home(text):
     """A resposta cita alguém cujo nome não foi autorizado para o Google? Então o painel fala com a voz do próprio computador."""
     said = f" {faces.plain(text)} "
-    return any(f" {faces.plain(p.name)} " in said for b in (book, voices) if b.enabled and not b.data.cloud_name for p in b.data.people)
+    return not local_mode() and any(f" {faces.plain(p.name)} " in said for b in (book, voices) if b.enabled and not b.data.cloud_name for p in b.data.people)
 
 
 async def panel_face(q, language):
@@ -863,12 +961,15 @@ async def ask(q: Question):
     elif known := panel_voice(q, language) or await panel_face(q, language):
         result = known
     elif web_access.asked(q.question, policy.norm(q.question)) and not (web.enabled and (cfg.vision if q.image else cfg.text) == "gemini"):
-        result = {"answer": web_access.SAY[language], "model": "internet", "provider": "local"}
+        result = {"answer": (web_access.LOCAL if local_mode() else web_access.SAY)[language], "model": "internet", "provider": "local"}
     else:
-        reply = asyncio.create_task(panel_reply(q, language))  # ao mesmo tempo que a leitura do pedido, para não atrasar a conversa
-        wish = None
+        # Com o Gemini, ler o pedido e responder correm juntos. No Ollama eles disputariam a mesma placa: um por vez, e só se parecer um pedido.
+        here = cfg.text == "ollama"
+        wish = await panel_request(q, language) if here and q.chat and device_talk(q) else None
+        alone = here and (not wish["more"] if wish else bool(device))  # o pedido já respondeu tudo
+        reply = asyncio.create_task(asyncio.sleep(0) if alone else panel_reply(q, language))
         try:
-            if q.chat:
+            if q.chat and not here:
                 wish = await panel_request(q, language)
         except BaseException:
             reply.cancel()
@@ -908,6 +1009,7 @@ async def web_change(w: WebAccess):
     return web_state()
 
 
+NO_VOICE = "Falta instalar a voz local. Veja o comando em Assistente, no quadro do modo local."
 HEAR = "gemini-3.5-flash-lite"
 
 
@@ -942,6 +1044,20 @@ async def who_talks(raw):
     return {"heard": heard, **({"person": person} if person else {})}
 
 
+async def hear_here(raw):
+    if not own_voice.hears():
+        fail(NO_VOICE, 409)
+    try:
+        sound = speakers.read(raw)
+    except faces.Problem as exc:
+        fail(exc.message)
+    names = [x for e in cfg.entities for x in (e.name, e.room) if x][:20]
+    known = asyncio.create_task(who_talks(raw))
+    text, heard_as = await asyncio.to_thread(own_voice.hear, sound, names)
+    language = idiomas.detect(text, policy.norm(text)) or (heard_as if len(text.split()) > 2 else "")
+    return {"text": text, **({"language": language} if language else {}), **await known}
+
+
 @app.post("/listen", dependencies=[Depends(admin)])
 async def hear(a: Audio):
     try:
@@ -950,6 +1066,8 @@ async def hear(a: Audio):
             raise ValueError
     except ValueError:
         fail("Áudio inválido.")
+    if local_mode():
+        return await hear_here(raw)
     google_voice()  # recusa antes de qualquer trabalho
     names = list(dict.fromkeys(x for e in cfg.entities for x in (e.name, e.room) if x))[:30]
     # "Palavra por palavra" importa: com a lista de nomes e sem isso, "desliga o canal dois" virava só "Canal2".
@@ -972,6 +1090,7 @@ async def hear(a: Audio):
 
 class Speech(BaseModel):
     text: str = Field(min_length=1, max_length=1500)
+    language: Literal["pt-BR", "en-US", "es-ES"] | None = None
 
 
 async def pcm(headers, text):
@@ -1003,6 +1122,18 @@ async def pcm(headers, text):
 
 @app.post("/speak", dependencies=[Depends(admin)])
 async def speak(q: Speech):
+    if local_mode():
+        if not own_voice.speaks():
+            fail(NO_VOICE, 409)
+        parts = local_voice.sentences(q.text)
+        if not parts:
+            fail("Não há texto para falar.")
+
+        async def here():
+            for part in parts:
+                yield await asyncio.to_thread(own_voice.say, part, q.language or cfg.language)
+
+        return StreamingResponse(here(), media_type="application/octet-stream")
     chunks = pcm(google_voice(), q.text)
     try:
         first = await anext(chunks)  # antes de responder, para o erro virar mensagem no painel

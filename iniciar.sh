@@ -7,6 +7,8 @@ if [ ! -f .env ]; then
   if command -v python3 >/dev/null; then python3 setup_studio.py >/dev/null
   else docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work python:3.11-slim python setup_studio.py >/dev/null; fi
 fi
+# Com --local, inclui a voz e a escuta que funcionam sem internet: baixa cerca de 850 MB uma vez.
+if [ "${1:-}" = --local ] && ! grep -q '^DM_LOCAL_VOICE=' .env; then printf '\nDM_LOCAL_VOICE=1\n' >> .env; fi
 # Com RELAY_URL preenchido em .env, liga também o agente da Alexa.
 files=(-f compose.yaml)
 if grep -Eq '^RELAY_URL=[^[:space:]]+' .env; then files+=(-f compose.kinghost.yaml); fi

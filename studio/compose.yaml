@@ -1,7 +1,10 @@
 name: domus-studio
 services:
   studio:
-    build: .
+    build:
+      context: .
+      args:
+        LOCAL_VOICE: "${DM_LOCAL_VOICE:-0}"
     env_file: .env
     ports:
       - "127.0.0.1:8787:8787"

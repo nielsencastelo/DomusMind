@@ -1,0 +1,4 @@
+# Só para o modo "tudo neste computador": ouvir e falar sem internet. Instale depois de requirements.txt.
+faster-whisper==1.2.1
+# A linha 2.x deixou de falar português com o Kokoro. A 1.x inclui o espeak-ng, que é GPL-3.0.
+sherpa-onnx==1.13.8

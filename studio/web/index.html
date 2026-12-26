@@ -72,7 +72,7 @@
           <div class="eyebrow">CENTRAL RESIDENCIAL</div>
           <h1>Visão e conversa</h1>
         </div>
-        <span id="voice"></span>
+        <span><span id="modeTag" class="tag good" hidden>Modo local</span> <span id="voice"></span></span>
       </div>
       <div class="grid">
         <section>
@@ -209,6 +209,13 @@
     <main class="screen" data-view="assistant" hidden>
       <div class="eyebrow">ASSISTENTE</div>
       <h1>Modelos, estilo e privacidade</h1>
+      <section id="modeBox" aria-labelledby="modeTitle">
+        <h2 id="modeTitle">Onde o Domus pensa</h2>
+        <p>Troque quando quiser. As suas escolhas e a chave do Gemini ficam guardadas e voltam quando você sair do modo local.</p>
+        <div class="tabs" role="group" aria-labelledby="modeTitle"><button type="button" id="modeCloud">Minhas escolhas (Gemini ou Ollama)</button><button type="button" id="modeLocal">Tudo neste computador, sem internet</button></div>
+        <div id="modeReady"></div>
+        <p id="modeStatus" role="status"></p>
+      </section>
       <section class="fields">
         <h2 class="full">Inteligência</h2>
         <label>Texto<select form="options" name="text"><option value="ollama">Ollama (local)</option><option value="gemini">Gemini (nuvem)</option></select></label><label>Visão<select form="options" name="vision"><option value="ollama">Ollama (local)</option><option value="gemini">Gemini (nuvem)</option></select></label>

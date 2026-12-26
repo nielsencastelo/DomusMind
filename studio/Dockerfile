@@ -8,6 +8,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 ENV DM_FACES=/srv/.modelos
 COPY faces.py speakers.py store.py models.py ./
 RUN python faces.py && python speakers.py
+# Voz local opcional: DM_LOCAL_VOICE=1 em studio/.env, e reconstrua a imagem.
+ARG LOCAL_VOICE=0
+COPY requirements-local.txt local_voice.py ./
+RUN if [ "$LOCAL_VOICE" = 1 ]; then pip install --no-cache-dir -r requirements-local.txt && python local_voice.py; fi
 COPY *.py ./
 COPY integrations/lambda_function.py integrations/pt-BR.json integrations/
 COPY web web

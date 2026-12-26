@@ -1,5 +1,6 @@
 # Uso: INICIAR.bat, com dois cliques, ou .\INICIAR.ps1. Com -Casa, liga tambem o Home Assistant para luzes e tomadas.
-param([switch]$Casa)
+# Com -Local, inclui a voz e a escuta que funcionam sem internet: baixa cerca de 850 MB uma vez.
+param([switch]$Casa, [switch]$Local)
 $ErrorActionPreference = "Stop"
 $i = @("en", "pt", "es").IndexOf((Get-Culture).TwoLetterISOLanguageName)
 if ($i -lt 0) { $i = 0 }
@@ -25,6 +26,7 @@ try {
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path ".env")) { throw (Get-Phrase "Could not create studio/.env." "Nao consegui criar studio/.env." "No pude crear studio/.env.") }
     }
     Write-Output (Get-Phrase "Starting Domus. The first time takes a few minutes..." "Ligando o Domus. Na primeira vez, leva alguns minutos..." "Iniciando Domus. La primera vez tarda unos minutos...")
+    if ($Local -and -not (Select-String -Path ".env" -Pattern "^DM_LOCAL_VOICE=" -Quiet)) { [IO.File]::AppendAllText((Join-Path $PWD ".env"), "`nDM_LOCAL_VOICE=1`n") }
     # Com RELAY_URL preenchido em .env, liga também o agente da Alexa.
     $files = @("-f", "compose.yaml")
     if (Select-String -Path ".env" -Pattern "^RELAY_URL=\S+" -Quiet) { $files += @("-f", "compose.kinghost.yaml") }

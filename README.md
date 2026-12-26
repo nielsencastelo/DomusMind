@@ -7,7 +7,7 @@
 **Get a greeting by name, ask what’s on camera and turn on the office light.**<br>
 DomusMind brings local AI, cameras and Home Assistant together on your computer.
 
-[**Try Studio**](#quick-start) · [**AI models**](#ai-models-in-studio) · [**Face and voice recognition**](#face-and-voice-recognition) · [**Voice**](#voice) · [**Explore Platform**](#platform) · [**Documentation**](#documentation)
+[**Try Studio**](#quick-start) · [**The AI team**](#the-ai-team-behind-your-home) · [**Face and voice recognition**](#face-and-voice-recognition) · [**Voice**](#voice) · [**Explore Platform**](#platform) · [**Documentation**](#documentation)
 
 [English](docs/guia/en.md) · [Português do Brasil](docs/guia/pt-BR.md) · [Español](docs/guia/es.md)
 
@@ -94,7 +94,7 @@ Open **Home → Domus, it's me! → Face and voice records**. Each person can en
 | Route | Where it runs | Get started |
 | --- | --- | --- |
 | **Home Assistant Assist** | Can run locally with local speech recognition, synthesis and model configuration. | [Connect the conversation agent](docs/voice-1.1/INSTALACAO_HA.md) |
-| **Studio hands-free conversation** | Uses a microphone and Gemini. Audio goes to Google. Camera input is optional. | [Set up voice in the panel](docs/studio/conversa.md) |
+| **Studio hands-free conversation** | With Gemini, audio goes to Google. In [local mode](docs/ia/README.md), Whisper and Kokoro keep it on your computer. Camera input is optional. | [Set up voice in the panel](docs/studio/conversa.md) |
 | **Amazon Echo** | The custom Alexa skill uses Amazon’s cloud and requires internet access. The model can run at home. | [Hosted relay](docs/alexa/README.md) or [AWS Lambda](docs/voice-1.1/ALEXA.md) |
 
 The included Alexa skill speaks Brazilian Portuguese. After setup, say **“Alexa, abrir Central Domus.”** The skill runs alongside existing Alexa routines. Open **Help** in Studio for supported phrases and setup checks.
@@ -106,6 +106,26 @@ After [configuring Gemini](docs/studio/conversa.md), choose **Home → Talk by v
 - **Follow up on a scene.** With webcam sharing enabled, hold up an object and ask *“What am I holding?”* Then ask *“What color is it?”* Studio uses recent conversation context and can capture a fresh frame for a visual question.
 - **Talk without video.** Clear **Show the webcam to Domus while talking** before starting. If you enrolled your voice, try *“Do you recognize my voice?”*
 - **Look something up.** Enable internet lookups in **Assistant** to ask Gemini to search Google or open a site. Studio shows available sources below the reply. Searches send the question to Google and may incur charges.
+
+## The AI team behind your home
+
+**One hears you. One sees. One knows your face. One answers. You choose where they think.**
+
+| Meet the team | What it does for you | Local mode | Gemini mode |
+| --- | --- | :---: | :---: |
+| 🧠 **Qwen 3.5** or **Gemma**, through Ollama | Understands *“make it brighter in here”*, chats and describes what the camera sees | ✅ | optional |
+| ✨ **Gemini Flash** | Faster, sharper conversation and vision, plus Google Search | — | ✅ |
+| 👂 **Whisper** | Turns your speech into text without the internet | ✅ | — |
+| 🗣️ **Kokoro** | Natural voice in Portuguese, English and Spanish, without the internet | ✅ | — |
+| 🎙️ **Gemini TTS**, Kore voice | The most natural voice | — | ✅ |
+| 🙂 **YuNet + SFace** | Greets you by name when it sees you | ✅ | ✅ |
+| 🔊 **CAM++** | Knows who is speaking | ✅ | ✅ |
+
+> **No internet? No problem.** Open **Assistant → Where Domus thinks → Everything on this computer**. Studio blocks its own internet requests, and your Gemini settings come
+> back when you switch off local mode. Install the local ears and voice once with `RODAR-WSL.ps1 -Local`, `INICIAR.bat -Local` or `bash iniciar.sh --local`.
+
+Platform adds its own crew: **LangGraph** agents, **YOLO** detection, **faster-whisper**, **XTTS v2** and a choice of Ollama, Gemini, OpenAI or Claude per agent.
+[See every model, licence and measured result](docs/ia/README.md).
 
 ## AI models in Studio
 
@@ -119,8 +139,8 @@ Open **Assistant** to check your text, vision and voice settings. The table list
 | Describe objects and scenes | A vision-capable Ollama model or Gemini Flash. If you leave the separate Ollama vision model blank, Studio uses the selected text model for images too. | Local with a downloaded vision model. Sending frames to Gemini requires permission. |
 | [Locate and recognize faces](studio/faces.py) | YuNet locates faces. SFace compares each face with enrolled profiles. | Local CPU via OpenCV. |
 | [Identify the speaker](studio/speakers.py) | CAM++ compares a voice sample with enrolled voices. This feature is experimental. | Local CPU via ONNX Runtime. |
-| Transcribe speech during **Talk by voice** | `gemini-3.5-flash-lite` converts microphone audio to text. | Google receives the audio, even when speaker identification runs locally. |
-| Read replies aloud | Gemini speech synthesis defaults to `gemini-3.8-flash-lite-tts` with the **Kore** voice. The panel also offers browser read-aloud. | Gemini receives the reply text. Browser processing depends on the installed voice. |
+| Transcribe speech during **Talk by voice** | `gemini-3.5-flash-lite` converts microphone audio to text. | Google receives the audio, even when speaker identification runs locally. Local mode uses Whisper on your CPU instead. |
+| Read replies aloud | Gemini speech synthesis defaults to `gemini-3.8-flash-lite-tts` with the **Kore** voice. The panel also offers browser read-aloud. | Gemini receives the reply text. Browser processing depends on the installed voice. Local mode uses Kokoro on your CPU instead. |
 
 During initial Gemini setup, Studio checks the models available to your API key. It tries `gemini-3.6-flash`, `gemini-3.5-flash-lite` and `gemini-2.5-flash` in that order for chat and, if you allow photo sharing, vision.
 

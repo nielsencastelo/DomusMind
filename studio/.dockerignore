@@ -1,5 +1,6 @@
 *
 !requirements.txt
+!requirements-local.txt
 !*.py
 setup_studio.py
 test_voice_local.py

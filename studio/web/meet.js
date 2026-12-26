@@ -61,7 +61,7 @@ const meetPanel = (() => {
   }
   // O nome só vai à voz do Google com a autorização daquele cadastro. Senão, fala a voz deste computador.
   async function speak(text, cloud, language) {
-    if (cloud) return say(text, language);
+    if (cloud || mode.voice) return say(text, language);
     quiet();
     for (let i = 0; i < 10 && window.speechSynthesis && !speechSynthesis.getVoices().length; i++) await pause(100);
     return browserVoice(text, true, language);
