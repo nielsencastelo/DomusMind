@@ -410,6 +410,24 @@ class V2(unittest.TestCase):
                 self.assertEqual(ask(q), self.net.text, q)
             self.assertIn(words[2], ask({"en-US": "Open the gate", "es-ES": "Cierra el portón"}[language]))
 
+    def test_long_names_from_home_assistant(self):
+        luz = dict(entity_id="switch.s_1", name="Interruptor escritório Luz", actions=True)
+        canal = dict(entity_id="switch.s_2", name="Interruptor escritório Canal2", actions=True)
+        self.set(ha_token="h", entities=[canal, luz], allow_actions=True)
+        ask = lambda q: self.ui.post("/ask", json=dict(question=q, talk=True)).json()["answer"]
+        for q, name in (("liga a luz do meu escritório", "Luz"), ("Liga a luz do escritório.", "Luz"), ("ligue o interruptor da luz do escritório", "Luz"),
+                        ("ligue o canal 2", "Canal2"), ("ligue o canal2 do escritório", "Canal2"), ("Turn on the light in the escritório", "Luz")):
+            self.net.states.clear()
+            self.assertIn(f"Interruptor escritório {name}: ", ask(q), q)
+            self.assertEqual(len(self.net.states), 1, q)
+            self.net.states.clear()
+        self.ui.post("/clear", json={})
+        for q in ("ligue a luz da cozinha", "ligue o escritório", "ligue a luz e o canal 2", "ligue a cafeteira do escritório", "ligue a luz do escritório e abra o portão"):
+            ask(q)
+            self.assertEqual(self.net.states, {}, q)
+        self.assertIn("Qual", ask("ligue o interruptor do escritório"))
+        self.assertIn("Luz: ligado", ask("a luz"))
+
     def test_first_setup_with_gemini(self):
         names = [dict(name="models/gemini-3.6-flash"), dict(name="models/x")]
         self.net.gemini = lambda body: httpx.Response(200, json=dict(models=names))

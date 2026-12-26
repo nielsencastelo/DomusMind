@@ -130,8 +130,10 @@ async def devices(url, token):
             continue
         owner = owners.get(known.get("device_id"), {})
         name = str(state.get("attributes", {}).get("friendly_name") or entity_id)[:60].strip()
+        # Sem cômodo no Home Assistant, aproveita o que estiver no nome: "Interruptor escritório Luz".
+        place = next((w for w in name.split() if policy.PLACE.fullmatch("na " + policy.norm(w))), "")
         found.append(dict(
-            entity_id=entity_id, name=name, room=(areas.get(known.get("area_id") or owner.get("area_id")) or "")[:60],
+            entity_id=entity_id, name=name, room=(areas.get(known.get("area_id") or owner.get("area_id")) or place[:1].upper() + place[1:])[:60],
             brand=str(owner.get("manufacturer") or "")[:40], state=str(state.get("state"))[:30],
             careful=domain == "switch" and bool(CAREFUL.search(policy.norm(name + " " + entity_id.replace("_", " ").replace(".", " ")))),
         ))

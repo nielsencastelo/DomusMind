@@ -49,6 +49,8 @@ conta no Home Assistant.
 | "Agora desliga", "liga ela de novo", "ela está ligada?" | continua com o último aparelho citado, por alguns minutos |
 | "A luz está ligada?" | consulta |
 
+Não precisa dizer o nome inteiro: "luz do escritório" serve a "Interruptor escritório Luz". Se houver mais de um possível, ele pergunta qual.
+
 Um aparelho por pedido. Portas, portões, fechaduras e alarmes são recusados. Não use com aquecedor, bomba ou equipamento que
 não possa desligar.
 

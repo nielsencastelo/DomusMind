@@ -172,6 +172,23 @@ def is_light(item):
     return item.entity_id.startswith("light.") or bool(set(norm(item.name).split()) & set(idiomas.LIGHTS))
 
 
+# Ligação entre palavras. "E", "and" e "y" ficam de fora de propósito: dois alvos não são um.
+LINKS = set("a o as os da do das dos de na no nas nos em the of in la el las los del en".split())
+
+
+def words(text):
+    """Palavras que identificam um alvo. “Canal2” e “canal 2” são iguais."""
+    return set(re.sub(r"(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])", " ", norm(text)).split()) - LINKS
+
+
+def fits(target, item):
+    """Todas as palavras ditas são deste aparelho, e ao menos uma não é só o lugar. “Luz do escritório” serve a “Interruptor escritório Luz”."""
+    asked, own = words(target), words(item.name + " " + item.room)
+    if is_light(item):
+        own |= set(idiomas.LIGHTS)
+    return bool(asked) and asked <= own and any(not PLACE.fullmatch("na " + w) for w in asked - words(item.room))
+
+
 def resolve_action(q, terminal, entities, enabled, on, question):
     allowed = [
         e
@@ -199,6 +216,7 @@ def resolve_action(q, terminal, entities, enabled, on, question):
             names.update([f"{room} {n}" for n in tuple(names) if room not in n])
         if target and target in names:
             options.append(item)
+    options = options or [item for item in allowed if fits(target, item)]
     if not options or re.search(r"\b(?:tudo|todos|todas)\b", q):
         return Decision(
             "say", "Não encontrei esse dispositivo entre os permitidos.", refused=True
@@ -222,11 +240,8 @@ def answer_waiting(q, waiting, terminal, cameras, entities, enabled):
     elif enabled and terminal and terminal.actions:
         # Só uma resposta curta identifica o alvo. Uma nova ordem volta ao roteador.
         target = re.sub(r"^(?:(?:a|o|da|do|na|no) )+", "", q)
-        found = [
-            e for e in entities
-            if e.entity_id in ids and e.actions and e.entity_id.split(".")[0] in SWITCHABLE
-            and target and target in (norm(e.name), norm(e.room))
-        ]
+        usable = [e for e in entities if e.entity_id in ids and e.actions and e.entity_id.split(".")[0] in SWITCHABLE]
+        found = [e for e in usable if target and target in (norm(e.name), norm(e.room))] or [e for e in usable if fits(target, e)]
         if len(found) == 1:
             return Decision("action", question=q, entity=found[0], on=extra)
     return None

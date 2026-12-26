@@ -1,5 +1,19 @@
 # Decisões
 
+## 26/12/2026 · Ordem sem o nome completo do aparelho
+
+Origem: caso real. "Liga a luz do meu escritório" era recusado, porque o Home Assistant chama o aparelho de "Interruptor escritório Luz", sem cômodo.
+
+| Decisão | Por quê |
+|---|---|
+| Sem nome exato, vale o aparelho que contém **todas** as palavras ditas (`policy.py:fits`) | Nomes do Home Assistant são longos |
+| Só o lugar não basta: "ligue o escritório" não aciona | Não diz qual aparelho |
+| "E", "and" e "y" contam como palavras | "A luz e o canal 2" são dois alvos, e a ordem é recusada |
+| Mais de um possível: pergunta, e a resposta pode ser curta ("a luz") | Não adivinhar |
+
+A regra é a mesma no painel e nos terminais. 🟢 `test_long_names_from_home_assistant`, com aparelhos simulados. Leitura do estado conferida no aparelho real;
+🔴 o acionamento real ficou para o usuário testar.
+
 ## 26/12/2026 · Acesso que sobrevive à recarga
 
 Origem: o painel pedia o `ADMIN_TOKEN` a cada recarga, e a pessoa abria o `studio/.env` toda hora.

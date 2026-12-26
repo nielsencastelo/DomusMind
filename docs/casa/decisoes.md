@@ -11,6 +11,7 @@ Origem: o usuário abriu a tela e não sabia onde gerar o token no Home Assistan
 | Acesso de longa duração chamado "DomusMind" | A pessoa vê e revoga no perfil dela |
 | Estatísticas de uso do Home Assistant não são ligadas | Ninguém autorizou |
 | Ajudante no Windows | Docker e WSL não recebem os anúncios da rede |
+| Sem cômodo no Home Assistant, sugere o que aparece no nome do aparelho (`house.py:devices`) 🟡 sem teste próprio | A Sonoff chega sem cômodo |
 | Autorizar também libera ligar e desligar | Antes eram duas telas, e a pessoa parava no meio |
 
 **Verificado:** Home Assistant 2026.12.3 real, novo e temporário: conta, acesso, aparelhos simulados, integrações e entrada pela página. Na rede do
