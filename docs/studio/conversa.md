@@ -24,6 +24,11 @@ O Domus ouve pelo microfone, vê pela webcam e responde falando, sem Alexa. Usa 
 | "Por que o céu é azul?" | pergunta geral, sem falar da imagem |
 | "Encerrar conversa" | sai e desliga o microfone |
 
+## Fale do seu jeito
+
+Não há frase certa: "dá uma claridade aqui", "agora desliga a outra", "apaga tudo", "quem está do meu lado?", "e a roupa dela?". Um pedido e uma pergunta
+podem vir juntos: "liga a luz e me diz as notícias". Portão, bomba e aquecedor pedem confirmação. Ele ainda não programa ações para depois.
+
 ## Idiomas
 
 Fale em português, inglês ou espanhol: ele responde no mesmo idioma. "Responda em inglês" fixa o idioma da conversa; "fale em português" desfaz.

@@ -421,7 +421,10 @@ async function ask() {
     const view = facePanel.revision();
     const r = await api("/ask", {
       question: q,
-      image: mode === "image" ? picture : "",
+      // Com a webcam ligada e marcada para a conversa, ele vê também quando a pergunta é escrita.
+      image: mode === "image" ? picture : mode === "text" && stream && el("talkSee").checked ? grab() : "",
+      chat: mode === "text" || mode === "image",
+      now: localNow(),
       core: mode === "core" || mode === "query",
       readonly: mode === "query",
       session,
@@ -499,6 +502,7 @@ task("mic", async () => {
 
 // ---- conversa por voz: ouvir, entender, responder e falar, em turnos
 let dictated = {}; // última fala ditada, com quem falou
+const localNow = () => new Date().toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const heardAs = (r) => ({ heard: r.heard || "", speaker: r.person?.id || "" });
 let talking = 0,
   mic = null,
@@ -759,7 +763,7 @@ async function talkLoop(id) {
         break;
       }
       state("Pensando…");
-      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, session, ...heardAs(heard) });
+      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", talk: true, chat: true, now: localNow(), session, ...heardAs(heard) });
       asking.catch(() => {}); // o erro aparece no await abaixo
       if (heard.person && !greeted.has(heard.person.name)) {
         greeted.add(heard.person.name);

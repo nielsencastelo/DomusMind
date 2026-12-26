@@ -52,6 +52,12 @@ AGAIN = re.compile(r"^(?:e )?agora$|^(?:olhe|veja|verifique) de novo$|^de novo$"
 SAME = re.compile(
     r"\b(?:mesma|ultima|essa|nessa|dessa|nesta|desta|naquela) (?:foto|imagem)\b|\b(?:foto|imagem) anterior\b"
 )
+# Como as pessoas começam a frase ao falar: "certo, é, liga a luz". Nada aqui nega, pergunta nem condiciona.
+SPOKEN = re.compile(
+    r"^(?:(?:certo|entao|ta|tah|ta bom|ta certo|tudo bem|bom|beleza|blz|ok|okay|isso|sim|pronto|legal|otimo|perfeito|show|ah|eh|e|hum|hm|ne|ai|agora"
+    r"|(?:mas |ja )?(?:eu )?(?:disse|falei|pedi|mandei)(?: (?:pra|para|que e pra))?(?: (?:voce|vc))?"
+    r"|olha|olhe|escuta|escute|obrigad[ao]|valeu|domus|dominus|adomus|pro|por favor|oi|ola|ei"
+    r"|well|alright|right|so|yes|yeah|great|thanks|thank you|um|uh|bueno|vale|vale pues|pues|si|gracias|listo|oye|mira) )+")
 POLITE = (
     # Só palavras de pedido. "Não", "como", "quanto" e "quando" ficam de fora: não são ordens.
     r"^(?:(?:por favor|oi|ola|ei|domus|voce|vc|pode|podia|poderia|consegue|eu|quero|queria|gostaria|preciso|precisava"
@@ -266,7 +272,11 @@ def panel(question, entities, enabled, waiting, last="", language="pt-BR"):
         speech = idiomas.say(language, key, names=choices(items) if items else "")
         return Decision("say", speech, refused="waiting" not in more, **more)
 
-    q = idiomas.portuguese(norm(question))
+    q = SPOKEN.sub("", norm(question) + " ").strip() or norm(question)
+    q = re.sub(r"^desliza\b", "desliga", q)  # erro comum da transcrição
+    q = idiomas.portuguese(q)
+    # "Ligou a luz?" pergunta pelo estado; não é ordem.
+    q = re.sub(r"^(?:(?:voce|vc|ja) )*(?:ligou|acendeu|desligou|apagou)\b ?(.*)$", lambda m: f"{m[1] or 'ela'} esta ligada", q)
     if waiting and (found := answer_waiting(idiomas.target(q), waiting, PANEL, [], entities, enabled)):
         return found
     if FORBIDDEN.match(q + " "):

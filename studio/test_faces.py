@@ -213,6 +213,20 @@ class Faces(unittest.TestCase):
             self.ask("Oi", ANA)
             self.assertEqual("Zuleica" in self.sent(), told, change)
 
+    def test_several_people_are_named_by_place(self):
+        self.on(cloud_name=True)
+        self.enroll()
+        two = [face(vec(ANA)), dict(face(vec(CAIO), 90), box=[90, 10, 25, 25])]
+        two[0]["box"] = [5, 10, 30, 30]
+        self.engine.queue = [two]
+        self.ask("Quem é ela?", ANA, talk=True)
+        self.assertIn("Ana na metade esquerda da imagem; uma pessoa que não está cadastrada na metade direita", self.sent())
+        self.on(cloud_name=False)
+        self.engine.queue = [two]
+        self.net.calls.clear()
+        self.ask("Quem é ela?", ANA, talk=True)
+        self.assertNotIn("Ana", self.sent())
+
     def test_failure_does_not_block_the_answer(self):
         self.on()
         self.enroll()

@@ -4,10 +4,10 @@
 
 # Ask your home what happened.
 
-**See what’s on camera, find out what you missed, and turn on the office light.**<br>
+**Get a greeting by name, ask what’s on camera and turn on the office light.**<br>
 DomusMind brings local AI, cameras and Home Assistant together on your computer.
 
-[**Try Studio**](#quick-start) · [**Explore Platform**](#platform) · [**View benchmarks**](#benchmarks) · [**Documentation**](#documentation)
+[**Try Studio**](#quick-start) · [**Face and voice recognition**](#face-and-voice-recognition) · [**Voice**](#voice) · [**Explore Platform**](#platform) · [**Documentation**](#documentation)
 
 [English](docs/guia/en.md) · [Português do Brasil](docs/guia/pt-BR.md) · [Español](docs/guia/es.md)
 
@@ -22,7 +22,7 @@ That’s a [reproducible Platform demo](docs/implementacao/testes.md) with two s
 
 | Start with | What you can do | What you need |
 | --- | --- | --- |
-| **[Studio 1.1](#quick-start)** | Ask about a snapshot, talk to the assistant or control an approved light. | Docker and a local model or Gemini. Try the built-in scene without a camera. |
+| **[Studio 1.1](#quick-start)** | Get a personal greeting, ask about a snapshot, talk to Domus or control approved lights and plugs. | Docker and a local model or Gemini. Try the built-in scene without a camera. |
 | **[Platform 2.0.5](#platform)** | Search past events, manage personal memory and review automation suggestions. | The separate application stack, an account and a source for the features you enable. |
 
 The two applications run independently. **Studio is the easiest place to start.**
@@ -44,7 +44,7 @@ Try a local vision model with a drawing of a box on a table. You can run this fi
 4. Open [Studio on localhost](http://localhost:8787). If prompted, use the `ADMIN_TOKEN` from `studio/.env`. Select your language and choose the downloaded model for vision.
 5. Go to **Vision → Compare providers → Test Ollama**. Studio sends a drawing to the local model and asks whether there’s a box on the table. Check the answer against the picture.
 
-**Ready for a real scene?** Select your webcam, capture a frame and ask *“What’s on my desk?”* You choose when to capture and send a frame. Studio also supports Hikvision and other RTSP cameras.
+**Ready for a real scene?** In **Home**, select your webcam, capture a frame and ask *“What’s on my desk?”* You can ask another question about the same image or capture a new one to see what changed. Studio also supports Hikvision and other RTSP cameras.
 
 <details>
 <summary><strong>See the Studio panel with the simulated camera</strong></summary>
@@ -56,16 +56,36 @@ Try a local vision model with a drawing of a box on a table. You can run this fi
 <details>
 <summary><strong>Connect the office light through Home Assistant</strong></summary>
 
-If you already run Home Assistant, use that instance. To start the bundled one, run `.\INICIAR.bat -Casa` in PowerShell or `bash iniciar.sh --casa` on Linux. Open [Home Assistant](http://localhost:8123), add the light and test it there first.
+Open **Automation** in Studio and follow the guided setup.
 
-In Studio, open **Automation**, connect Home Assistant, select the light and give it the room name **Office**. Authorize the device and enable switching in **Assistant**. Then try *“Turn on the office light.”* Fixed rules match the request to an approved device. A command written on a sign in a camera image cannot switch a light.
+1. **Connect Home Assistant.** Sign in to your existing instance or create the owner account for a new one. To start the bundled instance, run `.\INICIAR.bat -Casa` in PowerShell or `bash iniciar.sh --casa` on Linux. With `RODAR-WSL.ps1`, you can also start it from the panel.
+2. **Find the light.** Studio lists devices Home Assistant already knows. If the light is missing, select its brand under **Add devices**. Some integrations open Home Assistant or the vendor’s sign-in page to finish setup.
+3. **Review permissions.** Check the room name, select only the devices you want Domus to control and authorize them. Enable switching in **Assistant**. Try *“Turn on the office light.”*
 
-[Step-by-step setup](docs/guia/en.md#4-lights-and-plugs-optional)
+Fixed rules match your request to an approved device. A command written on a sign in a camera image cannot switch a light. See the [setup guide](docs/guia/en.md#4-lights-and-plugs-optional), [discovery requirements](docs/casa/README.md) and [Sonoff instructions](docs/studio/aparelhos.md).
 
 </details>
 
 > [!IMPORTANT]
 > Back up `studio/.env` privately. It holds the key that unlocks saved settings. For an existing installation, follow the [upgrade guide](LEIA_PRIMEIRO.md).
+
+## Face and voice recognition
+
+Open **Home → Domus, it's me! → Face and voice records**. Each person can enroll a face, a voice or both. Ask them to enter their own name and confirm consent before capturing samples. Both features are optional and run on the Studio computer.
+
+| Feature | Enroll | Try it |
+| --- | --- | --- |
+| [**Face recognition**](docs/rostos/uso.md) | Choose **Register my face**. Follow the webcam prompts until Studio accepts three to five photos, then save the profile. | Return to **Home**, face the webcam in good light and select **Recognize me now**. You can also capture a frame and ask *“Who am I?”* |
+| [**Speaker recognition**](docs/vozes/README.md) · experimental | Choose **Register my voice**, read the three prompts aloud and save the profile. | Choose **Test my voice** under **Assistant → Voices** or **Recognize by voice only** on **Home**. Speak for at least 1.5 seconds so Domus has enough speech to compare. |
+
+**How a greeting works.** With both features enabled and enrolled, **Recognize me now** tries the webcam first. If it finds no match, Domus asks you to say a sentence. **Recognize by voice only** skips the camera. You can also opt into a greeting when you open the panel. This briefly activates the webcam and, if needed, the microphone. After a greeting, Studio waits at least 30 minutes before trying another automatic one in that browser.
+
+**What stays on the computer.** Studio encrypts names, dates and numerical representations of faces and voices in `faces.bin` and `speakers.bin`. It discards the enrollment photos and recordings. You can review or delete profiles in **Vision → Faces** and **Assistant → Voices**. Turning recognition off keeps existing profiles. Anyone with the Studio admin token can manage them.
+
+**What can leave the computer.** Enrollment and matching work locally once the models are installed. Each recognition screen has a separate permission for sharing recognized names with Gemini. Leave both off to keep Domus from adding those names to Gemini requests. A live Gemini conversation still sends your speech, including anything you say aloud, to Google. Camera sharing has its own permission.
+
+> [!IMPORTANT]
+> A match can be wrong. It personalizes a greeting and never signs anyone in or grants device permissions. Speaker recognition is available in the Studio panel only. Alexa, Home Assistant Assist and Platform do not identify the speaker.
 
 ## Voice
 
@@ -79,6 +99,14 @@ In Studio, open **Automation**, connect Home Assistant, select the light and giv
 
 The included Alexa skill speaks Brazilian Portuguese. After setup, say **“Alexa, abrir Central Domus.”** The skill runs alongside existing Alexa routines. Open **Help** in Studio for supported phrases and setup checks.
 
+### Try a conversation in Studio
+
+After [configuring Gemini](docs/studio/conversa.md), choose **Home → Talk by voice**. Select the microphone and audio output, then pause after each question. Domus can reply in English, Brazilian Portuguese or Spanish.
+
+- **Follow up on a scene.** With webcam sharing enabled, hold up an object and ask *“What am I holding?”* Then ask *“What color is it?”* Studio uses recent conversation context and can capture a fresh frame for a visual question.
+- **Talk without video.** Clear **Show the webcam to Domus while talking** before starting. If you enrolled your voice, try *“Do you recognize my voice?”*
+- **Look something up.** Enable internet lookups in **Assistant** to ask Gemini to search Google or open a site. Studio shows available sources below the reply. Searches send the question to Google and may incur charges.
+
 ## Architecture
 
 ![Studio connects locally to a browser, Assist, Ollama, IP cameras and Home Assistant. Alexa and optional Gemini use the internet.](docs/assets/domusmind-routes.svg)
@@ -87,8 +115,7 @@ With the hosted relay, the agent at home initiates the HTTPS connection. The rel
 
 - **Local inference** — Ollama handles text and vision. Studio’s strict local mode blocks its own outbound internet requests. Gemini image sharing requires separate permission.
 - **Device access** — Assign cameras and permissions to each voice terminal. Revoke a terminal without changing the others.
-- **[Optional face recognition](docs/rostos/uso.md)** — Enroll with consent, review the list and delete a profile at any time. Studio stores encrypted face templates locally. Recognition never grants access.
-- **[Optional speaker recognition](docs/vozes/README.md)** — Experimental. Enroll by reading three sentences aloud and Domus can call you by name in the voice conversation. Voice templates are encrypted and stay local. A recognized voice never grants access.
+- **[Local recognition](#face-and-voice-recognition)** — Studio uses YuNet to locate faces, SFace to compare them and CAM++ to compare voices. These models work independently of the chat provider.
 
 ## Platform
 
@@ -175,6 +202,8 @@ docs/                 Guides, invariants and design decisions
 | --- | --- |
 | [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md) | Installation and upgrade, in Portuguese |
 | [docs/alexa](docs/alexa/README.md) | Setting up and using Alexa, in Portuguese |
+| [Studio conversation](docs/studio/conversa.md) | Microphone, webcam, audio output, languages and internet searches |
+| [Home Assistant setup](docs/casa/README.md) | Guided setup, network discovery and supported installation modes |
 | [docs/README.md](docs/README.md) | Documentation index |
 | [docs/rostos](docs/rostos/README.md), [docs/vozes](docs/vozes/README.md) | Face and speaker recognition |
 | [docs/memoria](docs/memoria/README.md), [docs/sugestoes](docs/sugestoes/README.md), [docs/eventos](docs/eventos/README.md) | Memory, suggestions and alerts, event history |

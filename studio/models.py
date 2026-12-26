@@ -94,7 +94,7 @@ class Config(Base):
     speech: Literal["browser", "gemini"] = "browser"
     speech_model: str = Field(default="gemini-3.8-flash-lite-tts", pattern="^[a-zA-Z0-9_.-]{1,100}$")
     speech_voice: Literal["Kore", "Aoede", "Leda", "Zephyr", "Puck", "Charon", "Fenrir", "Orus"] = "Kore"
-    memory_turns: int = Field(default=4, ge=0, le=10)
+    memory_turns: int = Field(default=8, ge=0, le=10)
     frame_ttl: int = Field(default=60, ge=0, le=120)
     strict_local: bool = False
     allow_anonymous: bool = False

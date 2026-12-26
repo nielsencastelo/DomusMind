@@ -1,5 +1,39 @@
 # Decisões
 
+## 26/12/2026 · Conversa de verdade: contexto e pedidos com qualquer palavra
+
+Origem: pedido do usuário. O Domus deve ser um chat fluido, com câmera, internet e aparelhos, que entende pelo contexto e atende.
+
+| Decisão | Por quê |
+|---|---|
+| Instruções gerais em `chat.py`, e o histórico enviado como diálogo | Regras para cada caso deixavam a conversa burocrática e cega ao contexto |
+| Regras primeiro; se não bastarem, o modelo lê o pedido (`panel_request`) | A ordem comum não espera; "dá uma claridade", "a outra" e "apaga tudo" passam a valer |
+| **Muda a regra antiga** "o modelo nunca participa dos acionamentos": ele agora escolhe, em lista fechada e só pela fala | Pedido do usuário. As travas ficam no servidor |
+| Leitura do pedido e resposta ao mesmo tempo | Não atrasa a conversa |
+| Comentário, como "está escuro", vira oferta: "Quer que eu ligue…?" | Não acender sem pedido |
+| Sem agendamento: responde que não consegue, em vez de prometer | O modelo prometia apagar "quando você sair" |
+| Raciocínio `low` no lugar de `minimal` | Acertou contas que o outro errou, com cerca de 0,35 s a mais |
+| Alexa e satélites continuam só com regras | Não mudou o que um Echo pode fazer |
+
+**Medido** em `tests/bench/chat_real.py`, com o Gemini real e a casa simulada: 19 de 19 falas certas em duas rodadas, mediana de 0,9 s nos pedidos e cerca de 1,7 s nas
+perguntas com imagem. 🟡 São falas que escrevi, em poucas rodadas: não é garantia para qualquer frase. 🔴 Com o Ollama, a leitura dos pedidos não foi medida.
+
+## 26/12/2026 · Conversa mais direta e sem falsa confirmação
+
+Origem: conversa real do usuário. O Domus falou de privacidade em vez de descrever quem estava ao lado, trocou os lados e disse "Ligando a luz" sem ligar.
+
+| Decisão | Por quê |
+|---|---|
+| Descrever pessoas (menina, homem, roupa, o que faz) e dizer só "não conheço" quando falta o nome | A instrução antiga, "não identifique pessoas", virava recusa |
+| Esquerda e direita são as de quem fala | A câmera vê a pessoa de frente |
+| Com mais de um rosto, o modelo recebe quem foi reconhecido e em que lado da imagem, se o nome estiver autorizado | Antes, com duas pessoas, ele não recebia nada |
+| "Certo, é, liga a luz" vira ordem (`policy.py:SPOKEN`) | É como se fala; negação e condição continuam bloqueando |
+| "Ligou a luz?" consulta o estado | Era lido como conversa |
+| Se o modelo disser que acionou algo depois de uma ordem não entendida, a resposta é trocada (`server.py:CLAIM`) | Só as regras acionam; confirmar sem fazer engana |
+| A transcrição recebe os nomes de aparelhos e cômodos, com ordem de transcrever tudo, palavra por palavra | "Luz do escritório" virou "luz do hospital". Só com a lista de nomes, "desliga o canal dois" virava "Canal2": medido com 5 frases sintéticas em 3 níveis de ruído |
+
+🟢 `test_spoken_orders_and_no_false_claims`, `test_people_are_described_without_bureaucracy`, `test_several_people_are_named_by_place`.
+
 ## 26/12/2026 · Consulta à internet
 
 Origem: o usuário pediu para o Domus consultar o próprio site, e ele não tinha acesso à web.

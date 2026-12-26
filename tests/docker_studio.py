@@ -66,7 +66,7 @@ def main():
         try:
             compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "90")
             compose("exec", "-T", "studio", "python", "-c", PROBE)
-            for suite in ("studio", "policy", "store", "v2", "lambda", "faces", "speakers", "languages", "house", "web"):
+            for suite in ("studio", "policy", "store", "v2", "lambda", "faces", "speakers", "languages", "house", "web", "chat"):
                 compose("exec", "-T", "studio", "python", "-B", f"test_{suite}.py")
         finally:
             compose("down", "--rmi", "local")

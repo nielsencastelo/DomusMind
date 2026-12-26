@@ -1,5 +1,6 @@
 """Ponte v2 ponta a ponta dentro do processo. Câmeras sintéticas e rede simulada."""
 
+import json
 import threading
 import time
 import unittest
@@ -369,7 +370,7 @@ class V2(unittest.TestCase):
                         ("liga ela", "Luz: ligado"), ("Desligue-a, por favor", "Luz: desligado")):
             self.assertIn(text, ask(q), q)
         self.assertEqual(ask("O que você acabou de fazer?"), self.net.text)
-        prompt = self.net.paths("/api/chat")[-1][2]["messages"][0]["content"]
+        prompt = json.dumps(self.net.paths("/api/chat")[-1][2]["messages"], ensure_ascii=False)
         self.assertIn("Luz: desligado", prompt)  # o modelo sabe o que já foi feito
         self.assertIn("Qual aparelho?", ask("Desliga", session="outra"))  # sem contexto, pergunta
         self.assertIn("Luz: desligado", ask("a luz", session="outra"))
@@ -427,6 +428,28 @@ class V2(unittest.TestCase):
             self.assertEqual(self.net.states, {}, q)
         self.assertIn("Qual", ask("ligue o interruptor do escritório"))
         self.assertIn("Luz: ligado", ask("a luz"))
+
+    def test_spoken_orders_and_no_false_claims(self):
+        """Falas de uma conversa real: a ordem não era entendida, e o modelo dizia que tinha ligado."""
+        luz = dict(entity_id="switch.s_1", name="Interruptor escritório Luz", actions=True)
+        self.set(ha_token="h", entities=[luz], allow_actions=True)
+        ask = lambda q: self.ui.post("/ask", json=dict(question=q, talk=True)).json()
+        for q in ("Certo, é liga a luz do escritório.", "Tá bom, então liga a luz.", "Ok, Domus, ligue a luz do escritório", "Certo, eh, liga a luz do escritório.", "Beleza. Acende a luz do escritório, por favor",
+                  "Alright, turn on the light", "Bueno, enciende la luz"):
+            self.net.states.clear()
+            self.assertEqual(ask(q)["model"], "aparelhos", q)
+            self.assertEqual(self.net.states, {"switch.s_1": "on"}, q)
+        self.net.states["switch.s_1"] = "on"
+        for q in ("Ligou a luz do escritório?", "Você ligou?", "Já acendeu a luz?"):
+            self.assertIn("ligado", ask(q)["answer"], q)
+        self.net.states.clear()
+        self.net.text = "Entendido, Nielsen. Ligando a luz do escritório."
+        for q in ("Quando eu sair, liga a luz do escritório", "Certo, não liga a luz", "Se chover, apague a luz", "Ele disse liga a luz do hospital"):
+            d = ask(q)
+            self.assertRegex(d["answer"], "não acionei nada|não mexi em nada", q)
+            self.assertEqual(self.net.states, {}, q)
+        self.net.text = "Apagando as velas, ela sorriu."
+        self.assertEqual(ask("Me conte uma história curta")["answer"], self.net.text)
 
     def test_first_setup_with_gemini(self):
         names = [dict(name="models/gemini-3.6-flash"), dict(name="models/x")]
