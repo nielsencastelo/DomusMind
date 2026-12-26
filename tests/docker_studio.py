@@ -45,9 +45,9 @@ def main():
     docker = ["docker", "--context", "desktop-linux", "compose", "-p", project]
     with tempfile.TemporaryDirectory(prefix="dm11test-") as folder:
         work = Path(folder)
-        for name in ("Dockerfile", ".dockerignore", "requirements.txt", "compose.yaml",
-                     "compose.ha.yaml", "integrations/lambda_function.py", "integrations/pt-BR.json", "web/index.html",
-                     "web/style.css", "web/ui.js", *(p.name for p in ROOT.glob("*.py"))):
+        for name in ("Dockerfile", ".dockerignore", "requirements.txt", "requirements-local.txt", "compose.yaml",
+                     "compose.ha.yaml", "integrations/lambda_function.py", "integrations/pt-BR.json", 
+                     *(f"web/{p.name}" for p in (ROOT / "web").iterdir() if p.is_file()), *(p.name for p in ROOT.glob("*.py"))):
             (work / name).parent.mkdir(exist_ok=True)
             shutil.copyfile(ROOT / name, work / name)
         (work / "test.yaml").write_text(OVERRIDE, encoding="utf8")
