@@ -1,59 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="482" viewBox="0 0 1120 482" role="img" aria-labelledby="title desc">
-  <title id="title">Choose how to reach Studio</title>
-  <desc id="desc">Browser or Home Assistant Assist to Studio, or Alexa via the optional internet relay. Studio can use Ollama, a camera and approved Home Assistant devices locally, or optional Gemini online.</desc>
-  <defs>
-    <linearGradient id="night" x2="1" y2="1"><stop stop-color="#102c40"/><stop offset="1" stop-color="#071529"/></linearGradient>
-    <pattern id="gaps" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#203950"/><path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#456077" stroke-width="2"/></pattern>
-  </defs>
-  <rect width="1120" height="482" rx="24" fill="url(#night)"/>
-  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#f4f9ff">
-    <text x="48" y="51" font-size="18" font-weight="700" fill="#75efcf" letter-spacing="3">STUDIO   /   CONNECTIONS</text>
-    <path d="M712 44h48" stroke="#6be9c9" stroke-width="3"/><text x="775" y="51" font-size="20">Local</text>
-    <path d="M865 44h48" stroke="#ffca85" stroke-width="3" stroke-dasharray="8 5"/><text x="927" y="51" font-size="20">Internet</text>
-    <g fill="none" stroke-width="3" stroke="#6be9c9">
-      <path d="M306 137H346Q360 137 360 151V202Q360 216 374 216H428M306 254H428M692 254H806M692 216H734Q748 216 748 202V151Q748 137 762 137H806M692 292H734Q748 292 748 306V357Q748 371 762 371H806"/>
-      <path d="M306 371H346Q360 371 360 357V306Q360 292 374 292H428M560 325V363" stroke="#ffca85" stroke-dasharray="8 5"/>
-    </g>
-    <rect x="428" y="183" width="264" height="142" rx="23" fill="#123f47" stroke="#6be9c9" stroke-width="2"/>
-    <g text-anchor="middle">
-      <path d="M540 235v-14l20-14 20 14v14h-12l-5-8-6 14-4-6z" fill="none" stroke="#75efcf" stroke-width="3" stroke-linejoin="round"/>
-      <text x="560" y="274" font-size="29" font-weight="700">Studio</text>
-      <text x="560" y="302" font-size="19" fill="#bdeee3">Panel + voice bridge</text>
-      <g transform="translate(48 94)">
-        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
-        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Browser</text>
-        <text x="129" y="64" font-size="19" fill="#c4d6e4">Text or webcam</text>
-      </g>
-      <g transform="translate(48 211)">
-        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
-        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Assist</text>
-        <text x="129" y="64" font-size="19" fill="#c4d6e4">Home Assistant</text>
-      </g>
-      <g transform="translate(48 328)">
-        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#b18856" stroke-width="1.5"/>
-        <text x="129" y="36" font-size="24" font-weight="600" fill="#ffca85">Alexa skill</text>
-        <text x="129" y="64" font-size="19" fill="#c4d6e4">Via HTTPS relay</text>
-      </g>
-      <g transform="translate(806 94)">
-        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
-        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Ollama</text>
-        <text x="129" y="64" font-size="19" fill="#c4d6e4">Text and vision</text>
-      </g>
-      <g transform="translate(806 211)">
-        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
-        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">IP cameras</text>
-        <text x="129" y="64" font-size="19" fill="#c4d6e4">RTSP snapshot</text>
-      </g>
-      <g transform="translate(806 328)">
-        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#416075" stroke-width="1.5"/>
-        <text x="129" y="36" font-size="24" font-weight="600" fill="#f4f9ff">Home Assistant</text>
-        <text x="129" y="64" font-size="19" fill="#c4d6e4">Approved devices</text>
-      </g>
-      <g transform="translate(431 363)">
-        <rect width="258" height="86" rx="16" fill="#0a1b30" stroke="#b18856" stroke-width="1.5"/>
-        <text x="129" y="36" font-size="24" font-weight="600" fill="#ffca85">Gemini</text>
-        <text x="129" y="64" font-size="19" fill="#c4d6e4">Optional cloud AI</text>
-      </g>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="536" viewBox="0 0 1120 536" role="img" aria-labelledby="title desc">
+  <title id="title">DomusMind Studio connections</title>
+  <desc id="desc">Studio connects locally to the browser, IP cameras, Ollama and Home Assistant. The same Home Assistant instance sends voice requests through Assist and controls approved devices. Optional internet connections link Studio to Alexa and Gemini.</desc>
+  <style>
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #f4f7f5; }
+    .label { font-size: 25px; font-weight: 600; }
+    .detail { font-size: 20px; fill: #c1cdc6; }
+    .node { fill: #191e1b; stroke: #46544b; stroke-width: 1.5; }
+    .icon { fill: none; stroke: #76e09c; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+    .local, .online { fill: none; stroke: #76e09c; stroke-width: 3; }
+    .online { stroke: #ffc481; stroke-dasharray: 9 6; }
+    .cloud .icon { stroke: #ffc481; }
+    .cloud .node { stroke: #916d46; }
+  </style>
+  <rect width="1120" height="536" rx="22" fill="#0d100e"/>
+  <text x="36" y="50" font-size="20" font-weight="700" letter-spacing="2" style="fill:#76e09c">STUDIO CONNECTIONS</text>
+  <path class="local" d="M644 43h48"/>
+  <text x="706" y="50" font-size="20">Local</text>
+  <path class="online" d="M805 43h48"/>
+  <text x="867" y="50" font-size="20">Optional internet</text>
+  <path class="local" d="M364 148h19q14 0 14 14v56q0 14 14 14h17 M364 296h64
+    M756 148h-19q-14 0-14 14v56q0 14-14 14h-17 M756 296h-64"/>
+  <path class="online" d="M364 444h19q14 0 14-14v-56q0-14 14-14h17
+    M756 444h-19q-14 0-14-14v-56q0-14-14-14h-17"/>
+  <g text-anchor="middle">
+    <rect x="428" y="192" width="264" height="208" rx="20" fill="#143320" stroke="#76e09c" stroke-width="2"/>
+    <path class="icon" transform="translate(530 212) scale(1.5)" d="M4 18L20 4L36 18V35H4Z M12 26v-5m5 9V16m6 16V13m5 14v-8"/>
+    <text x="560" y="304" font-size="34" font-weight="700">Studio</text>
+    <text x="560" y="339" class="detail">Panel and voice bridge</text>
+    <text x="560" y="368" class="detail">Routines and memory</text>
+  </g>
+  <g transform="translate(36 92)">
+    <rect class="node" width="328" height="112" rx="14"/>
+    <path class="icon" transform="translate(21 40)" d="M3 5h26v22H3z M3 12h26 M8 8.5h.1 M13 8.5h.1"/>
+    <text class="label" x="72" y="48">Browser</text>
+    <text class="detail" x="72" y="80">Chat, webcams &amp; mics</text>
+  </g>
+  <g transform="translate(36 240)">
+    <rect class="node" width="328" height="112" rx="14"/>
+    <path class="icon" transform="translate(21 40)" d="M3 7h18v18H3z M21 13l9-5v16l-9-5z"/>
+    <text class="label" x="72" y="48">IP cameras</text>
+    <text class="detail" x="72" y="80">RTSP snapshots</text>
+  </g>
+  <g transform="translate(36 388)" class="cloud">
+    <rect class="node" width="328" height="112" rx="14"/>
+    <path class="icon" transform="translate(21 40)" d="M11 14v-6a5 5 0 0 1 10 0v6a5 5 0 0 1-10 0z M6 14a10 10 0 0 0 20 0 M16 24v6 M11 30h10"/>
+    <text class="label" x="72" y="48">Alexa skill</text>
+    <text class="detail" x="72" y="80">HTTPS relay</text>
+  </g>
+  <g transform="translate(756 92)">
+    <rect class="node" width="328" height="112" rx="14"/>
+    <path class="icon" transform="translate(21 40)" d="M7 7h18v18H7z M12 12h8v8h-8z M12 3v4 M20 3v4 M12 25v4 M20 25v4 M3 12h4 M3 20h4 M25 12h4 M25 20h4"/>
+    <text class="label" x="72" y="48">Ollama</text>
+    <text class="detail" x="72" y="80">Local text and vision</text>
+  </g>
+  <g transform="translate(756 240)">
+    <rect class="node" width="328" height="112" rx="14"/>
+    <path class="icon" transform="translate(21 40)" d="M3 15L16 4l13 11 M6 13v15h20V13 M16 28v-8l-5-4 M16 20l5-4 M16 20v-8"/>
+    <text class="label" x="72" y="48">Home Assistant</text>
+    <text class="detail" x="72" y="80">Assist + device control</text>
+  </g>
+  <g transform="translate(756 388)" class="cloud">
+    <rect class="node" width="328" height="112" rx="14"/>
+    <path class="icon" transform="translate(21 40)" d="M9 26a7 7 0 0 1-1-14 10 10 0 0 1 19 3 6 6 0 0 1-2 11z"/>
+    <text class="label" x="72" y="48">Gemini</text>
+    <text class="detail" x="72" y="80">Cloud AI and voice</text>
   </g>
 </svg>

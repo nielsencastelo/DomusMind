@@ -172,7 +172,9 @@ During initial Gemini setup, Studio checks the models available to your API key.
 
 ## Architecture
 
-![Studio connects locally to a browser, Assist, Ollama, IP cameras and Home Assistant. Alexa and optional Gemini use the internet.](docs/assets/domusmind-routes.svg)
+![Studio connects locally to the browser, IP cameras, Ollama and one Home Assistant instance for voice requests and device control. Alexa and Gemini are optional internet connections.](docs/assets/domusmind-routes.svg)
+
+**One Home Assistant instance handles both roles.** Assist forwards voice requests to Studio. Studio sends commands back to Home Assistant to control the devices you’ve authorized.
 
 With the hosted relay, the agent at home initiates the HTTPS connection. The relay exchanges text with Studio, keeping camera frames off the relay. You can run Studio without either internet route.
 

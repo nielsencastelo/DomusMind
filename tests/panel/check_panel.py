@@ -639,7 +639,7 @@ with sync_playwright() as p:
         page.click("#talkGo")
         wait(page, "live?.id === 'esc' && !stream && document.querySelector('#talkState').textContent.includes('Ouvindo')", 20)
         wait(page, "document.querySelector('#talkState').textContent.includes('encerrada')", 40)
-        check(asked == [[None, "image/jpeg"]] and page.evaluate("!stream && live?.id === 'esc'"), f"{name}: a conversa vê pela câmera de rede escolhida, sem ligar a webcam")
+        check(asked == [[None, "image/jpeg"]] and page.evaluate("!stream && live?.id === 'esc'"), f"{name}: a conversa vê pela câmera de rede escolhida, sem ligar a webcam {asked} {page.evaluate('[!!stream, live?.id]')}")
         page.click("#stop")
         page.click("#usb")
         s.cfg = before
