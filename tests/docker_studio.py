@@ -26,7 +26,7 @@ import json, os, urllib.request as u
 from pathlib import Path
 assert os.getuid() == 10001 and not Path('/srv/.env').exists()
 assert {p.name for p in Path('/sys/class/net').iterdir()} == {'lo'}
-assert json.load(u.urlopen('http://127.0.0.1:8787/health')) == {'ok': True, 'version': '1.1.0'}
+assert json.load(u.urlopen('http://127.0.0.1:8787/health')) ['ok'] is True
 assert b'DomusMind' in u.urlopen('http://127.0.0.1:8787/').read()
 def post(url, data, token):
     req = u.Request(url, json.dumps(data).encode(), {

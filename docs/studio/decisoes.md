@@ -1,5 +1,22 @@
 # Decisões
 
+## 27/12/2026 · 1.2.0 · Todas as câmeras ao vivo, e o Domus sabe onde olhar
+
+Origem: pedido do usuário: ver cada câmera na tela e falar "olha o quintal", ou nada dizer e ele procurar, como quem cuida de um sistema de segurança.
+
+| Decisão | Por quê |
+|---|---|
+| Em **Central**, **Câmeras da casa** mostra todas ao vivo, por clique; o navegador lembra a escolha | Nenhuma câmera abre sozinha na primeira vez |
+| A fala diz onde olhar: nome ou cômodo, mesmo mal transcrito ("quinta" vira Quintal); sem lugar, o Domus decide se precisa procurar em todas | Não exige frase certa |
+| Todas as imagens vão juntas ao modelo, cada uma com o nome da câmera | Uma resposta só, dizendo onde viu |
+| Se a busca for demorar, ele avisa antes e entrega a resposta depois | Silêncio parece defeito |
+| Câmera que não aceita conexão em 2 s é pulada, e a resposta diz qual não respondeu | Uma câmera desligada atrasava todas |
+| O rodapé mostra a versão do servidor, sempre em três números | Pedido do usuário: a versão sobe a cada mudança. Novidade sobe o número do meio; ajuste, o último |
+
+**Medição** com o Gemini: escolha de onde olhar, 100 de 100 falas. Com imagens geradas, achou o cachorro na câmera certa em 3 a 4 s e disse que não havia quando não havia.
+
+🟢 `test_knows_where_to_look`, `test_says_when_the_search_will_take_time`, `check_panel.py`. 🔴 Falta testar com duas câmeras reais juntas.
+
 ## 27/12/2026 · Modelo próprio para transcrever
 
 Origem: o usuário relatou palavras erradas. **Muda** a escolha do `gemini-3.5-flash-lite` para transcrever, abaixo.

@@ -665,6 +665,7 @@ with sync_playwright() as p:
         page.click("#talkGo")
         wait(page, "document.querySelector('#talkState').textContent.includes('Ouvindo')", 20)
         wait(page, "document.querySelector('#talkState').textContent.includes('encerrada')", 40)
+        check("rodapé mostra a versão do servidor", page.inner_text("#version") == f"DomusMind Studio · {s.VERSION}")
         check(any("avaliando as câmeras" in x for x in spoken) and "Vejo uma caixa." in spoken and page.locator("#feed .shots figure").count() >= 2,
               f"{name}: avisa que vai demorar, olha as câmeras citadas e mostra o que viu {spoken}")
         page.click("#stop")

@@ -1,5 +1,20 @@
 # Decisões
 
+## 27/12/2026 · 1.2.0 · O que passa depressa e o que é bicho
+
+Origem: pedidos do usuário, como avisar quando um gato passar ou quando um parente sair.
+
+| Decisão | Por quê |
+|---|---|
+| O servidor compara os quadros e olha assim que algo se mexe, no caso do que passa depressa | Um gato cruza a cena entre duas olhadas de 15 s |
+| Nesse caso, a segunda confirmação é feita na mesma foto, pelo modelo da conversa | Na foto seguinte ele já saiu |
+| Cena parada depois de um "não" espera até 60 s | Menos imagens enviadas e menor custo |
+| Quem lê o pedido diz antes se ele é só presença de pessoa ou uma cena | "Cachorro na cozinha" virava "qualquer pessoa na cozinha" |
+| Parente sem rosto cadastrado: a rotina vale para qualquer pessoa, e a resposta diz isso | Não fingir que reconhece |
+
+**Medição** com o Gemini: 38 de 38 conversas; as seis mais difíceis, 30 de 30 em cinco repetições.
+🟢 `test_what_passes_quickly_is_caught_at_once`, `test_quiet_scene_waits`. 🔴 Falta ver com bichos e câmeras reais.
+
 ## 27/12/2026 · A ação é conferida pelo resultado
 
 Origem: uso real. A rotina "a pessoa **tira** os óculos" olhou a cada 5 segundos e nunca avisou. O Domus vê uma foto parada por vez: o modelo descrevia

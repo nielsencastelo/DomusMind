@@ -9,7 +9,7 @@ import policy
 # Só com uma destas palavras vale gastar uma leitura para saber para onde olhar.
 LOOK = re.compile(
     r"\b(?:olh\w*|procur\w*|ach(?:a|e|ar|ou)|encontr\w*|onde|cade|kd|camera\w*|cameras|ve|ver|veja|vendo|viu|mostr\w*|vigi\w*|acontec\w*|movimento|quem (?:esta|ta|e)|tem (?:algu\w*|gente|um|uma|alguma)|ha (?:algu\w*|gente)"
-    r"|(?:tudo|esta|ta) (?:bem|certo|tranquilo|ok)|fora|quintal|confer\w*|verific\w*|chec\w*|localiz\w*"
+    r"|(?:esta|ta) (?:tudo )?(?:bem|certo|tranquilo|ok)|tudo (?:bem|certo|tranquilo|ok) (?:na|no|em|la)|fora|quintal|confer\w*|verific\w*|chec\w*|localiz\w*"
     r"|look\w*|find|where|see|seeing|show|check|search|anyone|anybody|happening|mira\w*|busca\w*|donde|encuentra\w*|muestra\w*|ves|hay)\b")
 HERE = re.compile(r"\b(?:minhas? (?:mao|maos|camisa|roupa|cara|cabeca)|meu (?:rosto|cabelo|oculos)|na mao|em mim|me ve|estou (?:segurando|usando|vestindo|mostrando)|my (?:hand|face|shirt)|mi (?:mano|cara))\b")
 ASK = (
@@ -17,7 +17,7 @@ ASK = (
     "Câmeras:\n{cameras}\n{last}"
     "look:\n"
     "- some: a fala cita uma câmera, um cômodo ou um lugar que alguma delas mostra, ou continua o assunto da última câmera olhada. A fala vem de um microfone: um nome de som parecido com o de uma câmera é ela.\n"
-    "- all: quer achar alguém, um bicho ou uma coisa sem dizer onde, saber quem está em casa, se está tudo bem na casa ou o que acontece nela, ou cita um lugar que nenhuma câmera tem no nome.\n"
+    "- all: quer achar alguém, um bicho ou uma coisa sem dizer onde, mesmo algo que ela perdeu ou largou em algum lugar, saber quem está em casa, se está tudo bem na casa ou o que acontece nela, ou cita um lugar que nenhuma câmera tem no nome.\n"
     "- here: fala do que está na frente de quem conversa: ela mesma, o que veste, segura ou mostra, ou “o que você está vendo” sem dizer onde.\n"
     "- none: não precisa ver nada: assunto geral, internet, pergunta sobre rotinas, conversa ou lembrança do que já passou.\n"
     "cameras: em some, os números delas; senão vazio.")

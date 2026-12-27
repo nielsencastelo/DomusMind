@@ -7,6 +7,11 @@ O Domus lê câmeras por **RTSP**, direto na rede da casa. As imagens não passa
 Em **Central**, aba **Hikvision · IP**, escolha a câmera e clique em **Ativar câmera**. A imagem fica ao vivo, cerca de 8 quadros por segundo, e o Domus
 responde pelo que ela mostra. **Capturar quadro** congela; **Fechar imagem** solta a câmera. 🟢 Testado com uma Hikvision DS-2CD3125G0-IS: 1,2 s até a primeira imagem.
 
+**Todas juntas:** em **Central**, seção **Câmeras da casa**, clique em **Ver todas ao vivo**. Clique em uma imagem para ampliar. **Parar imagens** desliga.
+
+**Pela fala:** "olha o quintal", "tem alguém na sala?". Sem dizer onde ("cadê o cachorro?"), ele procura em todas. O nome e o **cômodo** cadastrados são o que ele
+reconhece: preencha os dois.
+
 ## Yoosee
 
 1. No aplicativo Yoosee, abra as configurações da câmera e ative **RTSP** ou **conexão NVR**. Crie uma senha ali. O nome muda conforme o modelo.
@@ -19,13 +24,20 @@ responde pelo que ela mostra. **Capturar quadro** congela; **Fechar imagem** sol
 | Não há opção de RTSP ou NVR no aplicativo | atualize a câmera; alguns modelos, sobretudo a bateria, não oferecem |
 | Senha recusada | é a senha de RTSP/NVR, não a da conta do aplicativo |
 | Continua sem imagem | troque o caminho para `/onvif1`, a imagem maior |
+| "A câmera não responde na rede" | o computador precisa estar na mesma rede da câmera; veja abaixo |
 | Rodando no WSL ou no Docker | o vídeo da Yoosee costuma vir por UDP, que pode não atravessar a rede interna deles |
 
 O padrão é `/onvif2`, a imagem menor. Usuário, porta e caminhos vêm de relatos da comunidade, não do fabricante:
 [Home Assistant](https://community.home-assistant.io/t/trying-to-get-ip-camera-to-work-yoosee/32842) e
 [iSpy](https://www.ispyconnect.com/camera/yoosee).
 
-🔴 Ainda não testado com uma Yoosee real: nenhuma respondeu à busca na rede em 26/12/2026.
+**Câmera atrás de outro roteador.** Um roteador extra ou mesh pode criar uma rede própria. Compare os três primeiros números do IP da câmera com os do
+computador: se forem diferentes, um não enxerga o outro. Duas saídas:
+
+- ligar também o Wi-Fi do computador na rede das câmeras, mantendo o cabo; ou
+- pôr o roteador extra em modo **Ponto de acesso** (AP). Tudo fica em uma rede só, e os IPs das câmeras mudam.
+
+🔴 Ainda não testado com uma Yoosee real: as duas do usuário estão em outra rede, sem caminho a partir do computador (27/12/2026).
 O Domus só vê a imagem: não gira a câmera nem usa o áudio dela.
 
 ## Outras marcas

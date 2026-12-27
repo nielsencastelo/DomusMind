@@ -326,6 +326,7 @@ SCHEMA = {  # sem opção vazia em enum: o Gemini recusa o pedido inteiro
         "days": {"type": "array", "items": {"type": "integer"}},
         "date": {"type": "string"},
         "cameras": {"type": "array", "items": {"type": "string"}},
+        "about": {"type": "string", "enum": ["presence", "scene", "none"]},
         "event": {"type": "string", "enum": ["leaves", "appears", "sees", "none"]},
         "what": {"type": "string"},
         "who": {"type": "string"},
@@ -338,7 +339,7 @@ SCHEMA = {  # sem opção vazia em enum: o Gemini recusa o pedido inteiro
             "device": {"type": "integer"}, "on": {"type": "boolean"}}, "required": ["type"]}},
     },
     # Tudo obrigatório: campo opcional o modelo às vezes esquece, e "entre dez e seis" sumia em silêncio.
-    "required": ["intent", "targets", "sure", "name", "trigger", "at", "days", "date", "cameras", "event", "what", "who", "wait", "every", "start", "end", "actions"],
+    "required": ["intent", "targets", "sure", "name", "trigger", "at", "days", "date", "cameras", "about", "event", "what", "who", "wait", "every", "start", "end", "actions"],
 }
 ASK = (
     "Você cuida das rotinas de uma casa: coisas que o Domus fará depois, sozinho, em um horário ou quando a câmera mostrar algo. Leia a conversa e decida o que a fala de agora pede sobre elas. "
@@ -359,7 +360,8 @@ ASK = (
     "name: nome curto para a rotina.\n"
     "trigger: time ou camera. at: hora HH:MM em 24 h. days: 0 segunda a 6 domingo; vazio é todo dia. date: AAAA-MM-DD se for uma vez só, como “hoje”, "
     "“amanhã” ou “daqui a 10 minutos”; vazio se repete. Pedido com hora e sem dizer que repete é uma vez só, na próxima ocorrência.\n"
-    "event: leaves (alguém sair, sumir, ir embora), appears (alguém chegar, entrar, aparecer) ou sees (qualquer outra coisa que se possa ver em uma imagem: objeto, aparência, posição, animal, estado de alguma coisa). leaves e appears são só a presença de gente: bicho, veículo ou objeto que aparece, passa ou some é sees; se alguém faz algo com um objeto ou consigo, é sees.\n"
+    "about: em camera, presence se basta uma pessoa, qualquer uma ou alguém conhecido, chegar ou ir embora; scene em todo o resto: bicho, veículo ou objeto, mesmo quando aparece, passa ou some; um tipo de gente; ou alguém fazendo algo, com um objeto ou consigo. none em time.\n"
+    "event: em scene é sempre sees; em presence, leaves (alguém sair, sumir, ir embora), ou appears (alguém chegar, entrar, aparecer).\n"
     "what: em sees, frase curta e completa, com verbo, que uma única foto parada possa confirmar: nunca a ação ou a mudança, e sim como a cena fica depois dela (“alguém derruba o vaso” vira “o vaso está caído”); descreva só a cena, sem quem pediu o aviso nem quem olha. Se o que se vê é o corpo, a roupa ou o que faz quem fala ou alguém conhecido, essa pessoa vira “a pessoa”, nunca “eu” nem um nome; objeto, bicho ou lugar aparece pelo que é, e um tipo de gente também (“um entregador”, “uma idosa”): trocá-lo por “a pessoa” faria avisar por qualquer um. Vazio nos outros.\n"
     "who: a pessoa com as palavras ditas: um nome, um parentesco ou “eu”; “alguém” se for qualquer pessoa. Em sees, só se what começa com “a pessoa”; pedir “me avisa” não faz de quem fala a pessoa vista.\n"
     "every: em sees, segundos entre duas olhadas, se ela disser; senão 0. wait: em leaves, segundos sem ver antes de avisar, se ela disser; senão 0.\n"

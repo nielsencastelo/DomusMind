@@ -35,7 +35,7 @@ from models import (
     v1_id,
 )
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"  # aparece no rodapé do painel: suba a cada mudança
 log = logging.getLogger("domus")
 
 ROOT = Path(__file__).resolve().parent
@@ -149,7 +149,7 @@ async def guard(req: Request, call_next):
 
 @app.get("/")
 def index():
-    return FileResponse(ROOT / "web/index.html")
+    return Response((ROOT / "web/index.html").read_text(encoding="utf-8").replace("{version}", VERSION), media_type="text/html")
 
 
 @app.get("/health")

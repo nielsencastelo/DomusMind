@@ -67,6 +67,12 @@ O pedido não muda. A resposta pode ganhar dois campos opcionais:
 "Quem sou eu?" e "quem está aí?" têm resposta fixa (`provider: "local"`, `model: "rostos"`), se o recurso estiver ligado.
 Sem `image`, a resposta pede para ligar a webcam.
 
+Campos das câmeras:
+
+- `view` no pedido: id da câmera de rede de onde veio `image`.
+- `patient: true` no pedido: se a busca demorar, a resposta vem logo, com `later: "<chave>"` e o aviso em `answer`. O resto sai em `GET /ask/{chave}`, uma vez só.
+- `shots` na resposta: as imagens consultadas, com o nome da câmera. Não as guarde.
+
 ## Rotas de vozes
 
 Só no painel, como as de rostos. O estado, os erros e os códigos são os mesmos; detalhes em [vozes/](../vozes/README.md).

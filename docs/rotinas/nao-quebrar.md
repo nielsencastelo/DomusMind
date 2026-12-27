@@ -4,6 +4,8 @@ Verificação: `test_routines.py` e `tests/panel/check_panel.py`. Tudo 🟢, sal
 
 | Invariante | Por quê | Onde · teste |
 |---|---|---|
+| Sair e aparecer são só de pessoas; bicho, veículo e objeto são `sees` | Avisaria por qualquer pessoa | `ASK` (`about`) · `routines_real.py` |
+| O que passa depressa é olhado ao primeiro movimento e confirmado na mesma foto | Já teria ido embora | `look_for` · `test_what_passes_quickly_is_caught_at_once` |
 | Só vigia por ordem da pessoa. Pedido direto já é a ordem; se ela só pensou alto (`sure` falso), pergunta antes | Autonomia sem ligar câmera por engano | `next_step` · `test_watch_created_by_talking`, `test_thinking_aloud_asks_first` |
 | Ao criar rotina de ver algo com o Gemini, a resposta diz que as imagens vão para ele | Privacidade | `keep_plan`, `sends` · `test_scene_created_by_talking_says_where_the_picture_goes` |
 | Quem lê o pedido recebe a conversa, as rotinas, a última tratada e o rascunho, mas nunca o texto do modelo | Entender "muda para 10"; e uma página ou imagem não pode criar rotina | `request_text` · `test_conversation_is_followed` |

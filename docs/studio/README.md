@@ -2,7 +2,7 @@
 
 Painel local (porta 8787) e ponte de voz (porta 8011). Autoridade: testes > código > documentação.
 
-**Situação em 24/12/2026:** 1.1 implementada e testada com simulações. Docker, Ollama e uma webcam USB reais foram testados.
+**Situação em 27/12/2026:** versão 1.2.0. A 1.1 foi implementada e testada com simulações. Docker, Ollama e uma webcam USB reais foram testados.
 O Gemini real foi testado com voz e imagem sintéticas. Faltam Echo, câmera RTSP e Home Assistant da casa.
 
 | Documento | Conteúdo |

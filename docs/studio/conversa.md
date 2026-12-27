@@ -29,6 +29,7 @@ O Domus ouve pelo microfone, vê pela webcam ou por uma câmera de rede e respon
 - **Interromper:** fale por cima ("para de falar", ou já a próxima pergunta), clique em **Parar de falar** ou aperte Esc.
 - **Outras telas:** a conversa continua, com um aviso fixo no canto para voltar ou encerrar.
 - **Câmera:** a conversa vê pela aba escolhida, **Hikvision · IP** ou **Webcam · USB**. Quem nunca escolheu usa a webcam.
+  "Olha o quintal" usa a câmera citada, e "cadê o cachorro?" procura em todas; se for demorar, ele avisa. As imagens usadas aparecem na resposta.
 - **Quem manda:** com a sua voz cadastrada, só ela dá ordens. [Como funciona](../vozes/README.md).
 
 ## Fale do seu jeito
