@@ -381,7 +381,7 @@ def views(c, gap=0.0):
         c.path or f"/Streaming/Channels/{c.channel}0{c.stream}",
     )
     if not reachable(c.host, c.port):  # sem isto, uma câmera desligada prende a abertura das outras por vários segundos
-        fail("A câmera não responde na rede. Confira se ela está ligada e na mesma rede deste computador.", 502)
+        fail("A câmera não responde na rede. Confira se ela está ligada e na mesma rede deste computador. Cabo e Wi-Fi podem ser redes diferentes.", 502)
     # Câmeras como a Yoosee só mandam vídeo por UDP; as outras vão melhor por TCP.
     for transport in ("udp", "tcp") if c.path.startswith("/onvif") else ("tcp",):
         with rtsp_lock:  # a opção é do processo inteiro e só é lida ao abrir

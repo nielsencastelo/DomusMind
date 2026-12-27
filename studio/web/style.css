@@ -434,8 +434,8 @@ td {
   color: var(--dim);
   font-size: 13px;
 }
-#sources { flex-wrap: wrap; }
-#sources button { flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; }
+#sources { flex-wrap: wrap; gap: 4px; }
+#sources button { flex: 1 1 90px; min-width: 0; padding-inline: 8px; overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   header {
     flex-wrap: wrap;

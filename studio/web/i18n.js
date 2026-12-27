@@ -228,7 +228,7 @@ const WORDS = [
   ["Conectando…", "Connecting…", "Conectando…"],
   ["Ampliar ou reduzir", "Enlarge or shrink", "Ampliar o reducir"],
   ["Olhando as câmeras…", "Checking the cameras…", "Mirando las cámaras…"],
-  ["A câmera não responde na rede. Confira se ela está ligada e na mesma rede deste computador.", "The camera is not answering on the network. Check that it is on and on the same network as this computer.", "La cámara no responde en la red. Revisa si está encendida y en la misma red que esta computadora."],
+  ["A câmera não responde na rede. Confira se ela está ligada e na mesma rede deste computador. Cabo e Wi-Fi podem ser redes diferentes.", "The camera is not answering on the network. Check that it is on and on the same network as this computer. Cable and Wi-Fi can be different networks.", "La cámara no responde en la red. Revisa si está encendida y en la misma red que esta computadora. El cable y el wifi pueden ser redes diferentes."],
   ["A câmera parou de mandar imagem.", "The camera stopped sending pictures.", "La cámara dejó de enviar imagen."],
   ["Ativar câmera", "Turn on camera", "Activar cámara"],
   ["Conectando à câmera…", "Connecting to the camera…", "Conectando con la cámara…"],
