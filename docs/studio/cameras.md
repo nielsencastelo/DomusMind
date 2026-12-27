@@ -25,7 +25,7 @@ reconhece: preencha os dois.
 | Senha recusada | é a senha de RTSP/NVR, não a da conta do aplicativo |
 | Continua sem imagem | troque o caminho para `/onvif1`, a imagem maior |
 | "A câmera não responde na rede" | o computador precisa estar na mesma rede da câmera; veja abaixo |
-| Rodando no WSL ou no Docker | o vídeo da Yoosee costuma vir por UDP, que pode não atravessar a rede interna deles |
+| "Está ligada, mas não mandou imagem" | ela atende uma conexão por vez: feche outro programa ou gravador que a use |
 
 O padrão é `/onvif2`, a imagem menor. Usuário, porta e caminhos vêm de relatos da comunidade, não do fabricante:
 [Home Assistant](https://community.home-assistant.io/t/trying-to-get-ip-camera-to-work-yoosee/32842) e
@@ -37,10 +37,12 @@ computador: se forem diferentes, um não enxerga o outro. Duas saídas:
 - ligar também o Wi-Fi do computador na rede das câmeras, mantendo o cabo. Confira se o Wi-Fi não está desligado no Windows; ou
 - pôr o roteador extra em modo **Ponto de acesso** (AP). Tudo fica em uma rede só, e os IPs das câmeras mudam.
 
-🔴 Ainda não testado com uma Yoosee real: as duas do usuário estão em outra rede, sem caminho a partir do computador (27/12/2026).
+🟢 Testado com duas Yoosee reais, programa 37.0.14, com o Domus no WSL (27/12/2026). A primeira imagem leva de 3 a 6 segundos.
+
+⚠ Nessas câmeras, com a conexão NVR ligada, **quem estiver na mesma rede vê o vídeo sem senha**. Não deixe visitas nessa rede: use a rede de convidados do roteador.
 O Domus só vê a imagem: não gira a câmera nem usa o áudio dela.
 
 ## Outras marcas
 
 Hikvision usa o tipo **Hikvision ou RTSP** sem caminho. Para outra marca, preencha o **Caminho RTSP** do manual.
-Para caminhos que começam com `/onvif`, o Domus tenta UDP e depois TCP; nos demais, só TCP (`server.py:camera`).
+Para caminhos que começam com `/onvif`, o Domus tenta a ponte (`yoosee.py`), depois UDP e TCP; nos demais, só TCP (`server.py:views`).

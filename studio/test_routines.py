@@ -289,7 +289,7 @@ class Routines(unittest.TestCase):
         self.plan(cameras=["sala"])  # esta rotina só tem essa câmera: a pessoa precisa saber
         s.watch_state("sala")
         asyncio.run(s.tick(time.time() + 60))
-        self.assertFalse(s.plans.data.alerts[-1].seen)
+        self.assertEqual([x.seen for x in s.plans.data.alerts if "“Sala”" in x.text][-1], False)
 
     def test_attention_follows_people(self):
         self.plan()

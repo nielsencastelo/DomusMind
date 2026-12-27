@@ -4,6 +4,7 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 
 | Invariante | Por quê | Onde · teste |
 |---|---|---|
+| Uma conexão por Yoosee, dividida por todos, com 3 s de descanso; `DESCRIBE` nunca vai antes de `SETUP` | A câmera para de responder ou recusa | `yoosee.py`, `server.py:capture` · `test_yoosee.py` |
 | A versão do rodapé vem de `VERSION`, que sobe a cada mudança | É como o usuário sabe o que está rodando | `server.py:index` · `check_panel.py` |
 | **Câmeras da casa** só liga por clique; depois, o navegador lembra. Sair da Central para as imagens | Privacidade | `wall.js` · `check_panel.py` |
 | Ao procurar em várias câmeras, quem é visto em outra não é tomado por quem fala, e câmera sem resposta é citada | Trocaria a pessoa ou daria falsa segurança | `server.py:panel_reply` · `test_knows_where_to_look` |

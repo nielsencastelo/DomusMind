@@ -19,7 +19,7 @@ from fastapi import Query as Query_
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-import bank, chat, eyes, faces, house, idiomas, local_voice, meaning, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access
+import bank, chat, eyes, faces, house, idiomas, local_voice, meaning, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access, yoosee
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 from models import (
@@ -35,7 +35,7 @@ from models import (
     v1_id,
 )
 
-VERSION = "1.3.0"  # aparece no rodapé do painel: suba a cada mudança
+VERSION = "1.4.0"  # aparece no rodapé do painel: suba a cada mudança
 log = logging.getLogger("domus")
 
 ROOT = Path(__file__).resolve().parent
@@ -359,6 +359,11 @@ def reachable(host, port):
         return False
 
 
+def single(c):
+    """Yoosee: atende uma conexão por vez. Tela, conversa e rotinas dividem a mesma (Live)."""
+    return (getattr(c, "path", "") or "").startswith("/onvif")
+
+
 def camera(c):
     """Um quadro da câmera."""
     with closing(views(c)) as found:
@@ -382,34 +387,50 @@ def views(c, gap=0.0):
     )
     if not reachable(c.host, c.port):  # sem isto, uma câmera desligada prende a abertura das outras por vários segundos
         fail("A câmera não responde na rede. Confira se ela está ligada e na mesma rede deste computador. Cabo e Wi-Fi podem ser redes diferentes.", 502)
-    # Câmeras como a Yoosee só mandam vídeo por UDP; as outras vão melhor por TCP.
-    for transport in ("udp", "tcp") if c.path.startswith("/onvif") else ("tcp",):
-        with rtsp_lock:  # a opção é do processo inteiro e só é lida ao abrir
-            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;" + transport
+    if single(c):
+        for _ in range(2):
             try:
-                cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 4500, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3500])
-            except cv2.error:
-                continue
-            finally:
-                os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
-        try:
-            if cap.isOpened():
-                ok, frame = cap.read()
-                if ok:
-                    yield jpg(frame)
-                    due = time.monotonic() + gap
-                    while cap.grab():
-                        if time.monotonic() >= due:
-                            due = time.monotonic() + gap
-                            ok, frame = cap.retrieve()
-                            if ok:
-                                yield jpg(frame)
-                    fail("A câmera parou de mandar imagem.", 502)
-        except cv2.error:
-            pass
-        finally:
-            cap.release()
+                with yoosee.bridge(c) as local:  # muitas Yoosee recusam o pedido comum; a ponte fala do jeito que elas aceitam
+                    if not local:
+                        break  # esta entende o pedido comum
+                    yield from stream(local, "tcp|analyzeduration;1000000", gap)
+            except OSError:
+                pass
+        else:
+            fail("A câmera está ligada, mas não mandou imagem agora. Tente de novo em alguns segundos.", 502)
+    # Câmeras como a Yoosee podem mandar vídeo só por UDP; as outras vão melhor por TCP.
+    for transport in ("udp", "tcp") if single(c) else ("tcp",):
+        yield from stream(url, transport, gap)
     fail("Sem imagem. Confira IP, usuário RTSP, senha, canal, porta e H.264.", 502)
+
+
+def stream(url, transport, gap):
+    """Quadros de um endereço RTSP. Termina sem nenhum se ele não abrir; falha se parar depois de abrir."""
+    with rtsp_lock:  # a opção é do processo inteiro e só é lida ao abrir
+        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;" + transport
+        try:
+            cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 4500, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3500])
+        except cv2.error:
+            return
+        finally:
+            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+    try:
+        if cap.isOpened():
+            ok, frame = cap.read()
+            if ok:
+                yield jpg(frame)
+                due = time.monotonic() + gap
+                while cap.grab():
+                    if time.monotonic() >= due:
+                        due = time.monotonic() + gap
+                        ok, frame = cap.retrieve()
+                        if ok:
+                            yield jpg(frame)
+                fail("A câmera parou de mandar imagem.", 502)
+    except cv2.error:
+        pass
+    finally:
+        cap.release()
 
 
 LIVE_GAP, LIVE_IDLE = 0.12, 5  # segundos entre quadros ao vivo; e sem ninguém vendo até soltar a câmera
@@ -428,7 +449,7 @@ class Live:
             with closing(views(self.cam, LIVE_GAP)) as found:
                 for image in found:
                     self.image, self.at, self.number = image, time.monotonic(), self.number + 1
-                    if time.monotonic() - self.wanted > LIVE_IDLE:
+                    if time.monotonic() - self.wanted > (20 if single(self.cam) else LIVE_IDLE):
                         break
         except HTTPException as err:
             self.error = err
@@ -443,12 +464,29 @@ def live_of(cam):
     return found if found and found.cam == cam and not found.error else None
 
 
+async def shown(cam, after=0):
+    """A transmissão ao vivo da câmera, com um quadro depois do número `after`. Abre se preciso."""
+    now = live_of(cam)
+    if not now:
+        now, after = Live(cam), 0
+        lives[cam.id] = now
+    end = time.monotonic() + 15
+    while now.number <= after and not now.error and time.monotonic() < end:
+        now.wanted = time.monotonic()
+        await asyncio.sleep(0.02)
+    now.wanted = time.monotonic()
+    if now.number <= after:
+        raise now.error or HTTPException(502, "A câmera parou de mandar imagem.")
+    return now
+
+
 async def capture(cam):
     if (now := live_of(cam)) and now.image and time.monotonic() - now.at < 1:
+        now.wanted = time.monotonic()
         return now.image, 0  # já está ao vivo no painel: não abre outra conexão
     start = time.monotonic()
     try:
-        image = await asyncio.to_thread(camera, cam)
+        image = (await shown(cam, now.number if now else 0)).image if single(cam) else await asyncio.to_thread(camera, cam)
     except HTTPException:
         camera_results[cam.id] = dict(ok=False, at=time.time())
         raise
@@ -485,20 +523,14 @@ async def live(camera_id: str = PRIMARY, after: int = 0):
     if camera_id == PRIMARY and not cfg.host:
         fail("Configure IP, usuário e senha da Hikvision.")
     cam = find_camera(camera_id)
-    now = live_of(cam)
-    if not now:
-        now, after = Live(cam), 0
-        lives[cam.id] = now
-    end = time.monotonic() + 15
-    while now.number <= after and not now.error and time.monotonic() < end:
-        now.wanted = time.monotonic()
-        await asyncio.sleep(0.02)
-    now.wanted = time.monotonic()
-    if now.number <= after:
+    start = time.monotonic()
+    try:
+        now = await shown(cam, after)
+    except HTTPException:
         camera_results[cam.id] = dict(ok=False, at=time.time())
-        raise now.error or HTTPException(502, "A câmera parou de mandar imagem.")
+        raise
     if not after:
-        camera_results[cam.id] = dict(ok=True, at=time.time(), ms=round((time.monotonic() - end + 15) * 1000))
+        camera_results[cam.id] = dict(ok=True, at=time.time(), ms=round((time.monotonic() - start) * 1000))
     return dict(image=now.image, number=now.number, source=cam.name, simulated=cam.kind == "synthetic")
 
 

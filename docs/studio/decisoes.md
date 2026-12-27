@@ -1,5 +1,21 @@
 # Decisões
 
+## 27/12/2026 · 1.4.0 · Yoosee: ponte para um defeito da câmera
+
+Origem: duas câmeras do usuário, com a conexão NVR ligada e a senha certa, não abriam. Programa interno 37.0.14.
+
+| Medido nas duas | Consequência |
+|---|---|
+| Todo `DESCRIBE` com senha, certa ou errada, recebe `400 Bad Request` | VLC, ffmpeg e OpenCV não abrem |
+| `SETUP` e `PLAY` diretos, em conexão nova e sem senha, entregam H.264 por TCP | `yoosee.py` faz isso e se apresenta ao OpenCV como uma câmera comum, só em `127.0.0.1` |
+| Conexão logo após a anterior não responde: 1 de 8. Com 3 s de descanso: 8 de 8 | Uma conexão por câmera, com descanso; tela, conversa e rotinas dividem a mesma |
+
+- Se a ponte não servir, vale o caminho comum, por UDP e depois TCP.
+- O mesmo defeito foi relatado no projeto [YooFree](https://github.com/Wennington123/YooFree/issues/3), de onde veio a ordem dos pedidos.
+- ⚠ A câmera entrega o vídeo sem conferir a senha a quem estiver na mesma rede. É dela, não do Domus.
+
+**Efeito:** 6 de 6 aberturas, em 3 a 6 s, e 5 a 9 quadros por segundo. 🟢 `test_yoosee.py`. 🔴 Câmeras que mandam H.265 não foram testadas.
+
 ## 27/12/2026 · 1.3.0 · Uma aba para cada câmera, e fim das vozes na entrada
 
 Origem: uso real. As câmeras novas ficavam escondidas em uma lista, dentro da aba "Hikvision". E, ao entrar, várias vozes falavam das câmeras.
