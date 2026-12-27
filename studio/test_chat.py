@@ -162,6 +162,20 @@ class Chat(unittest.TestCase):
         self.assertEqual(self.hears("Domus, Luz do escritório, Canal2, Hikvision")["text"], "")
         self.assertEqual(self.hears("Luz do escritório")["text"], "Luz do escritório")
 
+    def test_transcriber_and_its_fallback(self):
+        """O modelo próprio de transcrição ouve; por cima da voz do Domus, ou se ele falhar, ouve o que segue instruções."""
+        self.set([LUZ], speech="gemini")
+        used = lambda: [c[1].split("/models/")[-1].split(":")[0] for c in self.net.calls if "/models/" in c[1]]
+        self.assertEqual(self.hears("Liga a luz.")["text"], "Liga a luz.")
+        self.assertEqual(used()[-1], s.WRITE)
+        self.assertIn("Luz do escritório", self.net.calls[-1][2]["generationConfig"]["audioTranscriptionConfig"]["customVocabulary"])
+        self.hears("Que horas são?", over="Era uma vez um gato.")
+        self.assertEqual(used()[-1], s.HEAR)
+        good = self.net.gemini
+        self.net.gemini = lambda body: httpx.Response(404, json={}) if "audioTranscriptionConfig" in body.get("generationConfig", {}) else good(body)
+        self.assertEqual(self.hears("Liga a luz.")["text"], "Liga a luz.")
+        self.assertEqual(used()[-2:], [s.WRITE, s.HEAR])
+
     def test_talking_over_stops_but_echo_does_not(self):
         self.set([LUZ], speech="gemini")
         over = "Uma rotina saudável inclui caminhada leve, boa comida e, para dormir, horário certo. Apague a luz do escritório ao deitar."

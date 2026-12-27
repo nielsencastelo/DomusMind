@@ -80,7 +80,7 @@ class Languages(unittest.TestCase):
     def test_listen_reports_the_language(self):
         self.net.text = "What do you see?"
         self.assertEqual(self.ui.post("/listen", json=dict(audio=wav())).json(), dict(text="What do you see?", language=EN))
-        self.assertIn("sem traduzir", self.sent())
+        self.assertIn("en-US", self.sent())
 
     def test_name_does_not_pass_to_the_next_person(self):
         self.ui.post("/speakers/guard", json=dict(enabled=False))  # sem a trava, quem não é reconhecido segue na mesma conversa

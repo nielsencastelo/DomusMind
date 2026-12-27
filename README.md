@@ -161,7 +161,7 @@ Open **Assistant** to check your text, vision and voice settings. The table list
 | [Find related conversations](studio/meaning.py) | Multilingual MiniLM converts text into vectors for similarity search. | Local CPU with PostgreSQL and pgvector. |
 | [Locate and recognize faces](studio/faces.py) | YuNet locates faces. SFace compares each face with enrolled profiles. | Local CPU via OpenCV. |
 | [Identify the speaker](studio/speakers.py) | CAM++ compares a voice sample with enrolled voices. This feature is experimental. | Local CPU via ONNX Runtime. |
-| Transcribe speech during **Talk by voice** | [Whisper small](studio/local_voice.py) or `gemini-3.5-flash-lite` converts microphone audio to text. | Whisper runs on your CPU. With Gemini, Google receives the audio and names of configured cameras, rooms and devices to help with spelling. |
+| Transcribe speech during **Talk by voice** | [Whisper small](studio/local_voice.py) or `gemini-transcribe-1` converts microphone audio to text. `gemini-3.5-flash-lite` steps in when you talk over Domus or the main model is unavailable. | Whisper runs on your CPU. With Gemini, Google receives the audio and names of configured cameras, rooms and devices to help with spelling. |
 | Read replies aloud | Gemini speech synthesis defaults to `gemini-3.8-flash-lite-tts` with the **Kore** voice. The panel also offers browser read-aloud. | Gemini receives the reply text. Browser processing depends on the installed voice. Local mode uses Kokoro on your CPU instead. |
 
 During initial Gemini setup, Studio checks the models available to your API key. It tries `gemini-3.6-flash`, `gemini-3.5-flash-lite` and `gemini-2.5-flash` in that order for chat and, if you allow photo sharing, vision.

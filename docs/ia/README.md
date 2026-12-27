@@ -8,6 +8,7 @@
 | ✨ **Gemini Flash** | Conversa e visão mais precisas, e pesquisa no Google | Google | — |
 | 👂 **Whisper small** | Transforma a sua fala em texto | seu computador | ✅ |
 | 🗣️ **Kokoro** | Fala em português, inglês e espanhol, com voz feminina | seu computador | ✅ |
+| ✍️ **Gemini Transcribe 1** | Transforma a sua fala em texto, conhecendo os nomes da casa | Google | — |
 | 🎙️ **Gemini TTS, voz Kore** | A voz mais natural | Google | — |
 | 🙂 **YuNet + SFace** | Cumprimenta pelo nome quem autorizou o rosto | seu computador | ✅ |
 | 🚶 **YOLOX-S** | Vê se há pessoas na câmera, para as [rotinas](../rotinas/README.md) | seu computador | ✅ |

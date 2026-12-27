@@ -1,5 +1,24 @@
 # Decisões
 
+## 27/12/2026 · Modelo próprio para transcrever
+
+Origem: o usuário relatou palavras erradas. **Muda** a escolha do `gemini-3.5-flash-lite` para transcrever, abaixo.
+
+| | `gemini-3.5-flash-lite` (antes) | `gemini-transcribe-1` (agora) |
+|---|---|---|
+| Frases de casa, voz sintética com ruído: perfeitas | 44 de 69 | 52 de 69 |
+| Palavras erradas nessas frases | 9,0% | 4,1% |
+| Palavras erradas, 40 gravações de pessoas lendo, com ruído | 27,4% | 25,2% |
+| Tempo típico, frases de casa | 1,5 s | 1,1 s |
+| Silêncio | não inventou | não inventou |
+
+- Os nomes de aparelhos, cômodos e câmeras vão como vocabulário, e os três idiomas como dica.
+- Ele não segue instruções. Por isso, quem fala por cima da voz do Domus ainda é ouvido pelo Lite, que sabe ignorar o eco.
+- Se ele falhar, o Lite ouve a mesma fala: a conversa não para.
+- 🟡 Custo tabelado de cerca de US$ 0,19 por hora de fala, na [página de preços](https://ai.google.dev/gemini-api/docs/pricing) em 27/12/2026.
+
+🟢 `test_transcriber_and_its_fallback`. 🔴 Falta medir com a voz e o microfone do usuário.
+
 ## 26/12/2026 · Câmera de rede ao vivo e conversa que não prende
 
 Origem: uso real do painel. O nome da câmera era mal transcrito, ele dizia não ter acesso a ela, não parava de falar e a conversa caía ao trocar de tela.

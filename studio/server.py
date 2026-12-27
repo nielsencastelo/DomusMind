@@ -1735,6 +1735,7 @@ async def web_change(w: WebAccess):
 
 NO_VOICE = "Falta instalar a voz local. Veja o comando em Assistente, no quadro do modo local."
 HEAR = "gemini-3.5-flash-lite"
+WRITE = "gemini-transcribe-1"  # só transcreve; não segue instruções, por isso o HEAR ainda ouve por cima da voz do Domus
 
 
 def google_voice():
@@ -1764,7 +1765,7 @@ LISTEN = (
     "{over}Responda só com a transcrição. Só se não houver nenhuma voz, responda VAZIO.")
 OVER = "Ao fundo pode sobrar a voz do próprio assistente, que dizia: “{0}”. Não a transcreva: escreva só o que a outra pessoa disse; se só houver a voz dele, responda VAZIO. "
 STOP = re.compile(
-    r"^(?:(?:domus|ei|hey|nao|ta|tudo|por favor|please|ja|ok) )*(?:para|pare|parar|pausa|chega|basta|silencio|quiet[oa]|calad[oa]|cala a boca|fica quiet[oa]|espera|entendi|stop|enough|quiet|shut up|wait|callate|detente|espera"
+    r"^(?:(?:domus|vamos|ei|hey|nao|ta|tudo|por favor|please|ja|ok) )*(?:para|pare|parar|pausa|chega|basta|silencio|quiet[oa]|calad[oa]|cala a boca|fica quiet[oa]|espera|entendi|stop|enough|quiet|shut up|wait|callate|detente|espera"
     r"|(?:pode|quer|puede) (?:parar|parou))(?: (?:domus|ai|de falar|por favor|agora|um pouco|ja|entendi|chega|para|please|talking|now|de hablar|ahora|ya|isso))*$")
 
 
@@ -1840,7 +1841,16 @@ async def hear(a: Audio):
     google_voice()  # recusa antes de qualquer trabalho
     names = house_names()
     known = asyncio.create_task(who_talks(raw))  # ao mesmo tempo, para não atrasar a conversa
-    d = await request(
+    d = None
+    if not a.over:
+        try:
+            d = await request(GOOGLE + "/" + WRITE + ":generateContent", {
+                "contents": [{"role": "user", "parts": [{"inline_data": {"mime_type": "audio/wav", "data": a.audio}}]}],
+                "generationConfig": {"audioTranscriptionConfig": {"customVocabulary": ["Domus", *names], "languageCodes": ["pt-BR", "en-US", "es-ES"]}},
+            }, google_voice(), timeout=12)
+        except HTTPException:
+            log.warning("%s não respondeu; a fala foi para %s", WRITE, HEAR)  # chave sem acesso, cota ou queda
+    d = d or await request(
         GOOGLE + "/" + HEAR + ":generateContent",
         {
             "systemInstruction": {"parts": [{"text": LISTEN.format(names=", ".join(["Domus", *names]), over=OVER.format(a.over[:1500]) if a.over else "")}]},
