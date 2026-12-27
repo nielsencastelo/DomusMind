@@ -111,5 +111,6 @@ Requires your own website or server, and the skill is in Brazilian Portuguese on
 Run these commands from the project folder.
 
 - Stop Studio and PostgreSQL with `docker compose -f studio/compose.yaml stop`. If you started the bundled Home Assistant, stop it separately with `docker compose -f studio/casa/compose.yaml stop`.
+- If you started Studio with `RODAR-WSL.ps1`, stop it with `.\RODAR-WSL.ps1 -Parar` in PowerShell. PostgreSQL keeps running in Docker; the command above stops it too.
 - Restart with the same launcher you used in [step 1](#1-start). Use the Home Assistant option again if needed.
 - Before updating, [back up the database](../studio/banco.md) and keep `studio/.env`. For a Git installation, run `git pull --ff-only`. For a ZIP installation, extract the new release into a separate folder and copy your existing `studio/.env` into its `studio` folder. Run the launcher again to rebuild Studio.

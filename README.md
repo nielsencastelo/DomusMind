@@ -28,6 +28,8 @@ Start Docker and follow the [installation guide](docs/guia/en.md#installation-by
 | Linux | [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin, Bash and curl | `bash iniciar.sh` |
 | macOS (experimental) | [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/) for Apple silicon or Intel | `bash iniciar.sh` in Terminal |
 
+**To stop Studio**, see [Stop, restart and update](docs/guia/en.md#stop-restart-and-update).
+
 **macOS compatibility is unverified.** The instructions use the existing Bash launcher. A complete installation has yet to be validated on either Mac architecture.
 
 ## Quick start

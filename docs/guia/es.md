@@ -70,4 +70,5 @@ inglés.
 - Con Gemini, tus preguntas, el audio y las fotos pedidas van a Google. Domus no guarda fotos ni audio en disco.
 - Cada persona debe usar su propia clave y su computadora. No publiques el panel en internet ni compartas `studio/.env`.
 - La IA se equivoca. No la uses para seguridad, salud o aparatos que no puedan encenderse o apagarse por error.
-- Para apagar: en la carpeta `studio`, `docker compose stop`. Al actualizar, conserva `studio/.env`: abre tu configuración.
+- Para apagar: en la carpeta `studio`, `docker compose stop`. Si lo iniciaste con `RODAR-WSL.ps1`, usa en PowerShell, en la carpeta del proyecto, `.\RODAR-WSL.ps1 -Parar`; la base de datos sigue encendida en Docker, y el primer comando la apaga también.
+- Al actualizar, conserva `studio/.env`: abre tu configuración.

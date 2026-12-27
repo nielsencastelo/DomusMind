@@ -68,4 +68,5 @@ Precisa de um site ou servidor seu. Veja o [guia da Alexa](../alexa/README.md), 
 - Com o Gemini, perguntas, áudio e fotos pedidas vão ao Google. O Domus não grava fotos nem áudio em disco.
 - Cada pessoa deve usar a própria chave e o próprio computador. Não publique o painel na internet nem compartilhe o `studio/.env`.
 - A IA erra. Não use para segurança, saúde ou aparelhos que não possam ser ligados ou desligados por engano.
-- Para desligar: na pasta `studio`, `docker compose stop`. Para atualizar, mantenha o `studio/.env`: ele abre suas configurações.
+- Para desligar: na pasta `studio`, `docker compose stop`. Se ligou pelo `RODAR-WSL.ps1`, use no PowerShell, na pasta do projeto, `.\RODAR-WSL.ps1 -Parar`; o banco continua ligado no Docker, e o primeiro comando desliga o banco também.
+- Para atualizar, mantenha o `studio/.env`: ele abre suas configurações.
