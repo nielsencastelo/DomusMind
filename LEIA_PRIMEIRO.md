@@ -1,5 +1,7 @@
 # DomusMind Studio 1.1 · Precision 5860
 
+**New installation?** Follow the [Windows, Linux and macOS setup guide](docs/guia/en.md#installation-by-operating-system). The instructions below describe the original Windows and WSL setup for Studio 1.1.
+
 Test version for Windows 11, Docker Desktop with WSL2, and Ollama. Base checked against [nielsencastelo/DomusMind · 5a41bbc](https://github.com/nielsencastelo/DomusMind/tree/5a41bbc36d0b1f179afce23fc12ea558ec5d2033). The ZIP contains the complete base project with the new module. It does not include keys, personal credentials, a database, model weights, or firmware.
 
 ## What do you want to do?

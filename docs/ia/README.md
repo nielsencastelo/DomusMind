@@ -27,6 +27,7 @@ Choose **Assistant → Where Domus thinks → Everything on this computer, no in
 | WSL | `powershell -ExecutionPolicy Bypass -File .\RODAR-WSL.ps1 -Local` |
 | Docker on Windows | `.\INICIAR.bat -Local` 🟡 not run yet |
 | Linux | `bash iniciar.sh --local` 🟡 not run yet |
+| macOS (experimental) | `bash iniciar.sh --local` in Terminal. See [Mac setup](../guia/en.md#macos-experimental). |
 
 - Your choices and the Gemini key come back when you leave local mode.
 - Without this installation, local mode works with text, camera, faces, and devices.

@@ -18,12 +18,24 @@ DomusMind brings local AI, cameras and Home Assistant together on your computer.
 
 Start with a [simulated scene](#quick-start), then connect cameras and lights as you need them. You can [talk to Domus offline](#voice), set reminders and find past conversations by meaning.
 
+## Installation by operating system
+
+Start Docker and follow the [installation guide](docs/guia/en.md#installation-by-operating-system) for your system. The first run creates `studio/.env`, builds Studio and starts PostgreSQL. You can use [Gemini](docs/guia/en.md#2-choose-the-ai) without installing Ollama, or follow the local example below.
+
+| System | Prerequisites | Start from the project folder |
+|---|---|---|
+| Windows | [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with Linux containers | Double-click `INICIAR.bat` |
+| Linux | [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin, Bash and curl | `bash iniciar.sh` |
+| macOS (experimental) | [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/) for Apple silicon or Intel | `bash iniciar.sh` in Terminal |
+
+**macOS compatibility is unverified.** The instructions use the existing Bash launcher. A complete installation has yet to be validated on either Mac architecture.
+
 ## Quick start
 
 Try a local vision model with a drawing of a box on a table. You can run this first test without a cloud key, a physical camera or a Home Assistant installation.
 
-1. Start Docker Desktop, or Docker Engine with Compose on Linux. Install [Ollama](https://ollama.com) and start it on the same computer.
-2. Download a vision model and get the project.
+1. Start Docker for [your operating system](#installation-by-operating-system). Install [Ollama](https://ollama.com/download) and start it on the same computer.
+2. Download a vision model and clone the project with Git. If you already have the project, run only the first command and open the project folder.
 
    ```bash
    ollama pull qwen3.5:4b
@@ -31,7 +43,7 @@ Try a local vision model with a drawing of a box on a table. You can run this fi
    cd DomusMind
    ```
 
-3. On **Windows**, double-click `INICIAR.bat`. On **Linux or WSL**, run `bash iniciar.sh`.
+3. On **Windows**, double-click `INICIAR.bat`. On **Linux**, **WSL** or **macOS** (experimental), run `bash iniciar.sh`.
 4. Open [Studio on localhost](http://localhost:8787). If prompted, use the `ADMIN_TOKEN` from `studio/.env`. Select your language and choose the downloaded model for vision.
 5. Go to **Vision → Compare providers → Test Ollama**. Studio sends a drawing to the local model and asks whether there’s a box on the table. Check the answer against the picture.
 
@@ -49,7 +61,7 @@ Try a local vision model with a drawing of a box on a table. You can run this fi
 
 Open **Automation** in Studio and follow the guided setup.
 
-1. **Connect Home Assistant.** Sign in to your existing instance or create the owner account for a new one. To start the bundled instance, run `.\INICIAR.bat -Casa` in PowerShell or `bash iniciar.sh --casa` on Linux. With `RODAR-WSL.ps1`, you can also start it from the panel.
+1. **Connect Home Assistant.** Sign in to your existing instance or create the owner account for a new one. To start the bundled instance, run `.\INICIAR.bat -Casa` in PowerShell or `bash iniciar.sh --casa` on Linux or macOS (experimental). With `RODAR-WSL.ps1`, you can also start it from the panel.
 2. **Find the light.** Studio lists devices Home Assistant already knows. If the light is missing, select its brand under **Add devices**. Some integrations open Home Assistant or the vendor’s sign-in page to finish setup.
 3. **Review permissions.** Check the room name, select only the devices you want Domus to control and authorize them. Enable switching in **Assistant**. Try *“Turn on the office light.”*
 
@@ -143,7 +155,7 @@ Choose [Gemini](docs/studio/conversa.md) or [install local voice support](docs/i
 
 ### Talk offline
 
-Install Ollama and a vision model as described in [Quick start](#quick-start). While online, run `.\RODAR-WSL.ps1 -Local` in PowerShell for WSL, `.\INICIAR.bat -Local` for Docker on Windows, or `bash iniciar.sh --local` on Linux. The initial voice download is about 850 MB.
+Install Ollama and a vision model as described in [Quick start](#quick-start). While online, run `.\RODAR-WSL.ps1 -Local` in PowerShell for WSL, `.\INICIAR.bat -Local` for Docker on Windows, or `bash iniciar.sh --local` on Linux or macOS (experimental). The initial voice download is about 850 MB.
 
 Select **Assistant → Where Domus thinks → Everything on this computer, no internet**. Whisper transcribes speech and Kokoro reads replies in Portuguese, English or Spanish. If the voice models are missing, text, local vision and device controls remain available. Switching back restores your previous Gemini settings. [Local setup and measurements](docs/ia/README.md).
 

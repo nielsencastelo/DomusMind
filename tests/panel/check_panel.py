@@ -851,7 +851,7 @@ with sync_playwright() as p:
             check(s.cfg.strict_local and len(s.cfg.terminals) == 3 and s.cfg.password == "p", "salvar mantém cadastros e senha")
         for language, word in () if "telas" not in PARTS else (("en-US", "Automation"), ("es-ES", "Automatización"), ("pt-BR", "Automação")):
             page.select_option("#lang", language)
-            wait(page, f"document.querySelector('[data-go=automation]').innerText === '{word}'")
+            wait(page, f"document.querySelector('[data-go=automation]').textContent === '{word}'")
             for _ in range(50):
                 if s.cfg.language == language:
                     break

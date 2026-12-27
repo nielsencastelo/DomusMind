@@ -8,7 +8,9 @@ function openDialog(box) {
     box.returnValue = "";
     let pressed = false; // arrastar uma seleção de dentro para fora não fecha
     box.onpointerdown = (e) => (pressed = e.target === box);
-    box.onclick = (e) => e.target === box && pressed && box.close("");
+    box.onclick = (e) => {
+      if (e.target === box && pressed) box.close(""); // sem devolver valor: "false" cancelaria o envio do formulário
+    };
     box.onclose = () => {
       done(box.returnValue);
       if (from?.isConnected && from.checkVisibility?.()) from.focus();
@@ -41,9 +43,10 @@ function dialogBox(title, body, yes, danger) {
   return box;
 }
 async function confirmBox(text, { title = "Confirmar", yes = "Continuar", danger = false } = {}) {
-  const p = document.createElement("p"), body = [p];
-  // O texto pode trazer o nome dado pela pessoa: traduz a frase aqui e não mexe mais.
-  p.textContent = t(text);
+  // Ao apagar, a própria pergunta é o título. O texto pode trazer o nome dado pela pessoa: traduz a frase aqui e não mexe mais.
+  const asked = danger && /^(Excluir|Apagar|Retirar|Remover|Revogar)/.test(text) && /^(.*?\?)\s*(.*)$/.exec(t(text));
+  const p = document.createElement("p"), body = asked && !asked[2] ? [] : [p];
+  p.textContent = asked ? asked[2] : t(text);
   p.setAttribute("translate", "no");
   if (danger && !/desfazer|definitivamente/.test(text)) {
     const more = document.createElement("p");
@@ -51,7 +54,8 @@ async function confirmBox(text, { title = "Confirmar", yes = "Continuar", danger
     more.textContent = "Esta ação não pode ser desfeita.";
     body.push(more);
   }
-  const box = dialogBox(title, body, yes, danger);
+  const box = dialogBox(asked ? asked[1] : title, body, yes, danger);
+  if (asked) box.querySelector("h2").setAttribute("translate", "no");
   const answer = await openDialog(box);
   box.remove();
   return answer === "yes";

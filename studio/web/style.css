@@ -907,7 +907,7 @@ dialog form.fields > .foot { position: sticky; bottom: 0; margin: 6px -24px 0; p
 }
 #toast.bad { border-left-color: #d9685c; }
 #toastText { flex: 1; font-size: 14px; }
-body:has(#talkBar:not([hidden])) #toast { bottom: 96px; }
+body:has(#talkBar:not([hidden])) #toast, body[data-dirty] #toast { bottom: 100px; }
 
 /* Permissões são interruptores; escolher de uma lista e autorizar o cadastro seguem caixas. */
 :is([data-view="assistant"], #faces, #meetBox, #memoryPanel, #talkBox) .check input[type="checkbox"]:not([id$="Consent"]) {
@@ -969,4 +969,5 @@ body[data-dirty] .unsaved { display: inline; }
   .foot > button { flex: 1; }
   dialog { padding: 0; }
   #toast { bottom: 12px; }
+  body[data-dirty] #toast { bottom: 160px; }
 }
