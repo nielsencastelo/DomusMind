@@ -42,8 +42,8 @@ $raiz = (wsl.exe -e wslpath -a ($PSScriptRoot -replace "\\", "/")).Trim()
 $studio = Start-Process wsl.exe -ArgumentList "-e bash `"$raiz/scripts/studio_wsl.sh`"" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$pasta\studio.log" -RedirectStandardError "$pasta\studio-erros.log"
 Save-Id $studio
 
-Write-Output "Ligando o Domus no WSL..."
-for ($n = 0; $n -lt $(if ($Local) { 2400 } else { 120 }); $n++) {
+Write-Output "Ligando o Domus no WSL. Na primeira vez, baixa o banco e pode levar alguns minutos..."
+for ($n = 0; $n -lt $(if ($Local) { 2400 } else { 1200 }); $n++) {
     Start-Sleep -Milliseconds 500
     if ($studio.HasExited) { Get-Content "$pasta\studio.log", "$pasta\studio-erros.log" -Tail 10; throw "O Studio nao iniciou." }
     try { if ((Invoke-RestMethod "http://127.0.0.1:8787/health" -TimeoutSec 2).ok) {

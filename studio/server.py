@@ -19,7 +19,7 @@ from fastapi import Query as Query_
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-import bank, chat, eyes, faces, house, idiomas, local_voice, meaning, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access, yoosee
+import bank, chat, drawers, eyes, faces, house, idiomas, local_voice, meaning, people, policy, radar, recall, routines, seed, speakers, store, tasks, usage, web_access, yoosee
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 from models import (
@@ -35,13 +35,15 @@ from models import (
     v1_id,
 )
 
-VERSION = "1.4.0"  # aparece no rodapé do painel: suba a cada mudança
+VERSION = "1.5.0"  # aparece no rodapé do painel: suba a cada mudança
 log = logging.getLogger("domus")
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("DM_HOME", ROOT / ".state"))
 DATA.mkdir(exist_ok=True)
-FILE = DATA / "settings.bin"
+# Cadastros no PostgreSQL. Sem banco configurado, como nos testes, ficam em arquivos na pasta de dados.
+place = drawers.Cabinet(bank.Bank(bank.address()), DATA).open().drawer if bank.address() else lambda name: DATA / name
+FILE = place("settings.bin")
 vault = Fernet(os.environ["STORAGE_KEY"].encode())
 ADMIN = os.environ["ADMIN_TOKEN"]
 VOICE = os.environ["VOICE_TOKEN"]
@@ -56,7 +58,7 @@ DOMUS = os.environ["DOMUS_URL"].rstrip("/")
 HA = os.environ["HA_URL"].rstrip("/")
 # O navegador alcança o Home Assistant deste computador por outro endereço que não o do contêiner ou do WSL.
 HA_BROWSER = os.getenv("HA_BROWSER_URL", "http://127.0.0.1:8123").rstrip("/")
-HA_FILE = DATA / "ha.json"  # endereço escolhido no painel, se não for o do .env
+HA_FILE = place("ha.json")  # endereço escolhido no painel, se não for o do .env
 # Ajudante que roda fora do contêiner ou do WSL: vê a rede da casa e liga o Home Assistant do Docker.
 HELPER, HELPER_KEY = os.getenv("HELPER_URL", "").rstrip("/"), os.getenv("DM_HELPER", "")
 # Opcional: token de terminal do backend DomusMind, quando ele exige acesso. Alcança só o modo de consulta.
@@ -65,9 +67,9 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
 cfg = store.load(FILE, vault)
-book = faces.Book(DATA / "faces.bin", vault, faces.Engine(faces.FOLDER))
-voices = speakers.Book(DATA / "speakers.bin", vault, speakers.Engine(faces.FOLDER))
-plans = routines.Book(DATA / "routines.bin", vault)
+book = faces.Book(place("faces.bin"), vault, faces.Engine(faces.FOLDER))
+voices = speakers.Book(place("speakers.bin"), vault, speakers.Engine(faces.FOLDER))
+plans = routines.Book(place("routines.bin"), vault)
 diary = recall.Book(bank.Bank(bank.address()), vault, os.environ["STORAGE_KEY"].encode(), DATA / "recall.bin")
 sense = meaning.Engine(faces.FOLDER)
 looker = people.Engine(faces.FOLDER)
@@ -75,10 +77,12 @@ watch = {}  # câmera -> situação; só a última imagem, na memória, por pouc
 tracks = {}  # rotina -> (rotina, quem ela acompanha em todas as câmeras)
 own_voice = local_voice.Local(faces.FOLDER)
 KEEP = "30m"  # no modo local, o modelo fica carregado entre uma conversa e outra
-MODE_FILE = DATA / "local.json"  # modo "tudo neste computador" e o que restaurar ao sair dele
-meter = usage.Meter(DATA / "usage.json")
-web = web_access.Permission(DATA / "web.json")
-voice_guard = web_access.Permission(DATA / "guard.json", enabled=True)  # obedecer só às vozes cadastradas; sem nenhuma cadastrada, não muda nada
+MODE_FILE = place("local.json")  # modo "tudo neste computador" e o que restaurar ao sair dele
+meter = usage.Meter(place("usage.json"))
+SETUP_FILE = place("setup.json")  # etapas do primeiro uso que a configuração não mostra: IA padrão aceita, só webcam
+seed_warnings = []  # linhas do .env que não deu para usar, sem o conteúdo
+web = web_access.Permission(place("web.json"))
+voice_guard = web_access.Permission(place("guard.json"), enabled=True)  # obedecer só às vozes cadastradas; sem nenhuma cadastrada, não muda nada
 face_lock = asyncio.Lock()
 private = ("password", "gemini", "ha_token")
 app = FastAPI(openapi_url=None)
@@ -266,6 +270,7 @@ async def update(data: Config):
     for f in (*REGISTRY, "version", "alexa_registered"):
         setattr(data, f, getattr(cfg, f))
     commit(data)
+    finish_setup("ai")
     if mode_saved().get("on") and not local_mode():  # escolheu a nuvem à mão: o modo local acabou
         store.write(MODE_FILE, json.dumps({"on": False}).encode())
     memory.clear()
@@ -284,6 +289,13 @@ class GeminiSetup(BaseModel):
 
 
 PREFERRED = ("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash")
+
+
+@app.post("/setup/webcam", dependencies=[Depends(admin)])
+def setup_webcam():
+    """Primeiro uso sem câmera de rede: a pessoa escolheu seguir só com a webcam."""
+    finish_setup("webcam")
+    return registry()
 
 
 @app.post("/setup/gemini", dependencies=[Depends(admin)])
@@ -312,6 +324,28 @@ def commit(new):
     global cfg
     store.save(FILE, vault, new)
     cfg = new
+
+
+def setup_done(step):
+    try:
+        return json.loads(SETUP_FILE.read_text("utf8")).get(step) is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def finish_setup(step):
+    if not setup_done(step):
+        store.write(SETUP_FILE, json.dumps({k: True for k in ("ai", "webcam") if k == step or setup_done(k)}).encode())
+
+
+def plant():
+    """Cadastra o que o .env traz de novo. Ver seed.py."""
+    new, seed_warnings[:], keep = seed.apply(cfg, os.environ, place("seed.bin"), vault, PREFERRED[0])
+    if new != cfg:
+        commit(new)
+    keep()
+    for text in seed_warnings:
+        log.warning("studio/.env, %s", text)
 
 
 def jpg(frame):
@@ -2692,6 +2726,10 @@ def terminal_status(t):
 @app.get("/registry", dependencies=[Depends(admin)])
 def registry():
     return dict(
+        # O que ainda falta no primeiro uso. O painel não abre as outras telas antes disso.
+        setup=dict(ai=setup_done("ai") or cfg.model_copy(update=dict(cameras=[])) != Config(), camera=bool(all_cameras(cfg)) or setup_done("webcam")),
+        brands=seed.BRANDS,
+        warnings=seed_warnings,
         cameras=[
             dict(
                 c.model_dump(exclude={"password"}),
@@ -4002,4 +4040,5 @@ async def main():
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    plant()
     asyncio.run(main())

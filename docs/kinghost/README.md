@@ -1,68 +1,62 @@
-# Alexa pela KingHost
+# Alexa via KingHost
 
-> Prefere Docker, na VPS ou neste computador? Veja [docker.md](docker.md).
->
-> Quer só configurar e usar? Comece pelo [guia da Alexa](../alexa/README.md), que chama os passos desta página na hora certa.
+> Prefers Docker, on a VPS, or on this computer? See [docker.md](docker.md).
+> Want just to set up and use? Start with the [Alexa guide](../alexa/README.md), which references the steps on this page at the right time.
 
-Um site pequeno em Django recebe a skill da Alexa e troca texto com o computador de casa. Substitui a AWS Lambda e o túnel da
-Cloudflare. Autoridade: testes > código > documentação.
+A small Django site receives the Alexa skill and exchanges text with the home computer. Replaces AWS Lambda and Cloudflare tunnel. Authority: tests > code > documentation.
 
-**Situação em 24/12/2026:** testado com uma Amazon simulada, com o Ollama real e com a instalação da KingHost refeita no WSL. **Ainda não foi
-publicado**, e nenhum Echo foi usado.
+The integration has not been published yet.
 
 ```mermaid
 flowchart LR
-    A["Echo"] --> B["Amazon"] --> C["Site em nazaap.com"]
-    D["Agente no Docker de casa"] -- "busca e responde" --> C
-    D --> E["Studio"] --> F["Ollama e câmeras"]
+    A["Echo"] --> B["Amazon"] --> C["Website at nazaap.com"]
+    D["Agent in Docker at home"] -- "polls and replies" --> C
+    D --> E["Studio"] --> F["Ollama and cameras"]
 ```
 
-O computador de casa é quem se conecta ao site: não há porta aberta em casa. Passam pelo site a pergunta e a resposta, em
-texto. Fotos, senha da câmera e chaves de IA não saem de casa.
+The home computer connects to the site: there is no open port at home. Questions and answers pass through the site in text. Photos, camera passwords, and AI keys never leave the home network.
 
-| Documento | Conteúdo |
-|---|---|
-| [nao-quebrar.md](nao-quebrar.md) | Invariantes; ler antes de mexer |
-| [docker.md](docker.md) | Ponte em contêiner: neste computador ou na VPS |
-| [decisoes.md](decisoes.md) | Por que é assim |
+| Document | Content |
+|--------|--------|
+| [nao-quebrar.md](nao-quebrar.md) | Invariants; read before making changes |
+| [docker.md](docker.md) | Bridge in container: on this computer or on a VPS |
+| [decisoes.md](decisoes.md) | Design rationale |
 
-| Código | Papel |
-|---|---|
-| `kinghost/domus/` | site, vai para `apps_wsgi/domus` |
-| `kinghost/domus.wsgi` | entrada do Apache, vai para `apps_wsgi/` |
-| `studio/relay_agent.py`, `studio/compose.kinghost.yaml` | agente de casa |
-| `tests/kinghost/` | testes; não vai para o servidor |
+| Code | Role |
+|-----|------|
+| `kinghost/domus/` | Site, goes to `apps_wsgi/domus` |
+| `kinghost/domus.wsgi` | Apache entry point, goes to `apps_wsgi/` |
+| `studio/relay_agent.py`, `studio/compose.kinghost.yaml` | Home agent |
+| `tests/kinghost/` | Tests; does not go to the server |
 
-# Publicar, passo a passo
+# Publishing, step by step
 
-Antes, deixe o Studio funcionando no painel, com um modelo escolhido e a ponte de voz ativada.
+First, ensure Studio is running on the dashboard with a model selected and voice bridge enabled.
 
-## 1. Criar a skill
+## 1. Create the skill
 
-No [console da Alexa](https://developer.amazon.com/alexa/console/ask), com a **mesma conta do Echo**:
+On the [Alexa Console](https://developer.amazon.com/alexa/console/ask), using the **same account as your Echo**:
 
-1. Crie uma skill **Custom**, em português do Brasil, com hospedagem própria ("Provision your own").
-2. Em **JSON Editor**, cole [pt-BR.json](../../studio/integrations/pt-BR.json), salve e faça o Build.
-3. Copie o **Skill ID**, que começa com `amzn1.ask.skill.`.
+1. Create a **Custom Skill** in Brazilian Portuguese, with self-hosting ("Provision your own").
+2. In the **JSON Editor**, paste [pt-BR.json](../../studio/integrations/pt-BR.json), save, and build.
+3. Copy the **Skill ID**, which starts with `amzn1.ask.skill.`.
 
-## 2. Criar a aplicação na KingHost
+## 2. Create the application on KingHost
 
-No painel da KingHost, crie uma aplicação Python chamada **`domus`**, como foi feito para `nazaapp` e `lagoanova`. Isso cria
-`apps_wsgi/domus.wsgi` e define o endereço. Este guia supõe `https://nazaap.com/domus/`. Se o painel usar outro, troque-o nos
-passos seguintes.
+On the KingHost dashboard, create a Python application named **`domus`**, as was done for `nazaapp` and `lagoanova`. This creates `apps_wsgi/domus.wsgi` and defines the address. This guide assumes `https://nazaap.com/domus/`. If the dashboard uses a different address, update it in the following steps.
 
-## 3. Enviar os arquivos por FTP
+## 3. Transfer files via FTP
 
-| Do projeto | Para a KingHost |
-|---|---|
-| pasta `kinghost/domus` | `/home/nazaap/apps_wsgi/domus` |
-| `kinghost/domus.wsgi` | `/home/nazaap/apps_wsgi/domus.wsgi`, no lugar do criado pelo painel |
+| From project | To KingHost |
+|------------|------------|
+| folder `kinghost/domus` | `/home/nazaap/apps_wsgi/domus` |
+| `kinghost/domus.wsgi` | `/home/nazaap/apps_wsgi/domus.wsgi`, replacing the one created by the dashboard |
 
-Não altere os arquivos dos outros sistemas.
+Do not modify files from other systems.
 
-## 4. Instalar, por SSH
+## 4. Install via SSH
 
-É preciso Python 3.8 ou mais recente. Confira com `python3 --version`.
+Python 3.8 or newer is required. Check with `python3 --version`.
 
 ```bash
 cd /home/nazaap/apps_wsgi
@@ -75,89 +69,84 @@ python manage.py migrate
 python manage.py check
 ```
 
-Se faltar o `virtualenv`: `pip install virtualenv --user`. O `criar_env.py` mostra uma linha `RELAY_TOKEN=...`. **É uma senha**:
-copie-a só para o passo 6.
+If `virtualenv` is missing: `pip install virtualenv --user`. The `criar_env.py` script shows a line `RELAY_TOKEN=...`. **This is a password**: copy it only for step 6.
 
-Se o endereço não for `nazaap.com`, ajuste `DOMUS_HOSTS` no `.env` criado.
+If the address is not `nazaap.com`, adjust `DOMUS_HOSTS` in the `.env` file created.
 
-## 5. Ligar o site
+## 5. Start the site
 
-Os sistemas dividem o mesmo Apache. Reinicie **um por vez**, com 15 segundos entre eles:
+The systems share the same Apache. Restart **one by one**, with 15 seconds between each:
 
 ```bash
 touch /home/nazaap/apps_wsgi/domus.wsgi
 ```
 
-Abra `https://nazaap.com/domus/`. Deve aparecer **"Domus no ar."**. Confira também se o `nazaap.com` continua normal. Inclua
-`"domus"` na lista `APPS` do seu `restart_apps.sh`.
+Open `https://nazaap.com/domus/`. You should see **"Domus no ar." (Domus is online)**. Also verify that `nazaap.com` remains functional. Include `"domus"` in your `APPS` `restart_apps.sh` list.
 
-## 6. Ligar o computador de casa
+## 6. Start the home computer
 
-Em `studio/.env`, acrescente:
+In `studio/.env`, add:
 
 ```env
 RELAY_URL=https://nazaap.com/domus
 RELAY_TOKEN=o_valor_do_passo_4
 ```
 
-Execute `./INICIAR.ps1` ou `bash iniciar.sh`. Com `RELAY_URL` preenchido, eles ligam também o agente. Para conferir, na pasta
-`studio`:
+Run `./INICIAR.ps1` or `bash iniciar.sh`. With `RELAY_URL` filled, they also start the agent. To verify, in the `studio` folder:
 
 ```powershell
 docker compose -f compose.yaml -f compose.kinghost.yaml logs relay
 ```
 
-O log deve mostrar `Site: conectado`. O painel mostra o mesmo em **Ajuda** e em **Diagnóstico**. Se usar `docker compose` à mão,
-inclua sempre os dois arquivos.
+The log should show `Site: conectado`. The dashboard displays this in **Help** and **Diagnosis**. If using `docker compose` manually, always include both configuration files.
 
-## 7. Apontar a skill para o site
+## 7. Point the skill to the site
 
-No console da Alexa, em **Endpoint**:
+On the Alexa Console, in **Endpoint**:
 
-1. Escolha **HTTPS** e informe `https://nazaap.com/domus/alexa/`, **com a barra no final**.
-2. No tipo de certificado, escolha o de autoridade confiável ("trusted certificate authority").
-3. Salve. Em **Test**, escolha **Development**. Não publique na loja.
+1. Choose **HTTPS** and enter `https://nazaap.com/domus/alexa/`, **with the trailing slash**.
+2. For certificate type, select a trusted certificate authority ("trusted certificate authority").
+3. Save. In **Test**, choose **Development**. Do not publish to the store.
 
-## 8. Autorizar o Echo
+## 8. Authorize the Echo
 
-1. Diga "Alexa, abrir Central Domus". Ela deve responder que o aparelho não foi autorizado.
-2. No servidor, com o ambiente ativado e na pasta `domus`:
+1. Say "Alexa, abrir Central Domus". It should respond that the device is not authorized.
+2. On the server, with the environment activated and in the `domus` folder:
 
    ```bash
    python manage.py aparelhos
    python manage.py aparelhos --autorizar CODIGO_DE_64_CARACTERES
    ```
 
-3. No painel do Studio, em **Terminais**, cadastre o mesmo código, tipo "Echo original (skill)", e escolha a câmera.
-4. Diga de novo "Alexa, abrir Central Domus" e depois "pergunte quanto é sete vezes oito".
+3. In the Studio dashboard, under **Terminals**, register the same code, type "Echo original (skill)", and select the camera.
+4. Say "Alexa, abrir Central Domus" again, then "pergunte quanto é sete vezes oito".
 
-O simulador do console tem outro código e precisa de autorização própria.
+The console simulator has a different code and requires its own authorization.
 
-# Problemas
+# Issues
 
-| Sintoma | O que verificar |
-|---|---|
-| Erro 500 no site | log de erros no painel; `.env`, `pip install` e o caminho em `domus.wsgi` |
-| Página "Bad Request (400)" | `DOMUS_HOSTS` sem o endereço usado |
-| "unable to open" ou "readonly database" | permissão de escrita em `domus/dados` |
-| "no such table" | faltou `python manage.py migrate` |
-| Outro site caiu após o reinício | `touch` no `.wsgi` dele, esperando 15 segundos |
-| Log do agente: `RELAY_TOKEN recusado` | valor diferente do `.env` do site |
-| Log do agente: `sem contato (404)` | `RELAY_URL` diferente do endereço do site |
-| Alexa: problema com a resposta da skill | endereço com a barra final; hora do servidor certa; "Pedido recusado" no log do site |
-| Alexa: "computador desligado" | agente parado; veja o passo 6 |
-| Alexa: "não autorizou este pedido" | cadastro e permissões em **Terminais** |
+| Symptom | What to check |
+|--------|---------------|
+| Error 500 on the site | error logs in the dashboard; `.env`, `pip install`, and path in `domus.wsgi` |
+| "Bad Request (400)" page | `DOMUS_HOSTS` missing the actual address used |
+| "unable to open" or "readonly database" | write permissions on `domus/dados` |
+| "no such table" | `python manage.py migrate` was not run |
+| Another site crashes after restart | `touch` on its `.wsgi` file, wait 15 seconds |
+| Agent log: `RELAY_TOKEN recusado` | token value differs from the `.env` file of the site |
+| Agent log: `sem contato (404)` | `RELAY_URL` differs from the site's address |
+| Alexa: issue with skill response | address with trailing slash; server time correct; "Request rejected" in site logs |
+| Alexa: "device turned off" | agent is stopped; see step 6 |
+| Alexa: "did not authorize this request" | enrollment and permissions in **Terminals** |
 
-# Consumo e privacidade
+# Consumption and Privacy
 
-- Parado, o agente consulta o site a cada 3 segundos, cerca de 29 mil acessos leves por dia. Nos 2 minutos após uma fala, a cada
-  0,4 segundo. Se a KingHost reclamar, aumente `LENTO` em `ponte/views.py`; valores acima de 5 atrasam a primeira resposta.
-- Cada fala ocupa um processo do servidor por até 5,5 segundos.
-- Perguntas e respostas são apagadas após 2 minutos, na consulta seguinte do agente.
-- O site guarda só o código dos aparelhos e o último acesso.
+- When idle, the agent polls the site every 3 seconds, resulting in approximately 29,000 lightweight requests per day. During the 2 minutes following a voice request, it polls every 0.4 seconds. If KingHost complains, increase `LENTO` in `ponte/views.py`; values above 5 delay the first response.
+- Each utterance occupies a server process for up to 5.5 seconds.
+- Questions and answers are deleted after 2 minutes, during the next agent query.
+- The site stores only device codes and last access time.
 
-# Desligar
+# Shutdown
 
-1. No console da Alexa, em **Test**, escolha **Off**.
-2. Na pasta `studio`: `docker compose -f compose.yaml -f compose.kinghost.yaml rm -sf relay`.
-3. No painel da KingHost, remova só a aplicação `domus`. Nada dos outros sistemas é usado por ela.
+1. In the Alexa console, under **Test**, select **Off**.
+2. In the `studio` folder: `docker compose -f compose.yaml -f compose.kinghost.yaml rm -sf relay`.
+3. In the KingHost dashboard, remove only the application `domus`. None of the other systems are used by it.

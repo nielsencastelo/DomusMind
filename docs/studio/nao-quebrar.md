@@ -4,6 +4,10 @@ Tudo abaixo é 🟢, coberto por teste, salvo indicação. Verificação: `bash 
 
 | Invariante | Por quê | Onde · teste |
 |---|---|---|
+| Os arquivos antigos só saem do lugar depois de o banco devolver o mesmo conteúdo | Perder cadastros | `drawers.py:bring` · `test_settings_live_in_the_bank` |
+| Sem banco, o Studio não abre vazio | A pessoa cadastraria por cima | `drawers.py:open` · idem |
+| O `.env` não desfaz o que foi mudado no painel, e o aviso de linha errada não repete o conteúdo | Surpresa e senha exposta | `seed.py` · `test_seed.py` |
+| Módulo que grava cadastro usa `place(nome)`, e o nome entra em `drawers.NAMES` | Ficaria fora do banco | `server.py` 🟡 |
 | Uma conexão por Yoosee, dividida por todos, com 3 s de descanso; `DESCRIBE` nunca vai antes de `SETUP` | A câmera para de responder ou recusa | `yoosee.py`, `server.py:capture` · `test_yoosee.py` |
 | A versão do rodapé vem de `VERSION`, que sobe a cada mudança | É como o usuário sabe o que está rodando | `server.py:index` · `check_panel.py` |
 | **Câmeras da casa** só liga por clique; depois, o navegador lembra. Sair da Central para as imagens | Privacidade | `wall.js` · `check_panel.py` |

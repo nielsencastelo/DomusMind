@@ -1,40 +1,36 @@
-# Decisões
+# Decisions
 
-## 25/12/2026 · Ponte também em Docker
+## 25/12/2026 · Bridge Also in Docker
 
-Origem: pedido do usuário, que tem KingHost (sem contêiner) e uma VPS.
+Origin: user request, who uses KingHost (without containers) and a VPS.
 
-| Decisão | Por quê |
-|---|---|
-| Mesmo código Django nos três lugares; muda só a entrada (`domus.wsgi` ou `wsgi_docker.py`) | Um só lugar para corrigir |
-| Caddy na VPS | Obtém e renova o certificado sozinho |
-| Um processo com 16 threads | Cada fala ocupa uma thread por até 5,5 s |
-| Comando `simular`, só pelo terminal do servidor | Testa o caminho sem Alexa e sem abrir exceção na assinatura |
-| Agente aceita `http://host.docker.internal` | É a própria máquina; qualquer outro endereço segue exigindo HTTPS |
+| Decision | Reason |
+|--------|--------|
+| Same Django code in all three locations; only the entry point changes (`domus.wsgi` or `wsgi_docker.py`) | One place to fix |
+| Caddy on the VPS | Automatically obtains and renews the certificate |
+| A process with 16 threads | Each utterance occupies a thread for up to 5.5 seconds |
+| `simular` command, only available via the server terminal | Tests the path without Alexa and without triggering an exception in the signature |
+| Agent accepts `http://host.docker.internal` | It's the host machine; any other address requires HTTPS |
 
-**Verificado:** `test_simulated_question`; contêiner atrás do Caddy com HTTPS local; cadeia ponte, agente, Studio e Gemini reais,
-em Docker, com respostas em cerca de 1,8 s. **Pendente** 🔴: `vps.sh` só foi conferido por sintaxe; falta executá-lo na VPS, com
-domínio e certificado reais.
+**Verified:** `test_simulated_question`; Docker container behind Caddy with local HTTPS; bridge, agent, Studio, and Gemini real chains, in Docker, with responses taking about 1.8 seconds. **Pending** 🔴: `vps.sh` was only checked for syntax; it lacks execution on the VPS with real domain and certificate.
 
-## 24/12/2026 · Site próprio no lugar de Lambda e túnel
+## 24/12/2026 · Own Website Instead of Lambda and Tunnel
 
-Origem: pedido do usuário, que já hospeda sistemas Django na KingHost. O padrão de pastas veio desses sistemas.
+Origin: user request, who already hosts Django systems on KingHost. The folder structure came from those systems.
 
-| Decisão | Por quê |
-|---|---|
-| O computador de casa busca as perguntas | Dispensa túnel, porta aberta e domínio na Cloudflare |
-| Consulta curta e repetida, rápida só durante a conversa | Uma conexão longa prenderia um processo da hospedagem compartilhada |
-| SQLite próprio | Não usa os bancos dos outros sistemas; o volume é mínimo |
-| Assinatura verificada com `asn1crypto` | `cryptography` é compilada e pode falhar com vários sistemas no mesmo Apache |
-| Usa a ponte v1 do Studio | Mesmas permissões, recuperação por "resultado" e proteção contra repetição |
-| Autorização por comando, não no `.env` | Não exige reiniciar o Apache |
+| Decision | Reason |
+|--------|--------|
+| The home computer retrieves the questions | Eliminates tunnel, open port, and Cloudflare domain requirement |
+| Short, repeated query, fast only during conversation | A long connection would block a shared hosting process |
+| Own SQLite database | Does not use databases from other systems; volume is minimal |
+| Signature verified with `asn1crypto` | `cryptography` is compiled and may fail on several systems running Apache |
+| Uses Studio's v1 bridge | Same permissions, recovery via "result", and protection against repetition |
+| Authorization by command, not in `.env` | Does not require restarting Apache |
 
-**Verificado:** 13 testes em Python 3.9 com Django 4.2 e em 3.12 com Django 5.2; cadeia pública real da Amazon de 2023 aceita na
-data certa; instalação refeita com `virtualenv` e `domus.wsgi`. Ida e volta local: mediana de cerca de 0,4 s, sem internet nem
-modelo real.
+**Verified:** 13 tests in Python 3.9 with Django 4.2 and in Python 3.12 with Django 5.2; real Amazon public chain from 2023 accepted at the correct date; reinstalled with `virtualenv` and `domus.wsgi`. Local round-trip: median of about 0.4 seconds, without internet or real model.
 
-**Pendente** 🔴
-- Publicação na KingHost: versão do Python, endereço criado pelo painel e permissão de escrita só se confirmam lá.
-- Teste com a Amazon e o Echo reais.
+**Pending** 🔴
+- Publication on KingHost: Python version, panel-created address, and write permission must be confirmed there.
+- Test with real Amazon and Echo devices.
 
-A Lambda continua disponível como alternativa, em [ALEXA.md](../voice-1.1/ALEXA.md).
+Lambda remains available as an alternative, in [ALEXA.md](../voice-1.1/ALEXA.md).

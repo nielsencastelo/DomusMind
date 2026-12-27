@@ -169,7 +169,7 @@ async function firstUse() {
     box.hidden = false;
     return;
   }
-  if (wanted.every((w) => found.some((m) => m.name === w))) return;
+  if (registry.setup?.ai !== false && wanted.every((w) => found.some((m) => m.name === w))) return;
   // Ollama antigo não informa a capacidade (null): nesse caso, mostra todos. Menores primeiro.
   const local = found.filter((m) => !m.remote).sort((a, b) => a.gb - b.gb),
     sure = local.filter((m) => m.vision === true),
@@ -184,18 +184,83 @@ async function firstUse() {
 }
 task("firstSave", async () => {
   apply(await api("/settings", { ...config, local: el("firstModel").value, local_vision: "" }));
-  el("firstUse").hidden = true;
+  render(await api("/registry"));
+  await firstUse();
   notice("Modelo escolhido. Faça uma pergunta.");
 });
 task("geminiForm", async () => {
   const photos = el("geminiPhotos").checked;
   apply(await api("/setup/gemini", { key: el("geminiKey").value.trim(), photos }));
   el("geminiKey").value = "";
+  render(await api("/registry"));
   if (!photos) el("talkSee").checked = false;
   await firstUse();
   await start(true);
   notice("Tudo certo. Clique em Conversar por voz ou faça uma pergunta.");
 }, "onsubmit");
+// Primeiro uso: IA e câmera, nessa ordem. Até lá, as outras telas não abrem.
+function gate() {
+  const s = registry.setup || {}, left = s.ai === false ? "ai" : s.camera === false || el("firstCamera").dataset.busy ? "camera" : "";
+  document.body.dataset.setup = left;
+  el("firstCamera").hidden = left !== "camera";
+}
+/** Formulário de câmera: escolher a marca preenche caminho e usuário e mostra a dica dela. */
+function brandForm(form, extra = []) {
+  const f = form.elements, pick = f.brand, brands = { ...registry.brands, ...Object.fromEntries(extra) };
+  if (!pick.options.length) {
+    pick.replaceChildren(...Object.entries(brands).map(([id, b]) => new Option(t(b.name), id)));
+    pick.onchange = () => {
+      const b = { ...registry.brands, ...Object.fromEntries(extra) }[pick.value];
+      f.path.value = b.path;
+      f.username.value = b.user;
+      f.path.placeholder = pick.value === "hikvision" ? "/Streaming/Channels/102" : "";
+      form.querySelector("[data-help]").textContent = b.help;
+    };
+    form.onreset = () => setTimeout(pick.onchange);
+    pick.onchange();
+  }
+}
+const cameraOf = (form) => {
+  const { brand, ...v } = values(form);
+  return { ...v, kind: brand === "synthetic" ? "synthetic" : "rtsp" };
+};
+let firstId = "";
+task("firstCameraForm", async () => {
+  const box = el("firstCamera"), say = el("firstCameraStatus"), v = cameraOf(el("firstCameraForm"));
+  box.dataset.busy = "1"; // fica aqui até a pessoa ver o resultado, mesmo já salva
+  firstId ||= slug(v.name, registry.cameras);
+  el("firstCameraImage").hidden = true;
+  say.textContent = "Testando a câmera. Pode levar alguns segundos…";
+  try {
+    render(await api("/cameras", { ...v, id: firstId }));
+  } catch (err) {
+    say.textContent = err.message;
+    return;
+  }
+  el("firstCameraGo").hidden = false;
+  try {
+    const shot = await api("/frame?camera_id=" + encodeURIComponent(firstId));
+    el("firstCameraImage").src = "data:image/jpeg;base64," + shot.image;
+    el("firstCameraImage").hidden = false;
+    say.textContent = "Funcionou. Esta é a imagem de agora.";
+    el("firstCameraGo").textContent = "Continuar";
+  } catch (err) {
+    say.textContent = err.message;
+    el("firstCameraGo").textContent = "Continuar assim mesmo";
+  }
+}, "onsubmit");
+async function leaveFirstCamera() {
+  delete el("firstCamera").dataset.busy;
+  el("firstCameraImage").removeAttribute("src");
+  el("firstCameraForm").reset(); // a senha não fica na página
+  render(await api("/registry"));
+  await start(true);
+}
+task("firstCameraGo", leaveFirstCamera);
+task("firstCameraSkip", async () => {
+  await api("/setup/webcam", {});
+  await leaveFirstCamera();
+});
 async function drawMode() {
   const m = await api("/mode"), line = (name, ok) => {
     const p = node("p", "", ok ? "good" : "");
@@ -1210,6 +1275,11 @@ function render(r) {
     ),
   );
   cameraTabs();
+  brandForm(el("cameraForm"), [["synthetic", { name: "Sintética, para teste", path: "", user: "", help: "Uma imagem desenhada, para testar sem câmera." }]]);
+  brandForm(el("firstCameraForm"));
+  el("seedWarnings").hidden = !r.warnings?.length;
+  el("seedWarnings").replaceChildren(...(r.warnings || []).map((w) => node("p", "studio/.env · " + w)));
+  gate();
   el("entities").replaceChildren(
     ...(r.entities.length ? [] : [node("p", "Nenhum aparelho autorizado ainda. Siga os passos acima.", "full")]),
     ...r.entities.map((e) =>
@@ -1244,14 +1314,10 @@ task("terminalForm", async () => {
   notice("Terminal salvo.");
 }, "onsubmit");
 task("cameraForm", async () => {
-  const v = values(el("cameraForm"));
-  // Yoosee é RTSP com caminho próprio; o segundo canal é menor e basta para analisar.
-  if (v.kind === "yoosee") Object.assign(v, { kind: "rtsp", path: v.path || "/onvif2", username: v.username || "admin" });
+  const v = cameraOf(el("cameraForm"));
   render(await api("/cameras", { ...v, id: slug(v.name, registry.cameras) }));
   el("cameraForm").reset();
-  el("yooseeHelp").hidden = true;
 }, "onsubmit");
-el("cameraForm").elements.kind.onchange = (e) => (el("yooseeHelp").hidden = e.target.value !== "yoosee");
 task("entityForm", async () => {
   render(await api("/entities", values(el("entityForm"))));
   el("entityForm").reset();

@@ -1,61 +1,57 @@
-# Rotinas: o Domus fica de olho e avisa
+# Routines: Camera alerts and schedules
 
-Você pede falando, ele salva, e dá para editar na tela **Rotinas**. Vale para câmeras e horários.
+Ask Domus to watch a camera or schedule an action. You can edit saved requests on the **Routines** screen.
 
-Autoridade: testes > código > documentação.
+Authority: tests > code > documentation.
 
-| Documento | Para quê |
-|---|---|
-| [nao-quebrar.md](nao-quebrar.md) | **Leia antes de mexer** |
-| [decisoes.md](decisoes.md) | Por que é assim, medições e limites |
-| [../studio/cameras.md](../studio/cameras.md) | Ligar câmeras IP, inclusive Yoosee |
+| Document | Purpose |
+|--------|--------|
+| [nao-quebrar.md](nao-quebrar.md) | **Read before making changes** |
+| [decisoes.md](decisoes.md) | Why it works, measurements, and limits |
+| [../studio/cameras.md](../studio/cameras.md) | Turn on IP cameras, including Yoosee |
 
-| Código | Papel |
-|---|---|
-| `studio/routines.py` | Modelo da rotina, leitura da fala, horários e acompanhamento das pessoas (`Presence`) |
-| `studio/people.py` | Detector de pessoas, no processador |
-| `studio/server.py` | `routine_request` (conversa), `look` e `poll` (câmeras), `fire` e `tell` (ações), rotas `/routines`, `/watch`, `/alerts` |
-| `studio/web/routines.js`, `tick.js` | Tela, câmeras USB, alarme |
-| `studio/test_routines.py`, `tests/bench/routines_real.py`, `bench_people.py` | Testes simulados, conversa com o Gemini real, detector |
+| Code | Role |
+|-----|------|
+| `studio/routines.py` | Routine model, speech interpretation, time scheduling, and person presence tracking (`Presence`) |
+| `studio/people.py` | Person detection, on the processor |
+| `studio/server.py` | `routine_request` (conversation), `look` and `poll` (cameras), `fire` and `tell` (actions), routes `/routines`, `/watch`, `/alerts` |
+| `studio/web/routines.js`, `tick.js` | Screen interface, USB cameras, alarm |
+| `studio/test_routines.py`, `tests/bench/routines_real.py`, `bench_people.py` | Simulated tests, real conversation with Gemini, person detector |
 
-## Falar
+## Speak
 
-| Diga | O que acontece |
-|---|---|
-| "Fica de olho na câmera e, se alguém sair, me chama" | salva, liga a câmera e repete o que entendeu |
-| "…se meu pai sair, me chama" | precisa do rosto dele cadastrado; sem isso, vale para qualquer pessoa, e ela avisa |
-| "Me avisa se aparecer alguém na cozinha entre dez da noite e seis da manhã" | só aquela câmera, só naquele período |
-| "Se você me vir sem óculos, me avisa", "me chama se o fogão estiver aceso" | olha a cena a cada 15 segundos e avisa quando passa a ser verdade. "Muda para 10 segundos" ajusta, de 5 segundos a 1 hora |
-| "Apaga a luz do escritório todo dia às dez da noite" | salva na hora |
-| "Me lembra de tomar o remédio amanhã às oito" | fala o lembrete uma vez |
-| "Muda para onze e meia", "pausa essa", "apaga essa", "apaga a primeira" | edita, pausa ou apaga na hora |
-| "Apaga todas" | pede um sim |
-| "Desfaz" | traz de volta o que acabou de apagar |
-| "Cria uma rotina", "quais são as minhas rotinas?" | mostra a lista na conversa |
+| Say | What happens |
+|----|-------------|
+| "Stay alert on the camera and notify me if someone leaves" | Saves, turns on the camera, and repeats what it understood |
+| "…if my father leaves, notify me" | Enroll his face first. Otherwise, Domus explains that the routine will apply to anyone |
+| "Notify me if someone appears in the kitchen between 10 PM and 6 AM" | Only that camera, only during that period |
+| "Notify me if you see me without glasses", "notify me if the stove is on" | Checks the scene every 15 seconds and notifies when it becomes true. "Change to 10 seconds" adjusts the interval between 5 seconds and 1 hour |
+| "Turn off the office light every night at 10 PM" | Saves the routine immediately |
+| "Remind me to take my medicine tomorrow at 8 AM" | Delivers the reminder once |
+| "Change to 11:30", "pause this", "delete this", "delete the first" | Edits, pauses, or deletes immediately |
+| "Delete all routines" | Asks for confirmation |
+| "Undo" | Restores what was just deleted |
+| "Create a routine", "what are my routines?" | Displays the list during conversation |
 
-Depois de cada pedido, a lista aparece na conversa, com **Editar**, **Pausar**, **Apagar rotina** e **Nova rotina**.
+After each request, the list appears in the conversation with **Edit**, **Pause**, **Delete Routine**, and **New Routine** options.
 
-## Várias câmeras
+## Multiple Cameras
 
-- Em **Rotinas → Câmeras deste computador → Mostrar câmeras**, marque até quatro câmeras USB e dê nome a cada uma.
-- As câmeras IP cadastradas em **Visão** entram sozinhas.
-- O Domus junta o que todas veem: ir da sala para a cozinha não é sair.
-- Ele olha com mais frequência onde há gente. O aviso diz em qual câmera a pessoa foi vista por último.
+- In **Routines → Cameras on this computer → Show cameras**, select up to four USB cameras and assign a name to each.
+- IP cameras registered in **Vision** are automatically included.
+- Domus combines what all cameras see: moving from the living room to the kitchen is not considered leaving.
+- It checks more frequently where people are present. The notification specifies which camera last saw the person.
 
-## O aviso
+## Notification
 
-Ele chama em voz alta e na tela a cada 12 segundos, por até 5 minutos, até alguém clicar em **Estou indo**.
-Para o celular: instale o aplicativo do Home Assistant, entre na conta e escolha o aparelho em **Aviso no celular**.
+It speaks aloud and displays on screen every 12 seconds, for up to 5 minutes, until someone clicks **I'm on my way**.
+For mobile: install the Home Assistant app, log in to your account, and select the device under **Cell Phone Alert**.
 
-## Limites
+## Limits
 
-- **É uma ajuda, não um equipamento de segurança nem de saúde.** Câmera, rede ou navegador podem falhar.
-- Ele não sabe quem é idoso só de olhar. Reconhece quem autorizou o cadastro do rosto.
-- Câmera USB depende da aba aberta. Câmera IP, não.
-- Peça a autorização de quem vai ser visto. As imagens são analisadas neste computador e descartadas: só a última de cada câmera fica na memória.
-- **Exceção:** a rotina de ver algo manda uma imagem ao modelo de visão a cada olhada, 15 segundos se você não disser outro intervalo. Com o Gemini, ela vai ao Google e gasta a cota da chave; no modo local, não sai.
-- Para entender o pedido, a **fala** vai ao modelo escolhido, como no resto da conversa.
-
-**Situação (26/12/2026):** 🟢 testes simulados, tela no Chrome com duas webcams falsas e 60 de 60 conversas com o Gemini real (30 diferentes, duas vezes).
-🟡 A leitura com o contexto não foi medida no modelo local (Ollama).
-🔴 Falta testar com pessoas e câmeras de verdade, e o aviso em um celular.
+- **This is a helper, not a security or health device.** Cameras, network, or browser may fail.
+- It cannot identify elderly people just by looking. It only recognizes individuals who authorized face registration.
+- USB camera depends on the open tab. IP camera does not.
+- Request consent from anyone who will be seen. Images are processed on this computer and discarded—only the last image from each camera is stored.
+- **Exception:** A routine that views something sends an image to the vision model every time it looks, every 15 seconds if you don't specify otherwise. With Gemini, it goes to Google and uses your API quota; in local mode, it does not leave the device.
+- To understand your request, the **speech** goes to the selected model, just like in other conversations.

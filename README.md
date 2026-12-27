@@ -35,7 +35,7 @@ Try a local vision model with a drawing of a box on a table. You can run this fi
 4. Open [Studio on localhost](http://localhost:8787). If prompted, use the `ADMIN_TOKEN` from `studio/.env`. Select your language and choose the downloaded model for vision.
 5. Go to **Vision → Compare providers → Test Ollama**. Studio sends a drawing to the local model and asks whether there’s a box on the table. Check the answer against the picture.
 
-**Ready for a real scene?** In **Home**, select your webcam, capture a frame and ask *“What’s on my desk?”* You can ask another question about the same image or capture a new one to see what changed. Studio also supports Hikvision and other RTSP cameras.
+**Ready for a real scene?** In **Home**, select your webcam, capture a frame and ask *“What’s on my desk?”* You can ask another question about the same image or capture a new one to see what changed. Studio supports RTSP cameras. We tested Studio with a USB webcam, a Hikvision camera and a Yoosee camera.
 
 <details>
 <summary><strong>See the Studio panel with the simulated camera</strong></summary>
@@ -185,21 +185,22 @@ With the hosted relay, the agent at home initiates the HTTPS connection. The rel
 
 ![Local Qwen 3.5 4B median and 95th percentile response times. Text 266 and 391 ms. Vision 578 and 797 ms.](docs/assets/ollama-latency.svg)
 
-These are [recorded Studio bridge measurements](docs/voice-1.1/VALIDACAO.md#medições) on Windows with Ollama and a **loaded** model. The first request took **6.7 seconds for text** and **22.1 seconds for vision** with the model out of memory. Speech, internet transit and RTSP capture are outside these timings. The synthetic scene does not measure real-world detection accuracy.
+These are [recorded Studio bridge measurements](docs/voice-1.1/VALIDACAO.md#measurements) on Windows with Ollama and a **loaded** model. The first request took **6.7 seconds for text** and **22.1 seconds for vision** with the model out of memory. Speech, internet transit and RTSP capture are outside these timings. The synthetic scene does not measure real-world detection accuracy.
 
 ## Project status
 
 | Tested | What the tests covered |
 | --- | --- |
-| **Studio** | Docker image, synthetic scenes, upgrades and rollback. |
-| **Cameras** | Studio was tested with a USB webcam, a Hikvision camera and a Yoosee camera. The webcam was tested with four local models. |
+| **Studio** | Synthetic scenes, upgrades and rollback. The Docker image was last tested before version 1.5.0. |
+| **Cameras** | A USB webcam, a Hikvision camera and two Yoosee cameras, live. The webcam was tested with four local models. |
 | **Voice** | Home Assistant Core without audio. The relay was exercised with a simulated Alexa and a real local model. |
 | **Face recognition** | Real models on a public dataset and a simulated enrollment flow in the browser. |
 | **Speaker recognition** | Real model on public Portuguese speech and a simulated enrollment flow in the browser. |
 | [**Routines**](docs/rotinas/README.md) | Simulated camera events, two virtual webcams in Chrome and routine requests with Gemini. |
 | [**Memory**](docs/lembrar/README.md) | PostgreSQL with pgvector, browser controls and recall across conversations. |
+| [**Settings**](docs/studio/banco.md) | Registrations in PostgreSQL, initial settings from `.env` and the guided first use. |
 
-**Physical validation still pending** includes an Echo, routines with real cameras, phone alerts, live household devices and face and voice enrollment with consenting participants. See the [test report](docs/implementacao/testes.md).
+**Physical validation still pending** includes an Echo, phone alerts and systematic tests of face and voice recognition with consenting participants. See the [test report](docs/implementacao/testes.md).
 
 ## Security
 
@@ -229,8 +230,8 @@ docs/                 Guides, invariants and design decisions
 
 | Document | Content |
 | --- | --- |
-| [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md) | Installation and upgrade, in Portuguese |
-| [docs/alexa](docs/alexa/README.md) | Setting up and using Alexa, in Portuguese |
+| [LEIA_PRIMEIRO.md](LEIA_PRIMEIRO.md) | Installation and upgrade |
+| [docs/alexa](docs/alexa/README.md) | Setting up and using Alexa |
 | [Camera routines](docs/rotinas/README.md) | Schedules, scene checks, multiple cameras and alerts |
 | [Memory](docs/lembrar/README.md) | Search, retention, history export and database backup |
 | [AI models](docs/ia/README.md) | Local voice setup, model licenses and benchmarks |

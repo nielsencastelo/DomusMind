@@ -434,6 +434,10 @@ td {
   color: var(--dim);
   font-size: 13px;
 }
+/* Primeiro uso: só a etapa que falta fica na tela. */
+body[data-setup="ai"] nav, body[data-setup="camera"] nav,
+body[data-setup="ai"] #desk > :not(#firstUse), body[data-setup="camera"] #desk > :not(#firstCamera) { display: none !important; }
+#firstCameraImage { width: 100%; max-width: 640px; border-radius: 8px; }
 #sources { flex-wrap: wrap; gap: 4px; }
 #sources button { flex: 1 1 90px; min-width: 0; padding-inline: 8px; overflow-wrap: anywhere; }
 @media (max-width: 800px) {

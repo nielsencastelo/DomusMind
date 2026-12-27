@@ -1,30 +1,29 @@
-# Studio e Platform: o que fica, o que vem e o que espera
+# Studio and Platform: What Stays, What Comes, and What Remains
 
-26/12/2026. Avaliação de uma proposta de auditoria ampla, com 15 documentos e possível nova arquitetura, à luz do uso real: **só o Studio**.
+December 26, 2026. Evaluation of a broad audit proposal, comprising 15 documents and a potential new architecture, based on real-world usage: **only Studio**.
 
-## Conclusão
+## Conclusion
 
-O **Studio é o produto**. Em 26/12/2026 o dono aprovou remover a Platform (`backend/`, `frontend/`, `docker-compose.yml`, `nginx.conf`) e os
-`notebooks/`. A última versão com eles é a tag `platform-2.0.5`: `git checkout platform-2.0.5 -- backend` traz uma pasta de volta.
+The **Studio is the product**. On December 26, 2026, the owner approved removing the Platform (`backend/`, `frontend/`, `docker-compose.yml`, `nginx.conf`) and the `notebooks/` folders. The last version including them is tag `platform-2.0.5`: `git checkout platform-2.0.5 -- backend` retrieves the folder back.
 
-Os modos "DomusMind" saíram da tela. A rota `core` de `/ask` e `/status/domus` continuam no servidor, sem uso, porque `test_studio.py` as protege.
+The "DomusMind" modes have been removed from the screen. The routes `core` and `/ask` under the `/status/domus` path remain on the server, unused, because `test_studio.py` protects them.
 
-## Item por item
+## Item by item
 
-| Ideia da proposta | Decisão | Por quê |
+| Proposal idea | Decision | Reason |
 |---|---|---|
-| Uma Domus só, sem escolher backend | ✅ já é assim na conversa | |
-| Memória que dura, aprende, corrige e esquece | ✅ **feito** | [lembrar/](lembrar/README.md) |
-| "O que aconteceu ontem?" com períodos sem cobertura | ✅ **feito** | idem |
-| Memória separada por morador | ✅ **feito** na conversa | Por rosto ou voz; não vira permissão |
-| Rotinas, várias câmeras, aprovação de ações | ✅ já existia | [rotinas/](rotinas/README.md) |
-| Sugerir automações pelo hábito | 🕐 depois | Precisa de semanas de histórico, que começa a ser guardado agora |
-| Detectar animais, entregas e veículos | 🕐 depois | O detector de pessoas atual vem de um modelo que conhece outras classes; falta medir |
-| Exportar | ✅ histórico em planilha; o resto por `pg_dump` | [lembrar/](lembrar/README.md) |
-| Dividir `studio/server.py`, com mais de 3 mil linhas | 🕐 próximo passo de organização | Vale, mas em etapa própria e sem mudar comportamento |
-| PostgreSQL com pgvector | ✅ **feito**, depois, a pedido do dono | Memória longa, busca por sentido e histórico para auditoria |
-| Redis, Celery, LangGraph | ❌ não | Nenhuma função atual precisa deles |
-| RAG para tudo | ❌ não | Poucos fatos curtos |
-| Next.js no lugar do painel | ❌ não | O painel atual funciona sem etapa de construção |
-| Reorganizar tudo em `apps/`, `core/`, `modules/` | ❌ não agora | Quebra Docker, scripts e testes sem ganho para quem usa |
-| 15 documentos de auditoria | ❌ não | Esta página basta |
+| A single Domus, no backend selection | ✅ already implemented in conversation | |
+| Memory that lasts, learns, corrects, and forgets | ✅ **completed** | [remember/](lembrar/README.md) |
+| "What happened yesterday?" with gaps in coverage | ✅ **completed** | Same as above |
+| Memory separated by resident | ✅ **completed** in conversation | By face or voice; no permission required |
+| Routines, multiple cameras, action approvals | ✅ already exists | [routines/](rotinas/README.md) |
+| Suggest automations based on habits | 🕐 to be done later | Requires weeks of historical data, which is now being stored |
+| Detect animals, deliveries, and vehicles | 🕐 to be done later | The current person detection model recognizes other classes; measurement is missing |
+| Export data | ✅ historical data in spreadsheet; the rest via `pg_dump` | [remember/](lembrar/README.md) |
+| Split `studio/server.py` (over 3,000 lines) | 🕐 next step in organization | Valid, but as a separate phase and without changing behavior |
+| PostgreSQL with pgvector | ✅ **completed**, after request from owner | Long-term memory, semantic search, and audit history support |
+| Redis, Celery, LangGraph | ❌ not needed | No current function requires them |
+| RAG for everything | ❌ not needed | Only a few short facts |
+| Next.js replacing the dashboard | ❌ not needed | The current dashboard works without requiring a build step |
+| Reorganize everything into `apps/`, `core/`, `modules/` | ❌ not now | Breaks Docker, scripts, and tests without benefit to users |
+| 15 audit documents | ❌ not needed | This page is sufficient |

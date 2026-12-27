@@ -1,40 +1,37 @@
-# Decisões
+# Decisions
 
-## 25/12/2026 · Reconhecimento facial no Studio
+## 25/12/2026 · Facial Recognition in Studio
 
-Origem: pedido do usuário para o Domus cadastrar a face e identificar o usuário.
+Origin: User request to have Domus enroll a face and identify the user.
 
-| Decisão | Por quê |
-|---|---|
-| No Studio, não na Platform | A Platform não tem autenticação; o Studio tem token, cofre e webcam |
-| YuNet (MIT) e SFace (Apache-2.0) pelo OpenCV | Já vem no `opencv-python-headless` instalado; sem dependência nova e sem GPU |
-| Serve para tratar pelo nome, não para entrar | Não há prova de vida |
-| 3 a 5 fotos, valendo a mais parecida | Tolera pose e luz diferentes |
-| Autorização própria para dizer o nome ao Gemini | Autorizar fotos não é autorizar identidade |
-| Limiar 0,42 e margem 0,05 entre pessoas | Medição abaixo; o valor sugerido pelo OpenCV é 0,363 |
+| Decision | Reason |
+|--------|--------|
+| In Studio, not in Platform | The Platform lacks authentication; Studio has token, vault, and webcam |
+| YuNet (MIT) and SFace (Apache-2.0) via OpenCV | Already included in `opencv-python-headless`; no new dependency and no GPU required |
+| Used to identify by name, not for access | The system does not check for liveness |
+| 3 to 5 photos, with the most similar one counting | Tolerates variations in pose and lighting |
+| Separate authorization to say the name to Gemini | Authorizing photos does not imply authorization of identity |
+| Threshold 0.42 with margin 0.05 between individuals | Measurement below; OpenCV suggests 0.363 as default |
 
-**Medição do limiar:** LFW, 3.000 pares iguais e 3.000 diferentes, `bench_faces.py … 3000`.
+**Threshold Measurement:** LFW, 3,000 identical pairs and 3,000 different pairs, `bench_faces.py … 3000`.
 
-| Limiar | Não reconhece | Confunde pessoas |
-|---|---|---|
-| 0,363 | 1,87% | 0,100% |
-| 0,40 | 2,83% | 0,033% |
-| **0,42** | **3,40%** | **0 em 3.000** |
-| 0,45 | 4,70% | 0 em 3.000 |
+| Threshold | Fails to recognize | Confuses people |
+|---------|-------------------|----------------|
+| 0.363   | 1.87%             | 0.100%         |
+| 0.40    | 2.83%             | 0.033%         |
+| **0.42** | **3.40%**         | **0 out of 3,000** |
+| 0.45    | 4.70%             | 0 out of 3,000 |
 
-Zero em 3.000 não é impossível: indica menos de cerca de 0,1% por comparação, e o risco cresce com mais pessoas cadastradas.
+Zero out of 3,000 is not impossible: indicates less than about 0.1% per comparison, and risk increases with more enrolled individuals.
 
-**Fluxo HTTP com os modelos reais** (`faces_real.py`): 10 cadastrados, 90 de 90 fotos certas; 200 desconhecidos, nenhum confundido;
-mediana de 24 ms no processador; nenhuma saída de rede.
+**HTTP Flow with Real Models** (`faces_real.py`): 10 enrolled, 90 correct out of 90 photos; 200 unknowns, none confused; median of 24 ms on processor; no network output.
 
-**Limites da medição:** a LFW tem fotos de imprensa, quase todas de adultos. 🔴 Não foram medidos webcam, pouca luz, crianças,
-parentes parecidos, óculos escuros nem diferenças entre grupos de pessoas. A margem de 0,05 e os limites de qualidade (tamanho, luz, nitidez) são 🟡
-escolhas sem medição própria.
+**Limitations of the Measurement:** LFW contains press photos, mostly of adults. 🔴 Webcam, low light, children, similar relatives, dark glasses, and group differences were not tested. 🟡 A margin of 0.05 and quality limits (size, lighting, sharpness) are choices without independent measurement.
 
-**Compartilhado com as vozes:** `faces.Book` guarda as regras de cadastro dos dois. Mudança ali afeta [vozes/](../vozes/README.md) também.
+**Shared with voice systems:** `faces.Book` stores the enrollment rules for both. Changes here affect [voices/](../vozes/README.md) as well.
 
-## Pendências
+## Pending Items
 
-- 🔴 Construir a imagem Docker: o Docker Desktop estava fechado. O passo `python faces.py` foi testado à parte, em pasta limpa.
-- 🔴 Teste com pessoas reais na webcam.
-- 🔴 O Studio não tem contas: quem tem o token do painel vê e apaga todos os rostos.
+- 🔴 Build the Docker image: Docker Desktop was closed. The step `python faces.py` was tested separately in a clean folder.
+- 🔴 Test with real people using the webcam.
+- 🔴 Studio does not support accounts: anyone with the panel token can view and delete all faces.

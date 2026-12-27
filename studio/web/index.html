@@ -55,6 +55,22 @@
           <button class="accent" id="geminiSave">Testar e usar</button>
         </form>
       </div>
+      <section id="firstCamera" hidden>
+        <h2>Cadastre a primeira câmera</h2>
+        <p>Escolha a marca: o caminho do vídeo já vem preenchido. O computador precisa estar na mesma rede da câmera.</p>
+        <form id="firstCameraForm" class="fields">
+          <label>Marca<select name="brand"></select></label>
+          <label>IP da câmera<input name="host" required placeholder="192.168.0.10" /></label>
+          <label>Nome<input name="name" required maxlength="60" placeholder="Sala" /></label><label>Cômodo<input name="room" maxlength="60" placeholder="Sala" /></label>
+          <label>Usuário<input name="username" autocomplete="off" required /></label><label>Senha<input name="password" type="password" autocomplete="new-password" required /></label>
+          <label class="full">Caminho RTSP<input name="path" maxlength="120" /></label>
+          <p class="meta full" data-help></p>
+          <div class="buttons full"><button class="accent" id="firstCameraSave">Testar e salvar</button><button type="button" id="firstCameraSkip">Não tenho câmera IP: usar só a webcam</button></div>
+        </form>
+        <p id="firstCameraStatus" role="status"></p>
+        <img id="firstCameraImage" hidden alt="Imagem da câmera testada" />
+        <div class="buttons"><button type="button" id="firstCameraGo" class="accent" hidden>Continuar</button></div>
+      </section>
       <section id="meetBox" aria-labelledby="meetTitle" hidden>
         <h2 id="meetTitle">Domus, sou eu!</h2>
         <p>Cadastre seu rosto e sua voz para o Domus cumprimentar você pelo nome. Tudo fica neste computador. Pode errar, e nunca libera acesso.</p>
@@ -327,14 +343,15 @@
       </section>
       <section>
         <h2>Câmeras cadastradas</h2>
+        <div id="seedWarnings" class="warn" hidden></div>
         <div id="cameras" class="cards"></div>
         <form id="cameraForm" class="fields">
           <label>Nome<input name="name" required maxlength="60" /></label><label>Cômodo<input name="room" maxlength="60" /></label>
-          <label>Tipo<select name="kind"><option value="rtsp">Hikvision ou RTSP</option><option value="yoosee">Yoosee</option><option value="synthetic">Sintética, para teste</option></select></label>
+          <label>Marca<select name="brand"></select></label>
           <label>IP privado<input name="host" /></label>
           <label>Usuário<input name="username" autocomplete="off" /></label><label>Senha<input name="password" type="password" autocomplete="new-password" /></label>
-          <label class="full">Caminho RTSP, só se for diferente do padrão<input name="path" maxlength="120" placeholder="/onvif1" /></label>
-          <p id="yooseeHelp" class="meta full" hidden>No aplicativo Yoosee, abra as configurações da câmera, ative RTSP ou “conexão NVR” e crie uma senha. O usuário costuma ser admin. O IP aparece nas informações do aparelho ou no roteador. Nem todo modelo tem essa opção.</p>
+          <label class="full">Caminho RTSP, só se for diferente do padrão<input name="path" maxlength="120" /></label>
+          <p class="meta full" data-help></p>
           <div class="buttons full"><button class="accent" id="cameraSave">Adicionar câmera</button></div>
         </form>
       </section>

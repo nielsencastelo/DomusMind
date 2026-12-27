@@ -35,6 +35,7 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 s, net = k.s, k.Net()
 k.reset(k.config(host="192.168.0.9", username="u", password="p"))
+s.finish_setup("ai")
 engine = Fake()
 s.book = faces.Book(s.DATA / "faces.bin", s.vault, engine)
 s.voices = speakers.Book(s.DATA / "speakers.bin", s.vault, FakeVoice())
@@ -542,6 +543,38 @@ def check_voices(page, name, talk):
     check(not s.voices.enabled, f"{name}: apagar todas desliga o recurso de voz")
 
 
+def check_first_use(page, name):
+    """Sistema novo: só a etapa que falta aparece, e as outras telas esperam."""
+    before = s.cfg
+    draw = "async () => { render(await api('/registry')); await firstUse(); }"
+    page.click("[data-go=desk]")
+    s.SETUP_FILE.unlink(missing_ok=True)
+    s.cfg = s.Config()
+    page.evaluate(draw)
+    check(page.is_visible("#geminiForm") and not page.is_visible("nav button >> nth=0") and not page.is_visible("#talkGo") and not page.is_visible("#firstCamera"), f"{name}: sistema novo pede primeiro a IA e mais nada")
+    s.finish_setup("ai")
+    page.evaluate(draw)
+    check(page.is_visible("#firstCamera") and not page.is_visible("nav button >> nth=0") and not page.is_visible("#talkGo"), f"{name}: depois, pede a câmera")
+    page.select_option("#firstCameraForm [name=brand]", "yoosee")
+    check(page.input_value("#firstCameraForm [name=path]") == "/onvif2" and "NVR" in page.inner_text("#firstCameraForm [data-help]"), f"{name}: a marca preenche o caminho e explica")
+    page.screenshot(path=str(out / f"{name}-primeira-camera.png"), full_page=True)
+    for field, value in dict(host="192.168.0.77", name="Portão", room="Garagem", password="x").items():
+        page.fill(f"#firstCameraForm [name={field}]", value)
+    page.click("#firstCameraSave")
+    wait(page, "firstCameraStatus.textContent.includes('não responde na rede') && !firstCameraGo.hidden")
+    check([(c.name, c.path) for c in s.cfg.cameras] == [("Portão", "/onvif2")] and page.is_visible("#firstCamera"), f"{name}: câmera salva, e o motivo de não abrir fica na tela")
+    page.click("#firstCameraGo")
+    wait(page, "firstCamera.hidden && document.querySelector('nav button').offsetHeight > 0")
+    check(not page.input_value("#firstCameraForm [name=password]") and page.is_visible("#talkGo"), f"{name}: com IA e câmera, o painel abre")
+    s.cfg = before.model_copy(update=dict(cameras=[], host=""))
+    page.evaluate(draw)
+    page.click("#firstCameraSkip")
+    wait(page, "firstCamera.hidden")
+    check(s.setup_done("webcam"), f"{name}: dá para seguir só com a webcam")
+    s.cfg = before
+    page.evaluate("async () => { apply(await api('/settings')); render(await api('/registry')); await firstUse(); }")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream=device-count=2", "--use-fake-ui-for-media-stream", "--mute-audio",
                                                        f"--use-file-for-fake-audio-capture={mic}"])
@@ -699,6 +732,7 @@ with sync_playwright() as p:
             wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             check(wide <= 0, f"{name}: {view} sem rolagem lateral ({wide}px)")
             page.screenshot(path=str(out / f"{name}-{view}.png"), full_page=True)
+        check_first_use(page, name)
         if name == "desktop":
             page.click("[data-go=terminals]")
             page.click("#pending button")

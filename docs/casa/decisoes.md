@@ -1,26 +1,25 @@
-# Decisões
+# Decisions
 
-## 26/12/2026 · Configuração automática
+## 26/12/2026 · Automatic Configuration
 
-Origem: o usuário abriu a tela e não sabia onde gerar o token no Home Assistant.
+Origin: the user opened the screen and did not know where to generate a token in Home Assistant.
 
-| Decisão | Por quê |
-|---|---|
-| Usar as rotas de primeiros passos e de integrações do próprio Home Assistant | São as mesmas do site dele; nada é escrito direto nos arquivos |
-| Página de entrada do Home Assistant em vez de pedir a senha | Funciona com verificação em duas etapas |
-| Acesso de longa duração chamado "DomusMind" | A pessoa vê e revoga no perfil dela |
-| Estatísticas de uso do Home Assistant não são ligadas | Ninguém autorizou |
-| Ajudante no Windows | Docker e WSL não recebem os anúncios da rede |
-| Sem cômodo no Home Assistant, sugere o que aparece no nome do aparelho (`house.py:devices`) 🟡 sem teste próprio | A Sonoff chega sem cômodo |
-| Autorizar também libera ligar e desligar | Antes eram duas telas, e a pessoa parava no meio |
+| Decision | Reason |
+|--------|--------|
+| Use Home Assistant's onboarding and integrations routes | They are identical to the website; nothing is written directly into files |
+| Home Assistant login page instead of password prompt | Works with two-factor verification |
+| Long-term access called "DomusMind" | The user sees and revokes it in her profile |
+| Home Assistant usage statistics are not linked | No one authorized them |
+| Assistant on Windows | Docker and WSL do not receive network ads |
+| No room in Home Assistant, suggests what appears in the device name (`house.py:devices`) 🟡 no native test | The Sonoff device arrives without a room |
+| Authorizing also grants the ability to turn on and off | Previously, two screens were required, and the user stopped midway |
 
-**Verificado:** Home Assistant 2026.12.3 real, novo e temporário: conta, acesso, aparelhos simulados, integrações e entrada pela página. Na rede do
-usuário, o radar achou um aparelho da Amazon.
+**Verified:** Home Assistant 2026.12.3 real, new and temporary: account, access, simulated devices, integrations, and login via the web page. On the user's network, the radar detected an Amazon device.
 
-## Limites
+## Limits
 
-- 🔴 Falta testar com aparelho físico, com a Sonoff e com **Ligar para mim** no Docker.
-- 🟡 Sonoff e Tuya raramente se anunciam: o caminho é a conta da marca.
-- 🟡 O acesso tem poder de administrador, necessário para adicionar integrações.
-- 🟡 Só luzes, tomadas e interruptores. TV, ar-condicionado e cortina ficam de fora.
-- 🟡 Algumas integrações não têm tradução e aparecem em inglês.
+- 🔴 Missing testing with physical devices, with Sonoff, and with **"Turn On for Me"** in Docker.
+- 🟡 Sonoff and Tuya rarely announce themselves: the path is through the brand's account.
+- 🟡 Access has administrative privileges, required to add integrations.
+- 🟡 Only lights, smart plugs, and switches are supported. TVs, air conditioners, and blinds are excluded.
+- 🟡 Some integrations lack translation and appear in English.

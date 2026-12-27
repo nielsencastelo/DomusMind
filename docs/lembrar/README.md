@@ -1,69 +1,67 @@
-# Lembrar: memória e histórico no Studio
+# Remember: Memory and History in Studio
 
-O que as pessoas contaram, quem elas apresentaram, o que aconteceu na casa e todas as conversas. Fica no PostgreSQL deste computador.
+What people told, who they introduced, what happened in the house, and all the conversations. Stored in the PostgreSQL database on this computer.
 
-Autoridade: testes > código > documentação.
+Authority: tests > code > documentation.
 
-| Documento | Para quê |
-|---|---|
-| [nao-quebrar.md](nao-quebrar.md) | **Leia antes de mexer** |
-| [decisoes.md](decisoes.md) | Por que é assim, medições e limites |
+| Document | Purpose |
+|--------|--------|
+| [nao-quebrar.md](nao-quebrar.md) | **Read before making changes** |
+| [decisoes.md](decisoes.md) | Design rationale, measurements, and limits |
 
-| Código | Papel |
-|---|---|
-| `studio/recall.py` | Regras, leitura da fala, períodos e textos que vão ao modelo |
-| `studio/bank.py` | PostgreSQL com pgvector: uma tabela, `memories` |
-| `studio/meaning.py` | Sentido da frase em 384 números (embedding), no processador |
-| `studio/server.py` | `memory_request`, `introduce`, `learn`, `past_note`, `audit`, `settle`, rotas `/memory` |
-| `studio/web/memory.js` | Tela **Memória** |
-| `studio/test_recall.py`, `test_bank.py` | Regras com banco simulado; PostgreSQL verdadeiro e descartável |
-| `tests/bench/recall_real.py`, `bench_meaning.py` | Conversas com o Gemini real; qualidade da busca |
+| Code | Role |
+|-----|------|
+| `studio/recall.py` | Rules, speech reading, periods and texts sent to the model |
+| `studio/bank.py` | PostgreSQL with pgvector: a table, `memories` |
+| `studio/meaning.py` | Meaning of a phrase in 384 numbers (embedding), processed in the model |
+| `studio/server.py` | `memory_request`, `introduce`, `learn`, `past_note`, `audit`, `settle`, routes `/memory` |
+| `studio/web/memory.js` | Memory screen |
+| `studio/test_recall.py`, `test_bank.py` | Rules with simulated database; real PostgreSQL and disposable database |
+| `tests/bench/recall_real.py`, `bench_meaning.py` | Conversations with real Gemini; quality of search results |
 
-## Falar
+## Speaking
 
-| Diga | Resultado |
-|---|---|
-| "Minha irmã Júlia mora em Natal" | aprende sozinho, sem avisar |
-| "Lembra que eu gosto da luz bem fraca à noite" | guarda e confirma |
-| "Essa é a Lara, minha filha", com ela na câmera | guarda quem é e pede autorização para guardar o rosto |
-| "Quem é essa?", em outra conversa | "Parece ser Lara. Lara é filha do usuário." |
-| "Não gosto mais de café com açúcar" | corrige a memória antiga |
-| "Esquece aquela informação da chave" | apaga da memória |
-| "Não guarde esta conversa" | apaga e para de guardar esta conversa, também no histórico |
-| "E aquele problema do automóvel?" | acha a conversa antiga pelo sentido, mesmo com outras palavras |
-| "O que aconteceu na semana passada?", "há três dias", "em março" | responde pelo registro e diz quando a câmera não vigiava |
+| Say | Result |
+|----|--------|
+| "My sister Julia lives in Natal" | Learns independently, without notification |
+| "Remember that I like the dim light at night" | Stores and confirms |
+| "This is Lara, my daughter", with her in the camera | Records who she is and requests permission to store her face |
+| "Who is this?", in another conversation | "Looks like Lara. Lara is the user's daughter." |
+| "I no longer like coffee with sugar" | Corrects old memory |
+| "Forget that key information" | Removes from memory |
+| "Don't save this conversation" | Deletes and stops saving this conversation, including from history |
+| "And that car problem?" | Finds the old conversation by meaning, even with different words |
+| "What happened last week?", "three days ago", "in March" | Answers based on records and notes when the camera was not active |
 
-## O que fica guardado
+## What is stored
 
-| Dado | `kind` | O modelo lê? | Padrão |
-|---|---|---|---|
-| Memórias | `fact` | as que ajudam na pergunta | sim |
-| Conversas, para lembrar | `talk` | até 5 parecidas; 12 se perguntarem delas | sim |
-| **Histórico completo, para auditoria** | `log` | **nunca** | sim |
-| Visitas nas câmeras, avisos e aparelhos | `event`, `span` | se perguntarem do passado | sim |
+| Data | `kind` | Does the model read? | Default |
+|------|--------|----------------------|--------|
+| Memories | `fact` | Those that help answer questions | yes |
+| Conversations, for recall | `talk` | Up to 5 similar ones; 12 if asked about them | yes |
+| **Complete history, for auditing** | `log` | **Never** | yes |
+| Camera visits, alerts, and devices | `event`, `span` | If asked about the past | yes |
 
-- Prazo: para sempre. Pode ser 1 ano, 90 ou 30 dias. Cada item desliga em separado na tela **Memória**; desligar apaga.
-- Nunca há imagem nem áudio.
-- Com o Gemini, as memórias e os trechos que ajudam vão ao Google junto com a pergunta; a fala que parece contar algo vai ao leitor que aprende. No modo local, nada sai.
+- Duration: forever. Can be 1 year, 90, or 30 days. Each item can be disabled individually on the **Memory** screen; disabling deletes it.
+- No images or audio are stored.
+- With Gemini, memories and helpful excerpts are sent to Google along with the question; speech that seems to convey information is sent to the reader that learns. In local mode, nothing is sent outside.
 
-## Histórico para auditoria
+## Audit History
 
-- Registra toda fala e resposta do painel, da Alexa e dos satélites, os erros e o que as rotinas disseram, com data, canal, pessoa reconhecida, modelo e tempo.
-- Em **Memória → Histórico das conversas**: procurar por palavra ou dia, baixar em planilha (`/memory/log.csv`) ou apagar.
-- **Esquecer uma memória não apaga o histórico.** Para isso, use **Apagar histórico**.
-- Fala com senha ou código vira "[fala com senha ou código: não guardada]". Conversa recusada deixa só a marca de que existiu.
-- A planilha baixada não é cifrada.
+- Records every utterance and response from the dashboard, Alexa, and satellites, errors, and what routines said, with date, channel, recognized person, model, and time.
+- In **Memory → Conversation History**: search by word or date, download as spreadsheet (`/memory/log.csv`), or delete.
+- **Forgetting a memory does not delete the history.** To do so, use **Delete History**.
+- Speech with password or code becomes "[speech with password or code: not saved]". Rejected conversations leave only a mark of existence.
+- Downloaded spreadsheets are not encrypted.
 
-## De quem é cada memória
+## Who owns each memory
 
-- Quem é reconhecido por rosto ou voz tem as suas, que só entram na conversa com ele. Sem reconhecer, a memória vale para a casa.
-- **Quem abre o painel vê tudo.** É uma separação de conversa, não um cofre entre moradores.
+- Anyone recognized by face or voice has their own memories, which only enter conversations with them. Without recognition, memories apply to the entire house.
+- **Anyone who opens the dashboard sees everything.** This is a conversation separation, not a shared vault between residents.
 
-## Banco
+## Database
 
-- Contêiner `db` de `studio/compose.yaml`, volume `memory_data`, porta 5433 só neste computador. A senha é `DB_PASSWORD`, criada por `setup_studio.py`.
-- O texto entra cifrado com a `STORAGE_KEY`. **Ficam legíveis no banco:** datas, tipo, código da conversa e os vetores, dos quais dá para deduzir o assunto.
-- Sem o banco, o Domus conversa e controla a casa, mas não lembra. As conversas esperam na memória do processo e entram quando ele volta.
-- **Cópia de segurança:** `docker compose -f studio/compose.yaml exec db pg_dump -U domus domus > memoria.sql`, junto com o `studio/.env`. Sem a `STORAGE_KEY`, a cópia não abre.
-
-**Situação (26/12/2026):** 🟢 testes simulados, PostgreSQL real, tela no Chrome e 20 de 20 conversas com o Gemini real. 🔴 Falta uso com moradores, rostos e câmeras reais.
+- Container `db` in `studio/compose.yaml`, volume `memory_data`, port 5433 on this computer only. Password is `DB_PASSWORD`, created by `setup_studio.py`.
+- Text enters encrypted with `STORAGE_KEY`. **Readable in the database:** dates, type, conversation ID, and vectors—enough to infer the topic.
+- Without the database, Domus can talk and control the house, but cannot remember. Conversations wait in the process memory and enter when the database becomes available again.
+- **Backup:** `docker compose -f studio/compose.yaml exec db pg_dump -U domus domus > memoria.sql`, along with the `studio/.env`. Without `STORAGE_KEY`, the backup cannot be opened.

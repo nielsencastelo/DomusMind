@@ -1,13 +1,13 @@
-# Limitações
+# Limitations
 
-- Docker validado com rede isolada e dados temporários. A instalação da casa continua pendente.
-- 🔴 Nenhum Echo, satélite, câmera RTSP real, Sonoff ou áudio foi testado. Uma webcam USB real foi testada.
-- O modelo padrão é `gemma3:4b`. Se não estiver instalado, a Central pede outro.
-- Modelos pequenos erram na câmera. No teste real, dois quadros receberam respostas diferentes sobre haver uma caixa.
-- Até o primeiro cadastro Alexa, a v1 aceita texto local de aparelhos liberados na Lambda. Visão exige cadastro.
-- Instalações atualizadas não recebem `ASSIST_TOKEN` automaticamente. Sem ele, o `VOICE_TOKEN` atende todos os terminais.
-- O Assist por texto não informa dispositivo; só faz perguntas gerais, e se essa opção estiver ativa.
-- Tarefas, memória e último contato dos terminais ficam em RAM: um reinício apaga tudo.
-- Rotas são escolhidas por frases em português. Uma construção incomum pode virar pergunta geral.
-- `settings.v1.bak` guarda a migração mais recente. Backups antigos recebem um sufixo. Veja [ROLLBACK.md](../voice-1.1/ROLLBACK.md).
-- YOLO não foi avaliado.
+- Docker validated with isolated network and temporary data. The home installation remains pending.
+- The original release validation covered a USB webcam. See the [current camera list](../../README.md#quick-start) for subsequent testing.
+- The default model is `gemma3:4b`. If not installed, the Home screen prompts you to choose another model.
+- Small models fail on camera detection. In real testing, two frames received different responses regarding the presence of a box.
+- Until the first Alexa enrollment, v1 accepts local text from devices released on Lambda. Vision requires enrollment.
+- Updated installations do not automatically receive `ASSIST_TOKEN`. Without it, the `VOICE_TOKEN` serves all terminals.
+- Text-based Assist does not supply a device ID. It can only ask general questions when that option is enabled.
+- Terminal tasks, memory, and last contact remain in RAM: everything is lost on a restart.
+- Routes are selected based on Portuguese phrases. An uncommon construction may be interpreted as a general question.
+- `settings.v1.bak` stores the most recent migration. Older backups receive a suffix. See [ROLLBACK.md](../voice-1.1/ROLLBACK.md).
+- YOLO has not been evaluated.

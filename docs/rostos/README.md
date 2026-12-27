@@ -1,26 +1,22 @@
-# Rostos: cadastro e identificação
+# Faces: enrollment and identification
 
-O Domus cadastra o rosto de quem autoriza e reconhece a pessoa nas imagens do painel do Studio. Tudo roda neste computador.
+With consent, Domus enrolls faces and identifies people in the Studio camera feed. All processing occurs on this computer.
 
-Autoridade: testes > código > documentação.
+Authority: tests > code > documentation.
 
-| Documento | Para quê |
-|---|---|
-| [nao-quebrar.md](nao-quebrar.md) | **Leia antes de mexer** |
-| [decisoes.md](decisoes.md) | Por que é assim, medições e pendências |
-| [../implementacao/contrato.md](../implementacao/contrato.md) | Rotas, erros e limites |
+| Document | Purpose |
+|--------|--------|
+| [nao-quebrar.md](nao-quebrar.md) | **Read before making changes** |
+| [decisoes.md](decisoes.md) | Design rationale, measurements, and pending items |
+| [../implementacao/contrato.md](../implementacao/contrato.md) | Routes, errors, and limits |
 
-| Código | Papel |
-|---|---|
-| `studio/faces.py` | Motor (YuNet e SFace), cadastro cifrado, frases e respostas |
-| `studio/server.py` | Rotas `/faces…`; `panel_face`, `who_speaks` e `name_allowed` no `/ask` |
-| `studio/test_faces.py` | Testes com motor simulado, em `tests/run_wsl.sh` |
-| `tests/bench/bench_faces.py`, `faces_real.py` | Medição com os modelos reais e a base LFW |
+| Code | Role |
+|-----|------|
+| `studio/faces.py` | Engine (YuNet and SFace), encrypted enrollment, phrases and responses |
+| `studio/server.py` | Routes `/faces…`; `panel_face`, `who_speaks`, and `name_allowed` in `/ask` |
+| `studio/test_faces.py` | Tests with simulated engine, run via `tests/run_wsl.sh` |
+| `tests/bench/bench_faces.py`, `faces_real.py` | Performance measurement with real models and the LFW dataset |
 
-**Situação (25/12/2026):** servidor e tela prontos. 🔴 Faltam a construção no Docker e o teste com pessoas na webcam.
+**Models:** Docker downloads the models when building the image. Outside Docker, run `python faces.py` in `studio/`: downloads 39 MB to `studio/.modelos` (or `DM_FACES`) and verifies the SHA-256 checksum.
 
-**Modelos:** o Docker baixa na construção. Fora dele, rode `python faces.py` em `studio/`: baixa 39 MB para `studio/.modelos`
-(ou `DM_FACES`) e confere o SHA-256.
-
-**Dados:** `faces.bin`, no mesmo volume de `settings.bin` e com a mesma `STORAGE_KEY`. Guarda nome, assinaturas e datas; nunca fotos.
-Para reverter, volte a versão: a 1.1.0 ignora esse arquivo. Apague os rostos antes, se não quiser mantê-los.
+**Data:** `faces.bin`, stored in the same volume as `settings.bin` and using the same `STORAGE_KEY`. Stores names, signatures, and timestamps; never actual photos. To revert, restore a previous version: version 1.1.0 ignores this file. Delete face data before, if you don't want to retain them.

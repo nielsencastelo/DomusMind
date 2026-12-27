@@ -1,16 +1,15 @@
-# Voltar para a 1.0
+# Go Back to 1.0
 
-A 1.0 recusa o arquivo de configuração da 1.1. Na primeira abertura, a 1.1 guarda o original cifrado em
-`settings.v1.bak`, no mesmo volume. A reversão devolve esse arquivo.
+Version 1.0 rejects the configuration file from 1.1. On the first startup, version 1.1 saves the original encrypted file as `settings.v1.bak` in the same volume. Rolling back restores this file.
 
-**Preserve `studio/.env`.** Sem a mesma `STORAGE_KEY`, nada pode ser lido. Nunca use `docker compose down -v`.
+**Preserve `studio/.env`.** Without the same `STORAGE_KEY`, no data can be read. Never use `docker compose down -v`.
 
-Verificado no WSL com os dois servidores reais e dados sintéticos: `bash tests/upgrade_rollback.sh`.
-Os comandos Docker abaixo **não foram executados**, porque o Docker Desktop estava desligado.
+Verified in WSL with both real servers and synthetic data: `bash tests/upgrade_rollback.sh`.
+The Docker commands below **were not executed**, because Docker Desktop was turned off.
 
-## Antes de atualizar
+## Before Updating
 
-Copie `studio/.env` para um local seu, fora do projeto. Na pasta `studio`, copie também o volume:
+Copy `studio/.env` to a location outside the project. In the `studio` folder, also copy the volume:
 
 ```bash
 docker compose stop studio
@@ -18,40 +17,37 @@ docker run --rm -v domus-studio_studio_data:/data:ro -v "$PWD/../../domus-backup
   tar -czf /b/studio_data.tgz -C /data .
 ```
 
-No PowerShell, use `${PWD}` no lugar de `$PWD` e escreva o segundo comando em uma linha só, sem a barra.
+In PowerShell, use `${PWD}` instead of `$PWD`, and write the second command on a single line without the slash.
 
-Guarde o `.env` e o arquivo do volume separados: juntos, eles revelam as credenciais.
+Save the `.env` and the volume file separately: together, they reveal credentials.
 
-## Reverter
+## Roll Back
 
-1. Na pasta `studio` da **1.1**, pare o serviço e troque os arquivos. O da 1.1 fica guardado:
+1. In the **1.1** `studio` folder, stop the service and replace the files. The 1.1 version is preserved:
 
    ```bash
    docker compose stop studio
    docker compose run --rm --no-deps studio python -c "import shutil,os; os.chdir('/data'); os.stat('settings.v1.bak'); shutil.copy2('settings.bin','settings.v2.bin'); shutil.copy2('settings.v1.bak','settings.bin'); print('ok')"
    ```
 
-2. Na pasta `studio` da **1.0**, com o mesmo `.env`, execute `docker compose up -d --build`. O projeto Docker tem o mesmo
-   nome, então o volume é o mesmo.
-3. Confira `http://localhost:8787/health` e entre com o mesmo `ADMIN_TOKEN`.
+2. In the **1.0** `studio` folder, using the same `.env`, run `docker compose up -d --build`. The Docker project has the same name, so the volume remains the same.
+3. Check `http://localhost:8787/health` and log in with the same `ADMIN_TOKEN`.
 
-| Volta | Não volta |
-|---|---|
-| Câmera, chaves e permissões como estavam **no dia da atualização** | Mudanças feitas depois e cadastros de terminais, câmeras e entidades. Continuam em `settings.v2.bin` |
+| Returns | Does Not Return |
+|--------|-----------------|
+| Camera, keys, and permissions as they were **on the day of the update** | Changes made after and terminal registrations, cameras, and entities. Remain in `settings.v2.bin` |
 
-## Atualizar de novo depois de reverter
+## Update Again After Rolling Back
 
-Cada nova migração guarda o original cifrado mais recente em `settings.v1.bak`. Se o conteúdo anterior
-for diferente, o Studio primeiro o preserva em `settings.v1.<sha256>.bak`. Guarde cópias externas
-antes de cada atualização e de cada reversão, inclusive do arquivo `settings.v2.bin` se já existir.
+Each new migration saves the most recent encrypted original in `settings.v1.bak`. If the previous content differs, Studio first preserves it in `settings.v1.<sha256>.bak`. Save external copies before each update and each rollback, including the `settings.v2.bin` file if it already exists.
 
-## Outras partes
+## Other Components
 
-| Parte | Como desfazer |
-|---|---|
-| Home Assistant | seção "Remover" de [INSTALACAO_HA.md](INSTALACAO_HA.md#remover) |
-| Alexa | cole de volta `lambda_function.py` e `pt-BR.json` da 1.0; os da 1.1 também usam a v1 |
-| Sonoff e rotinas | nada a fazer; não foram alterados |
-| Backend | volte aos arquivos anteriores; não houve migração de banco |
+| Component | How to Undo |
+|---------|-------------|
+| Home Assistant | "Remove" section of [INSTALACAO_HA.md](INSTALACAO_HA.md#remover) |
+| Alexa | Put back `lambda_function.py` and `pt-BR.json` from 1.0; both 1.0 and 1.1 use version 1 |
+| Sonoff and routines | Nothing to do; not modified |
+| Backend | Return to previous files; no database migration occurred |
 
-Para suspender sem reverter, desmarque "Ativar a ponte de voz" no painel ou revogue o terminal.
+To pause without rolling back, uncheck "Enable voice bridge" in the dashboard or revoke the terminal.

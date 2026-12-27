@@ -10,8 +10,7 @@ Allow about 20 minutes, mostly downloads.
 - Chrome or Edge, a microphone and, optionally, a webcam.
 - A Gemini key from <https://aistudio.google.com/apikey>. Usage follows Google's quota and pricing.
 
-Prefer no cloud? Use [Ollama](https://ollama.com) with a model that understands images, such as `qwen3.5:4b`. Voice conversation
-requires Gemini.
+Prefer no cloud? Use [Ollama](https://ollama.com) with a model that understands images, such as `qwen3.5:4b`. For offline voice chat, follow the [local AI setup guide](../ia/README.md).
 
 ## 1. Start
 
@@ -49,8 +48,7 @@ Say "Turn on the office light", then "Now turn it off".
 
 ## 5. Alexa (optional, advanced)
 
-Requires your own website or server, and the skill is in Brazilian Portuguese only. See the [Alexa guide](../alexa/README.md), in
-Portuguese.
+Requires your own website or server, and the skill is in Brazilian Portuguese only. See the [Alexa guide](../alexa/README.md).
 
 ## Common problems
 

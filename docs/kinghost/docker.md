@@ -1,65 +1,61 @@
-# Ponte em Docker: neste computador ou na VPS
+# Docker Bridge: on this computer or on a VPS
 
-A ponte é o site que recebe a Alexa e guarda a pergunta até o computador de casa buscar. É o mesmo código nos três lugares:
+The bridge is the site that receives Alexa and holds the query until the home computer retrieves it. The same code is used in all three locations:
 
-| Onde | Serve para | A Alexa real alcança? |
-|---|---|---|
-| Neste computador | testar sem publicar | não: a Amazon exige um endereço público com HTTPS |
-| VPS | uso real, em contêiner | sim |
-| KingHost | uso real, sem contêiner | sim; siga [README.md](README.md) |
+| Location | Purpose | Does real Alexa reach it? |
+|--------|--------|---------------------------|
+| On this computer | Test without publishing | No: Amazon requires a public address with HTTPS |
+| On a VPS | Real usage, in container | Yes |
+| KingHost | Real usage, without container | Yes; follow [README.md](README.md) |
 
-Use só uma por vez: o Studio conversa com o endereço que estiver em `RELAY_URL`.
+Use only one at a time: the Studio communicates with the address stored in `RELAY_URL`.
 
-## Neste computador
+## On This Computer
 
-Na pasta `kinghost`:
+In the `kinghost` folder:
 
 ```powershell
 py -3 domus/criar_env.py amzn1.ask.skill.pendente localhost,host.docker.internal
 docker compose up -d --build
 ```
 
-Abra <http://localhost:8090>: deve aparecer "Domus no ar.". Em `studio/.env`, acrescente a linha `RELAY_TOKEN` mostrada e:
+Open <http://localhost:8090>: you should see "Domus online." In `studio/.env`, add the line showing `RELAY_TOKEN` and:
 
 ```env
 RELAY_URL=http://host.docker.internal:8090
 ```
 
-Execute `./INICIAR.ps1` na raiz. No painel, ative a ponte de voz em **Assistente**. Depois, no lugar da Alexa:
+Run `./INICIAR.ps1` in the root directory. In the dashboard, enable the voice bridge under **Assistant**. Then, instead of using Alexa:
 
 ```powershell
 docker compose exec ponte python manage.py simular "quanto é sete vezes oito"
 ```
 
-Se responder que não autorizou ou que não concluiu, cadastre em **Terminais** o código que aparece como pendente, com o tipo
-**Echo original**. Se a IA for o Gemini, marque também **Permitir que este terminal use o Gemini**.
+If it responds with "not authorized" or "failed to complete," register in **Terminals** the code that appears as pending, with the type **Echo original**. If the AI is Gemini, also check **Allow this terminal to use Gemini**.
 
-## Na VPS
+## On a VPS
 
-Precisa de Ubuntu ou Debian, com as portas 80 e 443 livres.
+Requires Ubuntu or Debian with ports 80 and 443 free.
 
-1. **Endereço.** No DNS do domínio, crie um registro **A** de `domus` para o IP da VPS. Exemplo: `domus.nazaap.com`. O site atual,
-   na KingHost, não muda. Só para testar, dispensa DNS: `1-2-3-4.sslip.io`, trocando pelos números do IP.
-2. **Envio.** Na raiz do projeto, em um clone limpo ou sem `kinghost/domus/.env` de testes:
+1. **Domain Address.** Create an A record in your domain's DNS for `domus` pointing to the VPS IP. Example: `domus.nazaap.com`. The current site on KingHost remains unchanged. For testing only, skip DNS and use `1-2-3-4.sslip.io`, replacing the numbers with your actual IP.
+2. **Transfer.** In the project root, on a clean clone or without the `kinghost/domus/.env` test file:
 
    ```powershell
    scp -r kinghost root@IP_DA_VPS:/opt/domus
    ```
 
-3. **Instalação.** Na VPS:
+3. **Installation.** On the VPS:
 
    ```bash
    cd /opt/domus
    bash vps.sh domus.nazaap.com amzn1.ask.skill.SEU_ID
    ```
 
-   O script instala o Docker se faltar, cria as senhas, liga a ponte e obtém o certificado HTTPS. Ainda sem a skill? Omita o ID e
-   repita o comando com ele depois; as senhas não mudam.
-4. **Casa.** Em `studio/.env`, ponha `RELAY_URL=https://domus.nazaap.com` e o `RELAY_TOKEN` mostrado. Execute `./INICIAR.ps1`.
-5. **Skill.** Em **Endpoint**, use `https://domus.nazaap.com/alexa/`, com a barra final. O restante está no
-   [guia da Alexa](../alexa/README.md).
+   The script installs Docker if missing, creates passwords, starts the bridge, and obtains the HTTPS certificate. Still no skill? Omit the ID and repeat the command with it later; passwords remain unchanged.
+4. **At Home.** In `studio/.env`, set `RELAY_URL=https://domus.nazaap.com` and the `RELAY_TOKEN` shown. Run `./INICIAR.ps1`.
+5. **Skill.** In **Endpoint**, use `https://domus.nazaap.com/alexa/`, with the trailing slash. The rest is in the [Alexa guide](../alexa/README.md).
 
-Autorizar um Echo, na VPS:
+Authorize an Echo on the VPS:
 
 ```bash
 cd /opt/domus
@@ -67,9 +63,9 @@ docker compose exec ponte python manage.py aparelhos
 docker compose exec ponte python manage.py aparelhos --autorizar CODIGO
 ```
 
-## Cuidados
+## Precautions
 
-- `domus/.env` e `.env` ficam fora do Git, da imagem e do ZIP. Não os envie por chat.
-- Só o HTTPS fica público. A porta 8090 atende apenas a própria máquina.
-- `docker compose down` desliga e mantém os aparelhos autorizados. Com `-v`, eles são apagados.
-- Prefira entrar na VPS com chave SSH a usar a senha de root.
+- `domus/.env` and `.env` files remain outside Git, the image, and the ZIP. Do not send them via chat.
+- Only HTTPS is publicly accessible. Port 8090 serves only the local machine.
+- `docker compose down` shuts down the service and retains authorized devices. With `-v`, devices are deleted.
+- Prefer SSH key authentication when accessing the VPS rather than using root password.

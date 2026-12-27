@@ -1,11 +1,11 @@
-# Rostos no Studio
+# Faces in Studio
 
-1. Abra o Studio em localhost, entre com o token administrativo e escolha **Visão → Rostos**. Use uma sessão privada em computador compartilhado. Todos com o token podem gerenciar os cadastros.
-2. Ative o reconhecimento local. Deixe o envio de nome ao Google desligado. Essa opção é independente do provedor de visão da conversa. Para manter a conversa local, selecione o modo local estrito e modelos locais.
-3. Escolha **Cadastrar pessoa**. A própria pessoa deve preencher o nome e marcar a autorização antes de abrir a webcam. Respeite a privacidade de visitantes e menores. Tire de três a cinco fotos, seguindo as poses indicadas. Só as aceitas contam. Cancelar antes de salvar ou sair da tela descarta as amostras. Depois de enviar o cadastro, aguarde a confirmação e confira a lista.
-4. Em **Central**, escolha a webcam, capture um quadro e pergunte “Quem sou eu?”. A resposta é uma estimativa e nunca autoriza ações. Para respostas com identificação, o painel usa voz local compatível do navegador, se disponível. Sem ela, leia o texto.
-5. Em **Visão**, use **Renomear**, **Refazer fotos** ou **Apagar pessoa**. Desligar preserva os cadastros. Apagar todos também desliga. Um pedido de exclusão na conversa abre a tela para confirmação.
+1. Open Studio at localhost, log in with the administrative token, and select **Vision → Faces**. Use a private session on a shared computer. All users with the token can manage enrollments.
+2. Enable local recognition. Keep the "Send name to Google" option disabled. This setting is independent of the conversation's vision provider. To maintain local conversation capabilities, select strict local mode with local models.
+3. Choose **Enroll Person**. The individual must enter their name and grant consent before activating the webcam. Respect the privacy of visitors and minors. Take 3 to 5 photos following the indicated poses. Only accepted photos count. Canceling before saving or exiting the screen discards the samples. After submitting the enrollment, wait for confirmation and verify the list.
+4. In **Home**, select the webcam, capture a frame, and ask “Who am I?” The response is an estimate and never authorizes actions. For identification responses, the dashboard uses a locally compatible browser voice if available. Otherwise, read the on-screen text.
+5. In **Vision**, use **Rename**, **Retake Photos**, or **Delete Person**. Disabling the feature preserves enrollments. Deleting all entries also disables the feature. A deletion request in the conversation opens a confirmation screen.
 
-Se os modelos estiverem ausentes, consulte o [guia do motor](README.md). Se o cofre não abrir, confira a chave original antes de decidir apagar os registros. Em caso de perda de acesso, entre novamente com o token correto.
+If models are missing, consult the [engine guide](README.md). If the lock does not open, verify the original key before deciding to delete records. In case of access loss, log in again with the correct token.
 
-O teste em navegador usa mídia e motor simulados. O teste físico de reconhecimento e a qualidade da voz local continuam pendentes.
+The browser test uses simulated media and engine. Physical face recognition testing and local voice quality remain pending.

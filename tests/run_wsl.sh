@@ -22,7 +22,7 @@ suite() { # nome pasta comando...
   names+=("$name")
   ( cd "$root/$dir" && timeout 120 "$@" >"$logs/$name" 2>&1; echo $? >"$logs/$name.code" ) </dev/null &
 }
-for t in studio policy store v2 lambda faces speakers languages house web chat usage local routines recall yoosee $([ -n "${DM_NO_BANK:-}" ] || echo bank); do suite "studio:$t" studio "$STUDIO_PYTHON" -B "test_$t.py"; done
+for t in studio policy store v2 lambda faces speakers languages house web chat usage local routines recall yoosee seed $([ -n "${DM_NO_BANK:-}" ] || echo bank); do suite "studio:$t" studio "$STUDIO_PYTHON" -B "test_$t.py"; done
 suite ha . "$envs/ha/bin/python" -m pytest tests/ha -q -p no:cacheprovider -o asyncio_mode=auto --tb=short --show-capture=no
 for t in ponte completo; do suite "kinghost:$t" tests/kinghost "$envs/kh3.9/bin/python" -B "test_$t.py"; done
 wait

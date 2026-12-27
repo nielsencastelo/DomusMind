@@ -14,6 +14,7 @@ mkdir "$tmp/data" "$tmp/new"; cp "$root/studio/setup_studio.py" "$tmp/new/"
 [ "$before" = "$(sha256sum < "$tmp/new/.env")" ]
 echo "ok  segredos gerados uma única vez"
 set -a; . "$tmp/new/.env"; set +a
+export DB_PASSWORD=  # a volta à 1.0 é por arquivo; com banco, veja docs/studio/banco.md
 export DM_HOME="$tmp/data" PYTHONDONTWRITEBYTECODE=1
 start() {
   ( cd "$1"; exec "$py" -B server.py ) >"$tmp/log" 2>&1 & pid=$!

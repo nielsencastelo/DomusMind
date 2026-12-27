@@ -7,9 +7,9 @@ py="${DM_VENVS:-$HOME/dm11}/studio/bin/python"
 [ -x "$py" ] || { python3 -m venv "$(dirname "$(dirname "$py")")"; }
 "$py" -c "import fastapi, cv2, onnxruntime, cryptography, websockets, tzdata, tokenizers, psycopg" 2>/dev/null || "$py" -m pip install -q -r requirements.txt
 "$py" faces.py; "$py" speakers.py; "$py" people.py; "$py" meaning.py
-# Banco da memória, em contêiner. Sem Docker, o Studio abre do mesmo jeito, só que sem lembrar.
+# Banco dos cadastros e da memória, em contêiner. Sem ele, o Studio não abre: começaria vazio.
 "$py" setup_studio.py >/dev/null
-docker compose -f compose.yaml up -d db >/dev/null 2>&1 || echo "Banco da memória não iniciou: abra o Docker Desktop e ligue o Domus de novo."
+docker compose -f compose.yaml up -d db >/dev/null 2>&1 || { echo "O banco do Domus não iniciou. Abra o Docker Desktop, espere ficar pronto e ligue o Domus de novo."; exit 1; }
 # Voz local, só quando pedida: baixa cerca de 850 MB uma vez. Depois, nada é baixado.
 if [ "${DM_LOCAL_VOICE:-}" = 1 ]; then
   uv="$(command -v uv || echo "${DM_VENVS:-$HOME/dm11}/uv")"
@@ -17,7 +17,13 @@ if [ "${DM_LOCAL_VOICE:-}" = 1 ]; then
   "$py" local_voice.py
 fi
 export DM_LOCAL_COMMAND='powershell -ExecutionPolicy Bypass -File .\RODAR-WSL.ps1 -Local'
-set -a; . <(tr -d '\r' <.env); set +a
+# Lê o .env sem executar nada: nomes de câmera têm espaço e barra.
+while IFS= read -r line || [ -n "$line" ]; do
+  [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]] || continue
+  name="${BASH_REMATCH[1]}" value="${BASH_REMATCH[2]}"
+  if [[ "$value" =~ ^\'([^\']*)\' || "$value" =~ ^\"([^\"]*)\" ]]; then value="${BASH_REMATCH[1]}"; fi
+  export "$name=$value"
+done < <(tr -d '\r' <.env)
 windows="$(ip route show default | awk '{print $3; exit}')"
 export OLLAMA_URL="http://$windows:11434" HA_URL="http://$windows:8123" DOMUS_URL="http://$windows:8000"
 export DB_HOST=127.0.0.1 DB_PORT=5433

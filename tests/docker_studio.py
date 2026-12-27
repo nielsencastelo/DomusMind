@@ -13,6 +13,9 @@ OVERRIDE = """services:
   studio:
     restart: "no"
     ports: !reset []
+    depends_on: !reset []
+    environment:
+      DB_PASSWORD: ""  # sem banco nesta prova: cadastros em arquivo
     extra_hosts: !reset []
     volumes: !reset []
     tmpfs:
@@ -66,7 +69,7 @@ def main():
         try:
             compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "90", "studio")
             compose("exec", "-T", "studio", "python", "-c", PROBE)
-            for suite in ("studio", "policy", "store", "v2", "lambda", "faces", "speakers", "languages", "house", "web", "chat", "usage", "local", "routines", "recall"):
+            for suite in ("studio", "policy", "store", "v2", "lambda", "faces", "speakers", "languages", "house", "web", "chat", "usage", "local", "routines", "recall", "seed", "yoosee"):
                 compose("exec", "-T", "studio", "python", "-B", f"test_{suite}.py")
         finally:
             compose("down", "--rmi", "local")

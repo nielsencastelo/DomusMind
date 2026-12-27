@@ -11,6 +11,8 @@ from models import SCHEMA, Config
 
 
 def write(path: Path, data: bytes) -> None:
+    if hasattr(path, "put"):  # gaveta do banco (drawers.py)
+        return path.put(data)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with open(tmp, "wb") as f:
         f.write(data)

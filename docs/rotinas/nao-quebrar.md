@@ -27,4 +27,4 @@ Verificação: `test_routines.py` e `tests/panel/check_panel.py`. Tudo 🟢, sal
 | Rotina só usa aparelho autorizado, e nunca portão, bomba ou aquecedor | Ninguém está olhando quando ela roda | `check_plan` · `test_orders_for_later` |
 | O modelo não promete vigiar nem diz que ajustou sem rotina salva; ele recebe o estado verdadeiro | Disse "ajustado para 10 segundos" sem haver rotina | `PROMISE`, `ADJUSTED`, `routine_note` · `test_model_cannot_promise_what_was_not_saved` |
 | `SCHEMA` sem opção vazia em `enum` | O Gemini recusa o pedido inteiro, e nenhuma rotina é criada | mesmo teste |
-| `routines.bin` é cifrado e separado de `settings.bin` | Voltar a versão continua possível | `routines.py:Book` |
+| `routines.bin` é cifrado e separado de `settings.bin`, hoje como linhas do banco | Um cadastro com erro não derruba o outro | `routines.py:Book` |

@@ -10,8 +10,8 @@ Reserve uns 20 minutos, quase todos de download.
 - Chrome ou Edge, microfone e, se quiser, webcam.
 - Uma chave do Gemini, criada em <https://aistudio.google.com/apikey>. O uso segue a cota e o preço do Google.
 
-Prefere não usar a nuvem? Use o [Ollama](https://ollama.com) com um modelo que entenda imagens, como `qwen3.5:4b`. A conversa por voz
-exige o Gemini.
+Prefere não usar a nuvem? Use o [Ollama](https://ollama.com) com um modelo que entenda imagens, como `qwen3.5:4b`. Para conversar
+por voz sem internet, siga o [guia da IA local](../ia/README.md), em inglês.
 
 ## 1. Ligar
 
@@ -46,11 +46,11 @@ Clique em **Conversar por voz**, permita microfone e câmera e espere "Ouvindo".
    o cômodo, e autorize.
 6. Em **Assistente**, marque **Permitir ligar e desligar as entidades autorizadas** e salve.
 
-Diga "Ligue a luz do escritório" e depois "Agora desliga". Detalhes em [aparelhos.md](../studio/aparelhos.md).
+Diga "Ligue a luz do escritório" e depois "Agora desliga". Detalhes em [aparelhos.md](../studio/aparelhos.md), em inglês.
 
 ## 5. Alexa (opcional, avançado)
 
-Precisa de um site ou servidor seu. Veja o [guia da Alexa](../alexa/README.md).
+Precisa de um site ou servidor seu. Veja o [guia da Alexa](../alexa/README.md), em inglês.
 
 ## Problemas comuns
 

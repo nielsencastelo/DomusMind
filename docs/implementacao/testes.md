@@ -1,46 +1,46 @@
-# Demonstração local e validação do painel
+# Local Demonstration and Panel Validation
 
-## Preparação em Windows com WSL2
+## Preparation on Windows with WSL2
 
-Ambientes Python: [VALIDACAO](../voice-1.1/VALIDACAO.md). No Windows, use Chrome e Python 3.11 com Playwright e as dependências do Studio. Câmera e voz são fictícias.
+Python Environments: [VALIDACAO](../voice-1.1/VALIDACAO.md). On Windows, use Chrome and Python 3.11 with Playwright and the Studio dependencies. The tests simulate the camera and voice input.
 
 ```powershell
-# desktop ou celular; telas, rotinas ou pessoas. As partes podem rodar ao mesmo tempo.
+# Choose desktop or celular and telas, rotinas or pessoas. The suites can run concurrently.
 python -B tests/panel/check_panel.py "$env:TEMP\dm-painel" desktop telas
 python -B tests/panel/check_house.py "$env:TEMP\dm-casa"
 ```
 
-No WSL:
+In WSL:
 
 ```bash
 export DM_BASE_REPO=/mnt/d/Projetos/DomusMind
 ```
 
-## Resultados
+## Results
 
-Em 25/12/2026, Windows 11 com WSL2, tudo com dados sintéticos:
+On December 25, 2026, Windows 11 with WSL2, all data synthetic:
 
-| Comando | Resultado |
-|---|---|
-| `tests/run_wsl.sh` | 17 de 17 suítes |
-| `tests/panel/check_panel.py` | passou |
+| Command | Result |
+|--------|--------|
+| `tests/run_wsl.sh` | 17 of 17 suites |
+| `tests/panel/check_panel.py` | passed |
 
-### Cenários obrigatórios
+### Required Scenarios
 
-| Cenário | Evidência | Tipo |
-|---|---|---|
-| Memória corrigida ou apagada | `test_correct_and_forget_leave_no_trace` | integração simulada |
-| Rostos: desligado, desconhecido, sem autorização, apagado, Gemini e ação | `studio/test_faces.py` | motor simulado; modelos reais em [rostos](../rostos/decisoes.md) |
-| Vozes: desligado, desconhecido, sem autorização, apagada, Gemini e ação | `studio/test_speakers.py` | motor simulado; modelo real em [vozes](../vozes/decisoes.md) |
+| Scenario | Evidence | Type |
+|--------|---------|------|
+| Memory corrected or deleted | `test_correct_and_forget_leave_no_trace` | simulated integration |
+| Faces: off, unknown, unauthorized, deleted, Gemini, and action | `studio/test_faces.py` | simulated engine; real models in [faces](../rostos/decisoes.md) |
+| Voices: off, unknown, unauthorized, deleted, Gemini, and action | `studio/test_speakers.py` | simulated engine; real model in [voices](../vozes/decisoes.md) |
 
-Nenhum cenário foi executado com serviço ou aparelho real da casa.
+No scenario was executed with actual home service or device.
 
-## Testes físicos pendentes
+## Pending Physical Tests
 
-Use somente um ambiente de teste autorizado e dispositivos simulados para qualquer ação. Registre versões, modelo, hardware e rede. Faça três aquecimentos e depois 20 repetições por caminho. Cronometre do fim da fala ao início do som e anote mediana, p95, erros, RAM e, se disponível, VRAM com voz e visão simultâneas.
+Use only an authorized test environment and simulated devices for any action. Record versions, model, hardware, and network. Perform three warm-up cycles followed by 20 repetitions per path. Time from end of speech to start of sound and note median, p95, errors, RAM, and if available, VRAM with voice and vision simultaneously.
 
-- **Alexa convencional** depende da internet da Amazon. Em uma skill de teste, valide a invocação e uma pergunta de leitura. Confira o provedor. Interrompa a resposta e teste a indisponibilidade da conexão só na rede de teste. Verifique a recuperação sem repetir comandos.
-- **Assist local** exige terminal já configurado com reconhecimento, modelo e síntese locais. Verifique microfone, alto-falante e interrupção. Repita sem acesso à internet e confira o provedor. Revogue só o terminal descartável e confirme recusa de uma nova pergunta e ausência de histórico.
-- **Interrupção e ruído** — Fale durante a resposta e teste com TV ligada. Silêncio não pode gerar comando.
-- **Vozes** — Cadastre duas pessoas que autorizaram, de preferência parentes. Teste perto, longe, com TV e com uma gravação tocada no celular.
-- **Rostos** — Com pessoas que autorizaram, em luz boa e ruim. Nunca autorize uma ação com base no rosto.
+- **Conventional Alexa** depends on Amazon's internet. In a test skill, validate invocation and a reading question. Confirm the provider. Interrupt the response and test network unavailability only on the test network. Verify recovery without repeating commands.
+- **Local Assist** requires a terminal already configured with local speech recognition, model, and synthesis. Check microphone, speaker, and interruption. Repeat without internet access and confirm the provider. Revoke only the disposable terminal and confirm refusal of a new question and absence of history.
+- **Interruption and noise** — Speak during a response and test with TV on. Silence must not generate a command.
+- **Voices** — Register two people who have authorized, preferably relatives. Test at close range, far distance, with TV on, and with a recording playing on a mobile device.
+- **Faces** — Use people who have authorized, in good and poor lighting. Never authorize an action based on face recognition.

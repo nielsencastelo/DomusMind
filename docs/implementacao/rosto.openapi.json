@@ -1,14 +1,14 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "DomusMind Studio · rostos",
+  "title": "DomusMind Studio · faces",
   "version": "1.1.0"
  },
  "paths": {
   "/faces": {
    "get": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces List",
     "operationId": "faces_list_faces_get",
@@ -49,10 +49,10 @@
    },
    "delete": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces Wipe",
-    "description": "Apaga todos os rostos e desliga o recurso, mesmo com o cadastro ilegível.",
+    "description": "Deletes all faces and disables recognition even if enrollment data is unreadable.",
     "operationId": "faces_wipe_faces_delete",
     "parameters": [
      {
@@ -93,7 +93,7 @@
   "/faces/settings": {
    "post": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces Settings",
     "operationId": "faces_settings_faces_settings_post",
@@ -176,10 +176,10 @@
   "/faces/check": {
    "post": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces Check",
-    "description": "Diz se a foto serve para cadastro. Não guarda nada.",
+    "description": "Checks whether a photo is suitable for enrollment without storing it.",
     "operationId": "faces_check_faces_check_post",
     "parameters": [
      {
@@ -260,7 +260,7 @@
   "/faces/identify": {
    "post": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces Identify",
     "operationId": "faces_identify_faces_identify_post",
@@ -343,7 +343,7 @@
   "/faces/people": {
    "post": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces Enroll",
     "operationId": "faces_enroll_faces_people_post",
@@ -426,7 +426,7 @@
   "/faces/people/{person_id}": {
    "post": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces Rename",
     "operationId": "faces_rename_faces_people__person_id__post",
@@ -516,7 +516,7 @@
    },
    "delete": {
     "tags": [
-     "rostos"
+     "faces"
     ],
     "summary": "Faces Forget",
     "operationId": "faces_forget_faces_people__person_id__delete",
@@ -613,7 +613,7 @@
        }
       ],
       "title": "Person",
-      "description": "id e name, ou null para rosto desconhecido"
+      "description": "id and name, or null for an unknown face"
      },
      "box": {
       "items": {
@@ -623,7 +623,7 @@
       "maxItems": 4,
       "minItems": 4,
       "title": "Box",
-      "description": "x, y, largura e altura em milésimos da imagem enviada (0 a 1000)"
+      "description": "x, y, width and height in thousandths of the submitted image dimensions (0 to 1000)"
      }
     },
     "type": "object",
@@ -642,7 +642,7 @@
      "code": {
       "type": "string",
       "title": "Code",
-      "description": "ok, no_face, many_faces, too_small, bad_light ou blurry"
+      "description": "ok, no_face, many_faces, too_small, bad_light or blurry"
      },
      "message": {
       "type": "string",
@@ -678,13 +678,13 @@
       "type": "boolean",
       "const": true,
       "title": "Consent",
-      "description": "A própria pessoa autorizou o cadastro"
+      "description": "The person consented to enrollment"
      },
      "person_id": {
       "type": "string",
       "pattern": "^(?:p-[a-f0-9]{12})?$",
       "title": "Person Id",
-      "description": "Preencha para refazer as fotos",
+      "description": "Set this field to retake the photos",
       "default": ""
      }
     },
@@ -721,7 +721,7 @@
       "maxLength": 2100000,
       "minLength": 100,
       "title": "Image",
-      "description": "JPEG em base64, sem prefixo data:"
+      "description": "Base64-encoded JPEG without the data: prefix"
      }
     },
     "type": "object",
@@ -786,7 +786,7 @@
      "outdated": {
       "type": "boolean",
       "title": "Outdated",
-      "description": "Cadastro feito com outro modelo: refaça as fotos"
+      "description": "Enrolled with a different model. Retake the photos."
      }
     },
     "type": "object",
@@ -823,12 +823,12 @@
      "available": {
       "type": "boolean",
       "title": "Available",
-      "description": "Modelos instalados"
+      "description": "Models installed"
      },
      "broken": {
       "type": "boolean",
       "title": "Broken",
-      "description": "faces.bin não abre com esta STORAGE_KEY; só resta restaurar a chave ou apagar tudo"
+      "description": "This STORAGE_KEY cannot open faces.bin. Restore the original key or delete all face data."
      },
      "enabled": {
       "type": "boolean",
@@ -837,7 +837,7 @@
      "cloud_name": {
       "type": "boolean",
       "title": "Cloud Name",
-      "description": "Autoriza dizer o nome reconhecido ao Gemini"
+      "description": "Allows sharing the recognized name with Gemini"
      },
      "min_samples": {
       "type": "integer",

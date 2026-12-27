@@ -1,17 +1,17 @@
-# Não quebrar
+# Never Break
 
-🟢 Coberto por `studio/test_house.py`, `tests/ha/check_house.py` (Home Assistant real) ou `tests/panel/check_house.py` (Chrome).
+🟢 Covered by `studio/test_house.py`, `tests/ha/check_house.py` (Home Assistant real) or `tests/panel/check_house.py` (Chrome).
 
-| Invariante | Por quê | Onde · teste |
-|---|---|---|
-| Rotas `/ha` só no painel, com token | O acesso é de administrador do Home Assistant | `CASA` · `test_routes_are_closed_and_addresses_local` |
-| O token nunca vai ao navegador nem ao modelo de linguagem | Ele controla a casa toda | `ha_token` em `private` · `check_house.py` |
-| Senhas do Home Assistant e das marcas não são guardadas nem registradas | Passam direto | `house.py` · `check_house.py` |
-| Em instalação existente, a senha é digitada na página do Home Assistant | O Domus não precisa conhecê-la | `/ha/login` · `check_house.py` |
-| O código da entrada só vale com o pedido desta tela, uma vez e por 10 minutos | Outra página não conecta a conta dela | `logins` · `check_house.py` |
-| Só entra na conversa o que a pessoa marcou; aparelho fora da lista é recusado | Consentimento | `/ha/authorize` · `check_house.py` |
-| Tomada com nome de portão, bomba, aquecedor e afins vem desmarcada, com aviso | Pode mover ou aquecer algo | `CAREFUL` · `test_risky_plugs` |
-| Textos das integrações são texto, nunca HTML nem instrução | Vêm de terceiros | `plain` · `test_fields_and_texts` |
-| O radar só pergunta quem está na rede; não entra em nenhum aparelho e ignora VPN | Privacidade | `radar.py` · `test_radar_asks_only_the_home_network` |
-| Pacote malformado da rede não derruba nada | Qualquer aparelho pode enviar | `test_radar_survives_hostile_packets` |
-| O ajudante só escuta na rede interna do WSL, com chave nova a cada início, e só tem comando fixo | Ele abre programas no Windows | `ponte_wsl.py` 🟡 sem teste automático |
+| Invariant | Why | Where · Test |
+|----------|-----|-------------|
+| Routes `/ha` only on the panel, with token | Access is restricted to Home Assistant admin | `CASA` · `test_routes_are_closed_and_addresses_local` |
+| The token is never sent to the browser nor to the language model | It controls the entire house | `ha_token` in `private` · `check_house.py` |
+| Home Assistant and brand passwords are never stored or recorded | They pass directly | `house.py` · `check_house.py` |
+| In existing installations, the password is entered on the Home Assistant login page | Domus does not need to know it | `/ha/login` · `check_house.py` |
+| The entry code is valid only once, via this screen, for 10 minutes | No other page connects to its account | `logins` · `check_house.py` |
+| Only what the user marks enters the conversation; devices outside the list are rejected | User consent | `/ha/authorize` · `check_house.py` |
+| Smart plugs named "gate", "pump", "heater", and similar are unchecked, with a warning | They can be moved or heated | `CAREFUL` · `test_risky_plugs` |
+| Integration texts are plain text, never HTML or instructions | They come from third parties | `plain` · `test_fields_and_texts` |
+| The radar only asks who is on the network; it does not enter any device and ignores VPN | Privacy | `radar.py` · `test_radar_asks_only_the_home_network` |
+| Malformed network packets do not crash anything | Any device can send packets | `test_radar_survives_hostile_packets` |
+| The assistant only listens on the WSL internal network, with a new key on each startup, and only has a fixed command | It opens programs on Windows | `ponte_wsl.py` 🟡 no automated test |

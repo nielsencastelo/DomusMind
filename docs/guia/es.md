@@ -10,8 +10,8 @@ enchufes. Reserva unos 20 minutos, casi todos de descarga.
 - Chrome o Edge, micrófono y, si quieres, webcam.
 - Una clave de Gemini, creada en <https://aistudio.google.com/apikey>. El uso sigue la cuota y el precio de Google.
 
-¿Prefieres no usar la nube? Usa [Ollama](https://ollama.com) con un modelo que entienda imágenes, como `qwen3.5:4b`. La conversación
-por voz requiere Gemini.
+¿Prefieres no usar la nube? Usa [Ollama](https://ollama.com) con un modelo que entienda imágenes, como `qwen3.5:4b`. Para conversar
+por voz sin internet, sigue la [guía de IA local](../ia/README.md), en inglés.
 
 ## 1. Iniciar
 
@@ -52,7 +52,7 @@ Di "Enciende la luz de la oficina" y después "Ahora apágala".
 ## 5. Alexa (opcional, avanzado)
 
 Requiere un sitio o servidor propio, y la skill está solo en portugués de Brasil. Mira la [guía de Alexa](../alexa/README.md), en
-portugués.
+inglés.
 
 ## Problemas comunes
 

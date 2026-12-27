@@ -1,5 +1,22 @@
 # Decisões
 
+## 27/12/2026 · 1.5.0 · Cadastros no PostgreSQL e ponto de partida no `.env`
+
+Origem: pedido do usuário. **Muda** a regra anterior de cadastros em arquivos, e a de que o Studio abre sem o banco. Uso em [banco.md](banco.md).
+
+| Decisão | Por quê |
+|---|---|
+| Cada arquivo virou uma linha de `settings`; `drawers.py` imita um `Path` | Os módulos não sabem onde gravam, e os testes seguem em arquivos |
+| O conteúdo continua cifrado no banco | Quem copiar o banco não lê senhas nem rostos |
+| Sem banco, não abre | Começar vazio faria parecer que tudo sumiu, e a pessoa cadastraria por cima |
+| `.env` cadastra só linha nova ou mudada | O que se muda no painel não pode ser desfeito ao reiniciar |
+| No WSL, o `.env` é lido, não executado | Nome de câmera com espaço e barra viraria comando |
+| Sistema novo só mostra a etapa que falta | Pedido do usuário: quem recebe o sistema precisa cadastrar |
+| A marca preenche o caminho do vídeo, no painel e no `.env` | É a parte mais difícil para quem configura |
+
+**Efeito:** no computador do usuário, 7 cadastros levados e conferidos, com as três câmeras ao vivo. Em bancos descartáveis, com o `.env` preenchido voltaram as três câmeras e a chave; vazio, pediu IA e câmera.
+🟢 `test_seed.py`, `test_bank.py`, `check_panel.py`.
+
 ## 27/12/2026 · 1.4.0 · Yoosee: ponte para um defeito da câmera
 
 Origem: duas câmeras do usuário, com a conexão NVR ligada e a senha certa, não abriam. Programa interno 37.0.14.

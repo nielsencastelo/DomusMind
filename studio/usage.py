@@ -4,6 +4,7 @@ import json
 import time
 from pathlib import Path
 
+from faces import Problem
 import store
 
 DAYS = 31
@@ -45,7 +46,7 @@ class Meter:
             day["searches"] = day.get("searches", 0) + len(grounded.get("webSearchQueries") or [])
             self.days = dict(sorted(self.days.items())[-DAYS:])
             store.write(self.path, json.dumps(self.days).encode())
-        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, Problem):
             pass
 
     def summary(self, today=""):

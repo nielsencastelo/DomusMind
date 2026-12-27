@@ -1,20 +1,20 @@
 # Studio
 
-Painel local (porta 8787) e ponte de voz (porta 8011). Autoridade: testes > código > documentação.
+Local panel (port 8787) and voice bridge (port 8011). Authority: tests > code > documentation.
 
-**Situação em 27/12/2026:** versão 1.4.0. A 1.1 foi implementada e testada com simulações. Docker, Ollama e uma webcam USB reais foram testados.
-O Gemini real foi testado com voz e imagem sintéticas. Faltam Echo, câmera RTSP e Home Assistant da casa.
+**Version 1.5.0**
 
-| Documento | Conteúdo |
+| Document | Content |
 |---|---|
-| [nao-quebrar.md](nao-quebrar.md) | Invariantes; ler antes de mexer |
-| [cameras.md](cameras.md) | Ligar câmeras IP, inclusive Yoosee |
-| [conversa.md](conversa.md) | Conversar por voz no painel, com roteiro de apresentação |
-| [aparelhos.md](aparelhos.md) | Ligar luzes e tomadas, inclusive Sonoff |
-| [arquitetura.md](arquitetura.md) | Mapa do código e fluxo de um pedido |
-| [decisoes.md](decisoes.md) | O que mudou e por quê |
-| [limitacoes.md](limitacoes.md) | Limites conhecidos |
-| [Contrato da ponte](../voice-1.1/CONTRATO_V2.md) | Campos, estados, códigos e repetição |
-| [Validação](../voice-1.1/VALIDACAO.md) | T01–T16, medições e ambientes |
+| [nao-quebrar.md](nao-quebrar.md) | Invariants to review before making changes |
+| [banco.md](banco.md) | Database, `.env` starting point and first use |
+| [cameras.md](cameras.md) | Connect IP cameras, including Yoosee |
+| [conversa.md](conversa.md) | Voice chat and demo script |
+| [aparelhos.md](aparelhos.md) | Control lights and smart plugs, including Sonoff |
+| [arquitetura.md](arquitetura.md) | Code map and request flow |
+| [decisoes.md](decisoes.md) | What's changed and why |
+| [limitacoes.md](limitacoes.md) | Known limits |
+| [Bridge contract](../voice-1.1/CONTRATO_V2.md) | Fields, states, codes and retries |
+| [Validation](../voice-1.1/VALIDACAO.md) | T01–T16, measurements and environments |
 
-Uso e instalação: [LEIA_PRIMEIRO.md](../../LEIA_PRIMEIRO.md).
+Use and installation: [LEIA_PRIMEIRO.md](../../LEIA_PRIMEIRO.md).

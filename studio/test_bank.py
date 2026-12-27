@@ -1,16 +1,21 @@
 """O PostgreSQL com pgvector de verdade, em um banco descartável. DM_TEST_DB vem de tests/run_wsl.sh; sem ele, a suíte falha."""
 
 import os
+import shutil
+import tempfile
 import time
 import unittest
+from pathlib import Path
 
 import numpy as np
 from testkit import Shelf, home, s
 
 import bank
+import drawers
 import faces
 import meaning
 import recall
+import store
 
 URL = os.environ["DM_TEST_DB"]
 s.sense = meaning.Engine(faces.FOLDER)
@@ -108,12 +113,41 @@ class Database(unittest.TestCase):
         self.assertLess(time.monotonic() - start, .05)  # não insiste a cada pergunta
         self.assertTrue(book.ready)
 
+    def test_settings_live_in_the_bank(self):
+        """Arquivos de antes entram uma vez, conferidos; depois só o banco vale, e apagar o banco recomeça do zero."""
+        self.shelf.run(lambda c: c.execute("DROP TABLE IF EXISTS settings"))
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        config = s.Config(gemini="chave-secreta", cameras=[dict(id="q", name="Quintal", host="192.168.0.5", username="admin", password="segredo-cam")])
+        store.save(folder / "settings.bin", s.vault, config)
+        (folder / "faces.bin").write_bytes(b"rosto cifrado")
+        (folder / "studio.pid").write_text("1")
+        open_ = lambda: drawers.Cabinet(self.shelf, folder).open(patience=0)
+        place = open_().drawer
+        self.assertEqual(store.load(place("settings.bin"), s.vault), config)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), [drawers.OLD, "studio.pid"])
+        raw = repr(self.shelf.run(lambda c: c.execute("SELECT name, body FROM settings").fetchall()))
+        self.assertIn("settings.bin", raw)
+        for secret in ("chave-secreta", "segredo-cam", "192.168.0.5"):
+            self.assertNotIn(secret, raw)
+        store.save(place("settings.bin"), s.vault, config.model_copy(update=dict(cameras=[])))
+        self.assertEqual(store.load(open_().drawer("settings.bin"), s.vault).cameras, [])  # outro processo lê o que foi salvo
+        place("faces.bin").unlink()
+        self.assertFalse(open_().drawer("faces.bin").exists() or (folder / drawers.OLD / "faces.bin").exists())  # apagar rosto apaga a cópia
+        with self.assertRaises(FileNotFoundError):
+            place("faces.bin").read_bytes()
+        self.shelf.run(lambda c: c.execute("DELETE FROM settings"))
+        self.assertEqual(open_().rows, {})  # a pasta antiga não volta sozinha
+        with self.assertRaisesRegex(SystemExit, "Docker"):
+            drawers.Cabinet(bank.Bank("postgresql://x:x@127.0.0.1:1/x"), folder).open(patience=0)
+
     def test_thousands_of_conversations_stay_fast(self):
         book, rng, now = filled(self.shelf), np.random.default_rng(1), time.time()
         noise = rng.normal(size=(20000, meaning.SIZE)).astype(np.float32)
         body = s.vault.encrypt(recall.Talk(at=now, session="z", q="conversa qualquer", a="certo").model_dump_json().encode())
 
         def fill(c):
+            c.execute("SET LOCAL statement_timeout = 60000")  # só a preparação; a busca é medida abaixo
             with c.copy("COPY memories (id, kind, at, session, owner, terms, body, meaning) FROM STDIN") as copy:
                 for i, v in enumerate(noise):
                     copy.write_row((f"n{i}", "talk", now - i, "z", "", [], body, bank.pack(v / np.linalg.norm(v))))
