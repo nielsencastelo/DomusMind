@@ -38,6 +38,8 @@ class Routines(unittest.TestCase):
         for d in (s.contexts, s.memory, s.watch, s.tracks):
             d.clear()
         self.net, self.found, self.text, self.looks, self.scene, self.read = Net(), {}, "Resposta.", [], "no", []
+        self.states = {}
+        s.states.clear()
         self.net.gemini = self.gemini
         p = self.net.patch()
         p.start()
@@ -57,6 +59,8 @@ class Routines(unittest.TestCase):
         if '"seen"' in schema:
             self.looks.append(body)
             text = json.dumps(dict(seen="x", answer=self.scene))
+        elif '"state"' in schema:
+            text = json.dumps(dict(state=self.states.get(body["contents"][0]["parts"][0]["text"], "")))
         elif "intent" in schema:
             self.read.append(body)
             text = json.dumps(dict(dict(intent="none", targets=[], sure=True, trigger="", actions=[]), **self.found))
@@ -129,6 +133,27 @@ class Routines(unittest.TestCase):
         self.scene = "yes"
         here(15), here(4)
         self.assertEqual(len(self.alerts("say")), 2)
+
+    def test_an_action_is_checked_by_its_result(self):
+        """Uso real: “tira os óculos” nunca disparava, porque uma foto não mostra o movimento, e a conversa inventava o motivo."""
+        self.states["alguém abre a janela"] = "a janela está aberta"
+        self.plan(event="sees", what="alguém abre a janela", every=5)
+        see = lambda after: self.see("webcam", [], after=after)
+        see(5)
+        self.assertIn("a janela está aberta", json.dumps(self.looks[-1], ensure_ascii=False))
+        self.now = s.time.time() - 2
+        see(0)
+        self.ask("por que a rotina não disparou?")
+        sent = json.dumps(self.net.calls[-1][2], ensure_ascii=False)
+        self.assertIn("ainda não (x)", sent)
+        self.assertIn("ainda não avisou", sent)
+        self.assertIn("Não suponha motivos", sent)
+        look = next(iter(self.ui.get("/routines").json()["watch"][0]["looks"].values()))
+        self.assertEqual((look["answer"], look["seen"], look["camera"]), ("no", "x", "Webcam"))
+        self.scene = "yes"
+        see(6), see(5)
+        self.assertEqual(self.alerts(), ["Vi isto agora: a janela está aberta."])
+        self.assertEqual(sum("Reescreva" in json.dumps(c[2] or {}, ensure_ascii=False) for c in self.net.calls), 1)  # converte uma vez só
 
     def test_scene_that_cannot_be_checked_is_said(self):
         self.plan(event="sees", what="o fogão está aceso")

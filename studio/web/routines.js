@@ -13,6 +13,7 @@ const ROUTINE_WORDS = [
   ["Marque as que devem vigiar. Pode ser mais de uma: o Domus junta o que todas veem, e trocar de cômodo não conta como sair. As imagens são analisadas aqui e descartadas; só a rotina de ver algo na imagem usa o modelo de visão.", "Tick the ones that should watch. It can be more than one: Domus combines what they all see, and changing rooms does not count as leaving. Images are analyzed here and discarded; only the routine that looks for something uses the vision model.", "Marca las que deben vigilar. Puede ser más de una: Domus junta lo que ven todas, y cambiar de habitación no cuenta como salir. Las imágenes se analizan aquí y se descartan; solo la rutina de ver algo en la imagen usa el modelo de visión."],
   ["Mostrar câmeras", "Show cameras", "Mostrar cámaras"], ["Nome desta câmera, como “Sala”", "Name of this camera, such as “Living room”", "Nombre de esta cámara, como “Sala”"],
   ["Começar a vigiar", "Start watching", "Empezar a vigilar"], ["Parar de vigiar", "Stop watching", "Dejar de vigilar"],
+  ["Última olhada", "Last look", "Última mirada"], ["é isso", "that’s it", "es eso"], ["ainda não", "not yet", "todavía no"], ["não deu para saber", "couldn’t tell", "no se pudo saber"], ["rosto não reconhecido", "face not recognized", "rostro no reconocido"],
   ["De olho", "Watching", "Vigilando"], ["pessoa", "person", "persona"], ["pessoas", "people", "personas"], ["ninguém", "nobody", "nadie"], ["parada", "stopped", "detenida"],
   ["Deixe esta aba aberta: é ela que vê as câmeras USB. Câmeras IP, cadastradas em Visão, funcionam sem ela.", "Keep this tab open: it is what sees the USB cameras. IP cameras, added in Vision, work without it.", "Deja esta pestaña abierta: es la que ve las cámaras USB. Las cámaras IP, registradas en Visión, funcionan sin ella."],
   ["É uma ajuda, não um equipamento de segurança ou de saúde: a câmera pode falhar ou não ver a pessoa. Avise quem mora na casa que ela está ligada.", "It is a help, not safety or medical equipment: the camera may fail or miss the person. Tell the people in the house that it is on.", "Es una ayuda, no un equipo de seguridad ni de salud: la cámara puede fallar o no ver a la persona. Avisa a quienes viven en la casa que está encendida."],
@@ -89,6 +90,11 @@ const routinePanel = (() => {
       const text = node("p", r.text);
       text.setAttribute("translate", "no");
       c.querySelector(".line").after(text);
+      if (r.trigger.event === "sees") {
+        const look = node("p", "", "meta");
+        look.dataset.look = r.id;
+        text.after(look);
+      }
       cards.append(c);
     }
     const create = button("Nova rotina", () => change());
@@ -116,6 +122,7 @@ const routinePanel = (() => {
     if (inline?.isConnected) drawInline();
     listBox.replaceChildren(heading("Minhas rotinas", create), ...(data.broken ? [node("p", "As rotinas não abrem com esta STORAGE_KEY. Restaure a chave.", "warn")] : []),
       data.routines.length ? cards : node("p", "Nenhuma rotina ainda."));
+    drawLooks(Object.assign({}, ...data.watch.map(w => w.looks)));
     drawEyes();
     drawPhone();
   }
@@ -317,8 +324,16 @@ const routinePanel = (() => {
       status();
     }
   }
+  /** O que a rotina viu na última olhada: sem isto, não dá para saber por que ela não avisou. */
+  function drawLooks(looks) {
+    for (const p of document.querySelectorAll("[data-look]")) {
+      const x = looks[p.dataset.look];
+      if (x) p.textContent = `${t("Última olhada")} ${new Date(x.at * 1000).toLocaleTimeString(LANG)} · ${x.camera} · ${t({yes: "é isso", no: "ainda não", unsure: "não deu para saber", missing: "rosto não reconhecido"}[x.answer])}${x.seen ? " · " + x.seen : ""}`;
+    }
+  }
   function status() {
     let people = 0;
+    drawLooks(Object.assign({}, ...[...eyes.values()].map(eye => eye.state?.looks)));
     for (const eye of eyes.values()) {
       people += eye.state?.people || 0;
       if (eye.note) eye.note.textContent = eye.track.readyState !== "live" ? t("parada") : !eye.state ? "…" : eye.state.people ? `${eye.state.people} ${t(eye.state.people > 1 ? "pessoas" : "pessoa")}${eye.state.known.length ? " · " + eye.state.known.join(", ") : ""}` : t("ninguém");

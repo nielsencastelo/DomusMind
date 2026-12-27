@@ -13,6 +13,8 @@ Verificação: `test_routines.py` e `tests/panel/check_panel.py`. Tudo 🟢, sal
 | Rotinas ficam na ordem de criação, igual na tela e para o modelo | "Apaga a primeira" | `Book.save` · `routines_real.py` |
 | Ver algo precisa de duas confirmações, avisa uma vez e diz quando não consegue conferir | Alarme falso e confiança | `Scene`, `look_for` · `test_scene_warns_once_when_it_becomes_true`, `test_scene_that_cannot_be_checked_is_said` |
 | Em sair e aparecer, "me avisa" é o alarme insistente | Virou uma frase só quando `sees` foi criado | `ASK` · `routines_real.py` |
+| Em `sees`, o modelo de visão recebe um estado, nunca uma ação | Uma foto não mostra movimento: a rotina nunca avisaria | `server.py:visible` · `test_an_action_is_checked_by_its_result` |
+| A conversa só explica um aviso, ou a falta dele, pela última olhada registrada | Ela inventava motivos | `server.py:looks_note` · idem |
 | Sem rotina de câmera ligada, nenhuma câmera é aberta nem consultada | Privacidade | `poll`, `routines.js:sync` · `test_webcam_frames_and_limits` |
 | Trocar de câmera não conta como sair | Alarme falso | `Presence` · `test_moving_between_cameras_is_not_leaving` |
 | Câmera que parou é avisada e nunca vira "a pessoa saiu" | Falha não é ausência | `test_blind_camera_is_said_and_never_taken_as_leaving` |

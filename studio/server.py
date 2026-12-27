@@ -1155,6 +1155,32 @@ async def keep_plan(ctx, draft, language, done):
     return done(say["saved"].format(name=r.name, text=text))
 
 
+def last_look(r):
+    """A última olhada desta rotina, em português, ou "" se ela não olha a cena ou ainda não olhou."""
+    scene = tracks.get(r.id, (None, None))[1]
+    if not isinstance(scene, routines.Scene) or not scene.glance:
+        return ""
+    g, now = scene.glance, time.time()
+    seen = f" ({g['seen']})" if g["seen"] else ""
+    return (f"há {max(0, round(now - g['at']))} s, câmera {camera_name(g['camera'])}: "
+            + ("não reconheci o rosto da pessoa desta rotina" if g["missing"] else {True: "sim, é isso", False: "ainda não", None: "não deu para saber"}[g["answer"]] + seen))
+
+
+def looks_note():
+    """O que a vigilância viu, para a conversa explicar por que uma rotina avisou ou não, em vez de supor."""
+    told = []
+    for r in plans.data.routines:
+        if r.trigger.type != "camera" or r.trigger.event != "sees":
+            continue
+        scene = tracks.get(r.id, (None, None))[1]
+        fired = getattr(scene, "fired", 0)
+        look = last_look(r) if cfg.text == cfg.vision or cfg.text == "ollama" else ""  # o que a visão local viu não vai para a nuvem
+        told.append(f"“{r.name}”: procura “{states.get(r.trigger.what, r.trigger.what)}”; última olhada {look or 'sem registro'}; "
+                    + (f"avisou há {round(time.time() - fired)} s" if fired else "ainda não avisou desde que o Domus ligou"))
+    return ("Como as rotinas que olham a cena funcionam: a cada intervalo olham uma foto; duas olhadas seguidas com sim fazem avisar, uma vez; só avisam de novo depois que deixar de ser verdade e voltar a ser. "
+            "Não é preciso flagrar o movimento, basta o resultado aparecer na foto. " + "; ".join(told) + ". Se perguntarem por que avisou ou não, use só isto; se não explicar, diga que não sabe. Não suponha motivos. ") if told else ""
+
+
 def routine_note(q):
     """O estado verdadeiro das rotinas, para o modelo da conversa não inventar que criou ou ajustou uma."""
     ctx = context("painel", q.session)
@@ -1164,7 +1190,7 @@ def routine_note(q):
     plan = ctx.get("plan")
     return (f"Rotinas salvas agora: {told or 'nenhuma'}. " + (f"Há um rascunho que ainda NÃO foi salvo; falta a pessoa responder: {plan['text']} " if plan else "")
             + "Outra parte do sistema cria, muda, pausa e apaga rotinas quando a pessoa pede; você não. Nunca diga que criou, ajustou, ativou ou apagou uma, nem que vai avisar ou vigiar. "
-              "Se perguntarem sobre elas, responda por estes dados. Tudo nelas muda só falando, inclusive o intervalo entre olhadas, de 5 segundos a 1 hora. ")
+              "Se perguntarem sobre elas, responda por estes dados. Tudo nelas muda só falando, inclusive o intervalo entre olhadas, de 5 segundos a 1 hora. " + looks_note())
 
 
 async def plan_change(change, *args):
@@ -1373,10 +1399,31 @@ def can_see():
     return cfg.vision == "ollama" or (cfg.allow_cloud and not cfg.strict_local and bool(cfg.gemini))
 
 
-async def check_scene(what, picture):
+states = {}
+
+
+async def visible(what):
+    """O que uma foto pode confirmar no lugar de uma ação: “abre a janela” vira “a janela está aberta”. Uma consulta por frase; vale também para rotina antiga ou escrita à mão."""
+    if what not in states:
+        found = routines.field(await read_as_json(routines.STATE, what, routines.STATE_SCHEMA), "state")
+        if not found:
+            return what  # tenta de novo na próxima olhada
+        if len(states) > 200:
+            states.clear()
+        states[what] = found
+    return states[what]
+
+
+async def check_scene(what, picture, glance=None):
     """Uma pergunta de sim ou não sobre a imagem, ao modelo de visão escolhido. A resposta só pode disparar a rotina que a pessoa criou."""
     if not can_see():
         return None
+
+    def read(text):
+        if glance is not None:
+            glance["seen"] = routines.field(text, "seen")
+        return routines.verdict(text)
+
     image, asked = jpg(picture), "Afirmação: " + what
     try:
         if cfg.vision == "gemini":
@@ -1384,7 +1431,7 @@ async def check_scene(what, picture):
                 "systemInstruction": {"parts": [{"text": routines.LOOK}]}, "contents": [{"role": "user", "parts": [{"text": asked}, {"inline_data": {"mime_type": "image/jpeg", "data": image}}]}],
                 "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": routines.LOOK_SCHEMA},
             }, {"x-goog-api-key": cfg.gemini}, timeout=8)
-            return routines.verdict(" ".join(p.get("text", "") for p in google_parts(d) if not p.get("thought")))
+            return read(" ".join(p.get("text", "") for p in google_parts(d) if not p.get("thought")))
         model = cfg.local_vision or cfg.local
         info = await model_info(model)
         if is_remote(model, info) and (cfg.strict_local or not cfg.allow_cloud):
@@ -1394,7 +1441,7 @@ async def check_scene(what, picture):
             "messages": [{"role": "system", "content": routines.LOOK}, {"role": "user", "content": asked, "images": [image]}],
             **({"think": False} if "thinking" in (info.get("capabilities") or []) else {}),
         }, timeout=20)
-        return routines.verdict(d.get("message", {}).get("content", ""))
+        return read(d.get("message", {}).get("content", ""))
     except HTTPException:
         return None
 
@@ -1405,17 +1452,21 @@ async def look_for(r, scene, camera, picture, boxes, seen, now):
         return
     face = next((f for f in seen if f[0] == r.trigger.who), None) if r.trigger.who else None
     if r.trigger.who and not face:
+        scene.glance = dict(at=now, camera=camera, answer=None, seen="", missing=True)
         return
     if face and len(boxes) > 1:  # com mais gente, manda só o pedaço de quem interessa
         h, w = picture.shape[:2]
         x, y, bw, bh = next((b for b in boxes if b[0] <= face[1] <= b[0] + b[2] and b[1] <= face[2] <= b[1] + b[3]), [face[1] - .15, face[2] - .2, .3, .5])
         picture = picture[max(0, int((y - .05) * h)):int((y + bh + .05) * h) + 1, max(0, int((x - .03) * w)):int((x + bw + .03) * w) + 1]
-    answer = await check_scene(r.trigger.what, picture)
+    what, glance = await visible(r.trigger.what), {}
+    answer = await check_scene(what, picture, glance)
+    scene.glance = dict(at=now, camera=camera, answer=answer, seen=glance.get("seen", ""), missing=False)
     scene.failed = scene.failed + 1 if answer is None else 0
     if scene.failed == max(3, 120 // r.trigger.every):  # cerca de 2 minutos sem conseguir julgar
         await tell("lost", routines.SAY[cfg.language]["unseen"].format(name=r.name), r.id)
     if scene.update(camera, now, answer):
-        await fire(r, camera)
+        scene.fired = now
+        await fire(r.model_copy(update=dict(trigger=r.trigger.model_copy(update=dict(what=what)))), camera)
 
 
 def check_plan(r):
@@ -3380,7 +3431,17 @@ async def watch_stop():
 
 def watch_public(camera):
     state, names = watch.get(camera) or {}, {p.id: p.name for p in book.data.people}
-    return dict(camera=camera, name=camera_name(camera), on=watching_now(camera), people=state.get("people", 0), known=[names[k] for k in state.get("known", []) if k in names])
+    return dict(camera=camera, name=camera_name(camera), on=watching_now(camera), people=state.get("people", 0), known=[names[k] for k in state.get("known", []) if k in names],
+                looks={r.id: scene_public(r) for r in plans.data.routines if r.trigger.event == "sees" and scene_public(r)})
+
+
+def scene_public(r):
+    """A última olhada, para o cartão da rotina."""
+    scene = tracks.get(r.id, (None, None))[1]
+    if not isinstance(scene, routines.Scene) or not scene.glance:
+        return None
+    g = scene.glance
+    return dict(at=g["at"], camera=camera_name(g["camera"]), answer="missing" if g["missing"] else {True: "yes", False: "no", None: "unsure"}[g["answer"]], seen=g["seen"])
 
 
 async def watch_note():

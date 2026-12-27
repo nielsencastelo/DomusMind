@@ -1,5 +1,32 @@
 # Decisões
 
+## 27/12/2026 · A ação é conferida pelo resultado
+
+Origem: uso real. A rotina "a pessoa **tira** os óculos" olhou a cada 5 segundos e nunca avisou. O Domus vê uma foto parada por vez: o modelo descrevia
+"homem sem óculos" e respondia "não", porque não via o movimento. Na conversa, ele ainda inventava motivos.
+
+| Decisão | Por quê |
+|---|---|
+| Antes de olhar, a frase vira o que uma foto pode confirmar: "abre a janela" vira "a janela está aberta" | Só melhorar a pergunta ao modelo de visão não resolveu |
+| A conversão acontece na hora de olhar, uma vez por frase | Conserta também a rotina já salva e a escrita à mão |
+| O leitor de pedidos já grava o estado, e não a ação | A resposta falada mostra o que será procurado |
+| "Alguém abre a geladeira" é ver algo, não "alguém apareceu" | Avisaria por qualquer pessoa que passasse |
+| A conversa e o cartão da rotina mostram a última olhada: hora, câmera, o que viu e a conclusão | Dá para saber por que não avisou; o modelo é proibido de supor |
+| Se só a visão for local, o que ela viu não vai ao Gemini da conversa | Privacidade |
+
+**Medição** com 12 imagens geradas, de pessoas fictícias, e 14 frases, `gemini-3.5-flash-lite`:
+
+| | Deveria avisar | Não deveria |
+|---|---|---|
+| Antes | 20 de 32 | 38 de 38 |
+| Só com a pergunta melhorada | 28 de 32 | 38 de 38 |
+| Com a conversão | 48 de 48 | 57 de 57 |
+
+- Sala vazia não conta como "a pessoa está sem…": eram 9 alarmes falsos em 64, com outra câmera vigiando junto; ficaram 0.
+- Se o resultado já é verdade ao ligar a rotina, ela avisa logo. 🟡 Um gesto que não deixa resultado, como um aceno rápido, ainda pode passar entre duas olhadas.
+
+🟢 `test_an_action_is_checked_by_its_result`; o caso completo, com imagens geradas e o Gemini real, avisou na segunda olhada. 🔴 Falta confirmar com a câmera do usuário.
+
 ## 26/12/2026 · Autônoma, com contexto e lista na conversa
 
 Origem: o usuário pediu para ela criar rotinas sozinha, entender a conversa inteira e mostrar a lista. No histórico, uma rotina
