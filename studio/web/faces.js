@@ -204,6 +204,20 @@ const facePanel = (() => {
       const label = r.person ? " · " + t("Parece ser") + " " + r.person.name : "";
       const said = bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
       if (r.routines) void routinePanel.show().catch(err => notice(err.message)); // a lista aparece junto com a resposta, sem esperar a voz
+      if (r.shots?.length) {
+        window.wallPanel?.looked(r.shots.map(x => x.camera));
+        const line = node("div", "", "shots" + (r.shots.length === 1 ? " one" : ""));
+        line.append(...r.shots.map(x => {
+          const f = node("figure"), img = node("img"), name = node("figcaption", x.name);
+          img.src = "data:image/jpeg;base64," + x.image;
+          img.alt = x.name;
+          name.setAttribute("translate", "no");
+          f.append(img, name);
+          return f;
+        }));
+        said.append(line);
+        el("feed").scrollTop = el("feed").scrollHeight;
+      }
       if (!r.sources) return;
       const line = node("small", t("Fontes:"), "sources");
       for (const page of r.sources) {

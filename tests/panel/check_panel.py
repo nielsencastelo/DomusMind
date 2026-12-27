@@ -56,6 +56,7 @@ speakers.MIN_ENROLL = speakers.MIN_SPEECH = 0.4  # o microfone falso só faz 1 s
 speakers.CLIP = 1  # e o ganho automático do Chrome estoura o tom puro
 net.patch().start()
 s.unknown("9" * 32, "assist")
+s.reachable = lambda host, port: False  # nenhuma câmera RTSP existe aqui
 server = uvicorn.Server(uvicorn.Config(s.app, log_level="error"))
 threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True).start()
 for _ in range(150):
@@ -85,6 +86,8 @@ def gemini(body):
     elif any(p.get("inline_data", {}).get("mime_type") == "audio/wav" for p in parts):
         overs.append("que dizia" in json.dumps(body.get("systemInstruction", {}), ensure_ascii=False))
         part = {"text": dictation.pop() if dictation else "Encerrar conversa." if asked else "O que você vê?"}
+    elif '"look"' in json.dumps(body.get("generationConfig", {})):
+        part = {"text": json.dumps({"look": "here", "cameras": []})}
     else:
         asked.append([p.get("inline_data", {}).get("mime_type") for p in parts])
         part = {"text": "Vejo uma caixa."}
@@ -580,6 +583,20 @@ with sync_playwright() as p:
         else:
             check(page.is_hidden("#firstUse"), "aviso de modelo não aparece quando está instalado")
         page.select_option("#cameraPick", "esc")
+        check(page.is_visible("#wall") and not page.query_selector(".tile"), f"{name}: câmeras da casa só ligam por clique")
+        page.click("#wallGo")
+        wait(page, "document.querySelector('.tile[data-camera=esc] img').naturalWidth > 0 && document.querySelector('.tile[data-camera=principal]').textContent.includes('não responde na rede')")
+        page.evaluate("window.wallBefore = document.querySelector('.tile[data-camera=esc] img').src")
+        wait(page, "document.querySelector('.tile[data-camera=esc] img').src !== wallBefore")
+        page.click(".tile[data-camera=esc]")
+        check(page.evaluate("document.querySelector('.tile[data-camera=esc]').offsetWidth >= document.querySelector('#wallGrid').offsetWidth - 2 && document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"{name}: todas as câmeras ao vivo; clicar amplia")
+        page.locator("#wall").screenshot(path=str(out / f"{name}-cameras.png"))
+        page.click(".tile[data-camera=esc]")
+        page.click("[data-go=routines]")
+        check(not page.query_selector(".tile"), f"{name}: sair da Central para as imagens das câmeras")
+        page.click("[data-go=desk]")
+        page.wait_for_selector(".tile")
+        page.click("#wallGo")
         page.click("#capture")
         page.wait_for_selector("#still:not([hidden])")
         check("simulada" in page.inner_text("#when"), f"{name}: origem simulada visível")
@@ -642,6 +659,15 @@ with sync_playwright() as p:
         check(asked == [[None, "image/jpeg"]] and page.evaluate("!stream && live?.id === 'esc'"), f"{name}: a conversa vê pela câmera de rede escolhida, sem ligar a webcam")
         page.click("#stop")
         page.click("#usb")
+        asked.clear(), spoken.clear()
+        names = [c.name for c in s.cfg.cameras]
+        dictation[:] = ["Encerrar conversa.", "Olha na " + " e no ".join(names)]
+        page.click("#talkGo")
+        wait(page, "document.querySelector('#talkState').textContent.includes('Ouvindo')", 20)
+        wait(page, "document.querySelector('#talkState').textContent.includes('encerrada')", 40)
+        check(any("avaliando as câmeras" in x for x in spoken) and "Vejo uma caixa." in spoken and page.locator("#feed .shots figure").count() >= 2,
+              f"{name}: avisa que vai demorar, olha as câmeras citadas e mostra o que viu {spoken}")
+        page.click("#stop")
         s.cfg = before
         page.evaluate("async () => apply(await api('/settings'))")
         for view in ("desk", "terminals", "assistant", "vision", "routines", "memory", "automation", "diagnostics", "help"):
@@ -700,7 +726,7 @@ with sync_playwright() as p:
             check_local(page, name)
             check_output(page, name)
             check_voices(page, name, dictation)
-        errors = [e for e in errors if "403" not in e]  # o navegador registra a recusa do token errado
+        errors = [e for e in errors if "403" not in e and "502" not in e]  # o navegador registra a recusa do token errado e a câmera de teste que não existe
         check(not errors, f"{name}: sem erro no console {errors[:3]}")
         page.click("#exit")
         page.wait_for_selector("#login:not([hidden])")

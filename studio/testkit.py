@@ -86,6 +86,8 @@ def new_diary(shelf=None, legacy=None):
 s.sense = s.meaning.Engine(home.name)  # sem modelo: a busca usa só palavras
 s.diary = new_diary()
 
+s.reachable = lambda host, port: True  # as câmeras dos testes não existem na rede
+s.STILL = 0  # as imagens dos testes são iguais; test_quiet_scene_waits liga de novo
 REAL_CLIENT = httpx.AsyncClient
 OFFICE, KITCHEN = "1" * 32, "2" * 32
 

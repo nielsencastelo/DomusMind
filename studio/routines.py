@@ -250,13 +250,13 @@ class Scene:
     def due(self, camera, now):
         return now >= self.eye(camera, now)["next"]
 
-    def update(self, camera, now, answer):
-        """answer: True, False ou None, se o modelo ficou em dúvida ou falhou. Devolve se é hora de avisar."""
+    def update(self, camera, now, answer, sure=False):
+        """answer: True, False ou None, se o modelo ficou em dúvida ou falhou. sure: já foi conferido duas vezes. Devolve se é hora de avisar."""
         eye = self.eye(camera, now)
         eye.update(at=now, next=now + self.every)
         if answer is None:
             return False
-        eye["yes"], eye["no"] = (eye["yes"] + 1, 0) if answer else (0, eye["no"] + 1)
+        eye["yes"], eye["no"] = (eye["yes"] + (2 if sure else 1), 0) if answer else (0, eye["no"] + 1)
         if eye["on"]:
             eye["on"] = eye["no"] < 2
             return False
@@ -272,8 +272,9 @@ STATE = (
     "- Ação ou mudança vira como a cena fica logo depois dela: “alguém derruba o vaso” vira “o vaso está caído”; “a pessoa solta a sacola” vira “a pessoa está sem sacola na mão”.\n"
     "- O que já é um estado, ou uma atividade que se reconhece em uma foto, fica como está.\n"
     "- Mantenha o sentido, os detalhes, o idioma e a mesma pessoa: “a pessoa” continua “a pessoa”. Não acrescente nada.\n"
+    "brief: sobre o estado já reescrito: true se ele pode sumir da câmera em poucos segundos, como um bicho, um veículo ou alguém que atravessa a cena; false se costuma durar, como uma roupa, uma postura ou algo aberto, caído ou ligado.\n"
     "Responda só com o JSON.")
-STATE_SCHEMA = {"type": "object", "properties": {"state": {"type": "string"}}, "required": ["state"]}
+STATE_SCHEMA = {"type": "object", "properties": {"state": {"type": "string"}, "brief": {"type": "boolean"}}, "required": ["state", "brief"]}
 
 
 def field(text, name):
@@ -358,14 +359,14 @@ ASK = (
     "name: nome curto para a rotina.\n"
     "trigger: time ou camera. at: hora HH:MM em 24 h. days: 0 segunda a 6 domingo; vazio é todo dia. date: AAAA-MM-DD se for uma vez só, como “hoje”, "
     "“amanhã” ou “daqui a 10 minutos”; vazio se repete. Pedido com hora e sem dizer que repete é uma vez só, na próxima ocorrência.\n"
-    "event: leaves (alguém sair, sumir, ir embora), appears (alguém chegar, entrar, aparecer) ou sees (qualquer outra coisa que se possa ver em uma imagem: objeto, aparência, posição, animal, estado de alguma coisa). leaves e appears são só a presença de gente; se alguém faz algo com um objeto ou consigo, é sees.\n"
+    "event: leaves (alguém sair, sumir, ir embora), appears (alguém chegar, entrar, aparecer) ou sees (qualquer outra coisa que se possa ver em uma imagem: objeto, aparência, posição, animal, estado de alguma coisa). leaves e appears são só a presença de gente: bicho, veículo ou objeto que aparece, passa ou some é sees; se alguém faz algo com um objeto ou consigo, é sees.\n"
     "what: em sees, frase curta e completa, com verbo, que uma única foto parada possa confirmar: nunca a ação ou a mudança, e sim como a cena fica depois dela (“alguém derruba o vaso” vira “o vaso está caído”); descreva só a cena, sem quem pediu o aviso nem quem olha. Se o que se vê é o corpo, a roupa ou o que faz quem fala ou alguém conhecido, essa pessoa vira “a pessoa”, nunca “eu” nem um nome; objeto, bicho ou lugar aparece pelo que é, e um tipo de gente também (“um entregador”, “uma idosa”): trocá-lo por “a pessoa” faria avisar por qualquer um. Vazio nos outros.\n"
     "who: a pessoa com as palavras ditas: um nome, um parentesco ou “eu”; “alguém” se for qualquer pessoa. Em sees, só se what começa com “a pessoa”; pedir “me avisa” não faz de quem fala a pessoa vista.\n"
     "every: em sees, segundos entre duas olhadas, se ela disser; senão 0. wait: em leaves, segundos sem ver antes de avisar, se ela disser; senão 0.\n"
     "start e end: HH:MM, só para câmera que vale em um período: “à noite” é 18:00 a 06:00, “entre dez da noite e seis da manhã” é 22:00 a 06:00. Nunca deixe de fora o período que ela disse.\n"
     "cameras: nomes das câmeras ou cômodos, só se ela disser quais; vazio é todas.\n"
-    "actions: alert (avisar, alertar ou chamar quem falou; em leaves e appears, “me avisa” é sempre alert), say (falar uma frase em voz alta: preencha text) ou device (ligar ou desligar: device é o número do aparelho, on true para ligar). "
-    "text é a frase pronta, dita diretamente à pessoa. Lembrete é say com o texto do lembrete. Só em sees, “me avisa” é say, com text dizendo à pessoa, de forma natural, o que foi visto; use alert só se ela disser alerta, alarme, me chama ou for perigo. Não invente ações que ela não pediu.\n"
+    "actions: alert (avisar, notificar, alertar ou chamar quem falou; em leaves e appears, “me avisa” é sempre alert), say (falar uma frase em voz alta: preencha text) ou device (ligar ou desligar: device é o número do aparelho, on true para ligar). "
+    "text é a frase pronta, dita diretamente à pessoa. Lembrete é say com o texto do lembrete. Só em sees, “me avisa” é say, com text dizendo à pessoa, de forma natural, o que foi visto; use alert se ela disser notifica, notificação, alerta, alarme, me chama ou for perigo. Não invente ações que ela não pediu.\n"
     "Em edit, preencha só o que muda e deixe o resto vazio, com none ou 0; a frase de say também muda se o que ela descreve mudou.\n"
     "Escreva name, what e text em {language}.\n"
     "Aparelhos:\n{devices}\nRotinas salvas:\n{routines}\n{last}{draft}")

@@ -747,6 +747,22 @@ code { display: block; background: #0b0d0c; border: 1px solid var(--stroke); bor
 #watchTag { min-height: 0; border: 0; font-size: 12px; cursor: pointer; }
 #watchTag::before { content: "●"; margin-right: 6px; }
 #routinePanel > section { margin-top: 20px; }
+#wall { margin-top: 16px; }
+#wallGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-top: 14px; }
+#wallGrid[hidden] { display: none; }
+.tile { position: relative; display: block; width: 100%; min-height: 0; padding: 0; aspect-ratio: 16/9; overflow: hidden; background: #070807; text-align: left; }
+.tile.big { grid-column: 1 / -1; }
+.tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tile img[hidden] { display: none; }
+.tile b, .tile .meta { position: absolute; left: 0; padding: 5px 10px; background: #070807c9; font-size: 13px; color: #fff; }
+.tile b { top: 0; border-radius: 0 0 8px 0; }
+.tile .meta { bottom: 0; border-radius: 0 8px 0 0; max-width: 100%; white-space: normal; font-weight: 400; }
+.tile.looked { outline: 2px solid var(--accent, #6adb91); outline-offset: 2px; }
+.shots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.shots figure { margin: 0; width: min(180px, 100%); }
+.shots.one figure { width: min(320px, 100%); }
+.shots img { width: 100%; border-radius: 6px; display: block; }
+.shots figcaption { font-size: 12px; opacity: .75; margin-top: 3px; }
 .eyes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
 .eyes video { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #0b0d0c; border-radius: 8px; display: block; }
 .days { display: flex; flex-wrap: wrap; gap: 8px 14px; }

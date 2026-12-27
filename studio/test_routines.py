@@ -155,6 +155,31 @@ class Routines(unittest.TestCase):
         self.assertEqual(self.alerts(), ["Vi isto agora: a janela está aberta."])
         self.assertEqual(sum("Reescreva" in json.dumps(c[2] or {}, ensure_ascii=False) for c in self.net.calls), 1)  # converte uma vez só
 
+    def test_what_passes_quickly_is_caught_at_once(self):
+        self.states["um gato passa"] = "há um gato na imagem"
+        s.briefs.add("um gato passa")
+        s.states["um gato passa"] = "há um gato na imagem"
+        self.addCleanup(s.briefs.clear)
+        self.plan(event="sees", what="um gato passa", every=60)
+        self.see("webcam", [], tone=100)
+        self.assertEqual(len(self.looks), 1)
+        self.see("webcam", [], tone=100)
+        self.assertEqual(len(self.looks), 1)
+        self.scene = "yes"
+        self.see("webcam", [], tone=160)  # algo se mexeu: não espera o minuto; e confere a mesma imagem com outro modelo
+        self.assertEqual((len(self.looks), self.alerts()), (3, ["Vi isto agora: há um gato na imagem."]))
+
+    def test_quiet_scene_waits(self):
+        self.plan(event="sees", what="a janela está aberta", every=5)
+        with patch.object(s, "STILL", 0.003):
+            for _ in range(11):
+                self.see("webcam", [], after=5)
+            self.assertEqual(len(self.looks), 1)  # nada mudou desde o último não
+            self.see("webcam", [], after=5), self.see("webcam", [], after=5)
+            self.assertEqual(len(self.looks), 2)  # mas confere a cada minuto
+            self.see("webcam", [], after=5, tone=170)
+            self.assertEqual(len(self.looks), 3)
+
     def test_scene_that_cannot_be_checked_is_said(self):
         self.plan(event="sees", what="o fogão está aceso")
         self.scene = "unsure"

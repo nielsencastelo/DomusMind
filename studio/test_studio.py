@@ -59,7 +59,7 @@ class Studio(unittest.TestCase):
 
     def test_camera(self):
         s.cfg = s.Config(username="teste", password="a@b", host="192.168.0.100")
-        with patch.object(s.cv2, "VideoCapture") as cap:
+        with patch.object(s, "reachable", return_value=True), patch.object(s.cv2, "VideoCapture") as cap:
             cap.return_value.read.return_value = (
                 True,
                 s.np.zeros((40, 50, 3), s.np.uint8),
@@ -75,7 +75,7 @@ class Studio(unittest.TestCase):
         """Ao vivo como a webcam: uma conexão só, quadros em ordem, e solta a câmera quando ninguém mais vê."""
         s.cfg = s.Config(username="teste", password="a@b", host="192.168.0.100", camera_name="Hikvision")
         self.addCleanup(s.lives.clear)
-        with patch.object(s.cv2, "VideoCapture") as cap, patch.object(s, "LIVE_GAP", 0.01), patch.object(s, "LIVE_IDLE", 0.3):
+        with patch.object(s, "reachable", return_value=True), patch.object(s.cv2, "VideoCapture") as cap, patch.object(s, "LIVE_GAP", 0.01), patch.object(s, "LIVE_IDLE", 0.3):
             cam, frame = cap.return_value, (True, s.np.zeros((40, 50, 3), s.np.uint8))
             cam.read.return_value = cam.retrieve.return_value = frame
             cam.grab.side_effect = lambda: s.time.sleep(0.005) or True

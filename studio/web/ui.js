@@ -507,8 +507,9 @@ async function ask() {
   const loading = bubble("Domus", t("Consultando…"));
   try {
     const view = facePanel.revision();
-    const r = await api("/ask", {
+    let r = await api("/ask", {
       question: q,
+      patient: true,
       // Com a webcam ligada e marcada para a conversa, ele vê também quando a pergunta é escrita.
       image: mode === "image" ? picture : mode === "text" && el("talkSee").checked ? grab() : "",
       view: mode === "image" ? pictureOf : live?.id || "",
@@ -519,6 +520,11 @@ async function ask() {
       ...(dictated.text === q && heardAs(dictated)),
     });
     dictated = {};
+    if (r.later) {
+      loading.lastChild.textContent = r.answer; // “estou avaliando as câmeras…”
+      if (el("talk").checked) void facePanel.speak(r);
+      r = await api("/ask/" + r.later);
+    }
     if (view !== facePanel.revision()) return;
     facePanel.reply(r);
     el("question").value = "";
@@ -1003,15 +1009,30 @@ async function talkLoop(id) {
         break;
       }
       state("Pensando…");
-      const asking = api("/ask", { question: q, image: el("talkSee").checked ? grab() : "", view: live?.id || "", talk: true, chat: true, now: localNow(), zone: localZone(), place, session, ...heardAs(heard) });
+      const asking = api("/ask", { question: q, patient: true, image: el("talkSee").checked ? grab() : "", view: live?.id || "", talk: true, chat: true, now: localNow(), zone: localZone(), place, session, ...heardAs(heard) });
       asking.catch(() => {}); // o erro aparece no await abaixo
       if (heard.person && !greeted.has(heard.person.name)) {
         greeted.add(heard.person.name);
         await meetPanel.voice(heard.person.name, language);
       }
-      const r = await asking;
+      let r = await asking;
       language = r.language || language;
       if (!on()) return;
+      if (r.later) {
+        const rest = api("/ask/" + r.later);
+        rest.catch(() => {}); // o erro aparece no await abaixo
+        facePanel.reply(r);
+        state("Falando…");
+        next = await sayAndListen(r, on, state);
+        if (!on()) return;
+        if (next) {
+          rest.then(facePanel.reply).catch(() => {}); // a pessoa seguiu adiante: o resultado só aparece escrito
+          continue;
+        }
+        state("Olhando as câmeras…");
+        r = await rest;
+        if (!on()) return;
+      }
       facePanel.reply(r);
       state("Falando…");
       next = await sayAndListen(r, on, state);
@@ -1114,6 +1135,7 @@ const drop = (kind, id) => async () =>
   render(await api("/registry/" + kind + "/" + encodeURIComponent(id), undefined, "DELETE"));
 function render(r) {
   registry = r;
+  window.wallPanel?.draw();
   el("legacy").hidden = !r.legacy;
   el("pending").replaceChildren(
     ...r.pending.map((p) =>
@@ -1302,6 +1324,7 @@ for (const b of document.querySelectorAll("[data-go]"))
     // A conversa por voz continua em qualquer tela, com um aviso fixo para voltar ou encerrar; sem ela, sair da Central desliga a webcam.
     if (b.dataset.go !== "desk" && !(talking && el("talkSee").checked)) reset(), refresh();
     talkBar();
+    window.wallPanel?.draw();
     if (b.dataset.go === "vision") facePanel.enter();
     if (b.dataset.go === "assistant") voicePanel.enter();
     try {

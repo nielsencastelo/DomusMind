@@ -1,6 +1,6 @@
 """DomusMind Studio. Independent admin and read-only voice listeners."""
 
-import csv, io, os, time, json, asyncio, threading, secrets, base64, hashlib, logging, re
+import contextvars, csv, difflib, io, os, socket, time, json, asyncio, threading, secrets, base64, hashlib, logging, re
 from collections import OrderedDict, deque
 from contextlib import closing
 from pathlib import Path
@@ -19,7 +19,7 @@ from fastapi import Query as Query_
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-import bank, chat, faces, house, idiomas, local_voice, meaning, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access
+import bank, chat, eyes, faces, house, idiomas, local_voice, meaning, people, policy, radar, recall, routines, speakers, store, tasks, usage, web_access
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 from models import (
@@ -159,7 +159,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "i18n.js", "faces.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "routines.js", "memory.js", "tick.js", "style.css"] or not (ROOT / "web" / f).is_file():
+    if f not in ["ui.js", "i18n.js", "faces.js", "wall.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "routines.js", "memory.js", "tick.js", "style.css"] or not (ROOT / "web" / f).is_file():
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 
@@ -351,6 +351,14 @@ def synthetic():
 rtsp_lock = threading.Lock()
 
 
+def reachable(host, port):
+    try:
+        socket.create_connection((host, port), 2).close()
+        return True
+    except OSError:
+        return False
+
+
 def camera(c):
     """Um quadro da câmera."""
     with closing(views(c)) as found:
@@ -372,6 +380,8 @@ def views(c, gap=0.0):
         c.port,
         c.path or f"/Streaming/Channels/{c.channel}0{c.stream}",
     )
+    if not reachable(c.host, c.port):  # sem isto, uma câmera desligada prende a abertura das outras por vários segundos
+        fail("A câmera não responde na rede. Confira se ela está ligada e na mesma rede deste computador.", 502)
     # Câmeras como a Yoosee só mandam vídeo por UDP; as outras vão melhor por TCP.
     for transport in ("udp", "tcp") if c.path.startswith("/onvif") else ("tcp",):
         with rtsp_lock:  # a opção é do processo inteiro e só é lida ao abrir
@@ -665,7 +675,7 @@ NOTHING = {
 }
 
 
-async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now="", shown=False, plans_told=False, refusal=""):
+async def generate(c, question, image=None, device="panel", cloud=True, talk=False, person="", how="pelo rosto", language="", scene="", brief=True, now="", shown=False, plans_told=False, refusal="", views=()):
     provider = c.vision if image else c.text
     if provider == "gemini":
         if c.strict_local:
@@ -718,10 +728,8 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
             if not c.gemini:
                 fail("Salve a chave Gemini.")
             parts = [{"text": question if talk else prompt}]
-            if image:
-                parts.append(
-                    {"inline_data": {"mime_type": "image/jpeg", "data": image}}
-                )
+            for name, shot in views or ([("", image)] if image else []):
+                parts += ([{"text": f"Câmera {name}:"}] if name else []) + [{"inline_data": {"mime_type": "image/jpeg", "data": shot}}]
             body = {"contents": [{"parts": parts}]}
             if talk:
                 past = [{"role": role, "parts": [{"text": text}]} for turn in turns for role, text in zip(("user", "model"), turn)]
@@ -757,7 +765,7 @@ async def generate(c, question, image=None, device="panel", cloud=True, talk=Fal
                 fail(f"O modelo {model} é apenas textual. Escolha um com visão.")
             msg = {"role": "user", "content": question if talk else prompt}
             if image:
-                msg["images"] = [image]
+                msg["images"] = [shot for _, shot in views] or [image]
             body = {
                 "model": model,
                 "stream": False,
@@ -820,6 +828,7 @@ class Question(BaseModel):
     chat: bool = Field(default=False, description="Conversa do painel, por texto ou voz, com contexto e pedidos sobre aparelhos")
     zone: str = Field(default="America/Sao_Paulo", max_length=60, pattern=r"^[A-Za-z0-9_+/-]+$")
     place: str = Field(default="", max_length=60, pattern=r"^[\w .,()-]*$", description="Microfone que captou melhor esta fala")
+    patient: bool = Field(default=False, description="Aceita um aviso antes, se a resposta demorar")
     view: str = Field(default="", pattern=r"^[a-z0-9_-]{0,48}$", description="Câmera de rede de onde veio a imagem; vazio é a webcam")
     now: str = Field(default="", max_length=80, pattern=r"^[\w ,.:/()+-]*$", description="Data e hora de quem pergunta")
     heard: Literal["", "ok", "unknown", "short"] = Field(default="", description="Como /listen ouviu esta pergunta")
@@ -1402,19 +1411,24 @@ def can_see():
 states = {}
 
 
+briefs = set()  # do que passa depressa pela câmera: um gato, um carro, alguém de moto
+
+
 async def visible(what):
     """O que uma foto pode confirmar no lugar de uma ação: “abre a janela” vira “a janela está aberta”. Uma consulta por frase; vale também para rotina antiga ou escrita à mão."""
     if what not in states:
-        found = routines.field(await read_as_json(routines.STATE, what, routines.STATE_SCHEMA), "state")
+        text = await read_as_json(routines.STATE, what, routines.STATE_SCHEMA)
+        found = routines.field(text, "state")
         if not found:
             return what  # tenta de novo na próxima olhada
         if len(states) > 200:
             states.clear()
         states[what] = found
+        (briefs.add if routines.field(text, "brief") == "True" else briefs.discard)(what)
     return states[what]
 
 
-async def check_scene(what, picture, glance=None):
+async def check_scene(what, picture, glance=None, model=""):
     """Uma pergunta de sim ou não sobre a imagem, ao modelo de visão escolhido. A resposta só pode disparar a rotina que a pessoa criou."""
     if not can_see():
         return None
@@ -1427,7 +1441,7 @@ async def check_scene(what, picture, glance=None):
     image, asked = jpg(picture), "Afirmação: " + what
     try:
         if cfg.vision == "gemini":
-            d = await request(GOOGLE + "/" + HEAR + ":generateContent", {
+            d = await request(GOOGLE + "/" + (model or HEAR) + ":generateContent", {
                 "systemInstruction": {"parts": [{"text": routines.LOOK}]}, "contents": [{"role": "user", "parts": [{"text": asked}, {"inline_data": {"mime_type": "image/jpeg", "data": image}}]}],
                 "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": routines.LOOK_SCHEMA},
             }, {"x-goog-api-key": cfg.gemini}, timeout=8)
@@ -1446,9 +1460,27 @@ async def check_scene(what, picture, glance=None):
         return None
 
 
+STILL, MOVED, REST = 0.003, 0.01, 60  # parte da imagem que muda: abaixo da primeira está parada, acima da segunda algo se mexeu; e segundos que uma cena parada espera
+
+
+def outline(picture):
+    """A imagem bem pequena e sem ruído, para saber se algo mudou sem perguntar ao modelo."""
+    return cv2.GaussianBlur(cv2.cvtColor(cv2.resize(picture, (96, 72), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY), (3, 3), 0).astype(np.int16)
+
+
+def changed(a, b):
+    return 1.0 if a is None or b is None else float((np.abs(a - b) > 14).mean())
+
+
 async def look_for(r, scene, camera, picture, boxes, seen, now):
-    """Confere a cena de uma rotina, se for a hora e se a pessoa dela estiver na imagem."""
-    if not scene.due(camera, now):
+    """Confere a cena de uma rotina, se for a hora e se a pessoa dela estiver na imagem. O que passa depressa é conferido assim que algo se mexe."""
+    brief, eye, small = r.trigger.what in briefs, scene.eye(camera, now), outline(picture)
+    since = changed(eye.get("ref"), small)
+    hurry = brief and since > MOVED and now - eye.get("looked", 0) >= 3
+    if not scene.due(camera, now) and not hurry:
+        return
+    if since < STILL and eye.get("answer") is False and not eye["on"] and now - eye["looked"] < REST:  # nada mudou desde o último “não”
+        eye["at"] = now
         return
     face = next((f for f in seen if f[0] == r.trigger.who), None) if r.trigger.who else None
     if r.trigger.who and not face:
@@ -1460,11 +1492,15 @@ async def look_for(r, scene, camera, picture, boxes, seen, now):
         picture = picture[max(0, int((y - .05) * h)):int((y + bh + .05) * h) + 1, max(0, int((x - .03) * w)):int((x + bw + .03) * w) + 1]
     what, glance = await visible(r.trigger.what), {}
     answer = await check_scene(what, picture, glance)
+    sure = bool(answer) and r.trigger.what in briefs and cfg.vision == "gemini"
+    if sure and not eye["on"]:  # daqui a pouco já terá passado: outro modelo confere esta mesma imagem
+        answer = await check_scene(what, picture, glance, cfg.cloud)
+    eye.update(ref=small, looked=now, answer=answer)
     scene.glance = dict(at=now, camera=camera, answer=answer, seen=glance.get("seen", ""), missing=False)
     scene.failed = scene.failed + 1 if answer is None else 0
     if scene.failed == max(3, 120 // r.trigger.every):  # cerca de 2 minutos sem conseguir julgar
         await tell("lost", routines.SAY[cfg.language]["unseen"].format(name=r.name), r.id)
-    if scene.update(camera, now, answer):
+    if scene.update(camera, now, answer, sure):
         scene.fired = now
         await fire(r.model_copy(update=dict(trigger=r.trigger.model_copy(update=dict(what=what)))), camera)
 
@@ -1632,29 +1668,93 @@ async def name_allowed(c, book):
     return True
 
 
+slow = contextvars.ContextVar("slow", default=None)  # como avisar o painel de que esta resposta vai demorar
+
+
+def warn_slow(text):
+    if (waiting := slow.get()) and not waiting["ready"].is_set():
+        waiting["say"] = text
+        waiting["ready"].set()
+
+
+async def where_to_look(q):
+    """Câmeras que respondem a esta pergunta, sem contar a que o painel já mandou. Devolve (ids, se é para procurar em todas)."""
+    names = {c: n for c, n in cameras_known(rooms=True).items() if c != routines.WEBCAM and (c in {x.id for x in all_cameras(cfg)} or watching_now(c))}
+    if not names or not (q.chat or q.talk) or not (cfg.vision == "ollama" or cfg.allow_cloud):
+        return [], False
+    ctx, plain, now = context("painel", q.session), policy.norm(q.question), time.monotonic()
+    if found := eyes.cited(q.question, names):
+        ctx["eyes"] = (found, now)
+        return found, False
+    if re.search(r"\b(?:camera ip|outra camera|ip camera|other camera|otra camara|camara ip)\b", plain) and len(names) == 1:
+        return list(names), False
+    last, at = ctx.get("eyes", ([], -1e9))
+    last = [c for c in last if c in names] if now - at < 120 else []
+    if not last and not eyes.LOOK.search(plain) or eyes.HERE.search(plain):
+        return [], False
+    look, found = eyes.parse(await read_as_json(eyes.instructions(names, last), chat.request_text(q.question, ctx.get("said", [])), eyes.SCHEMA), names)
+    if look == "all":
+        found = list(names)
+    if found:
+        ctx["eyes"] = (found if look == "some" else [], now)
+    return found, look == "all"
+
+
+async def view_of(camera, q):
+    """Imagem de agora desta câmera, ou "" se ela não respondeu."""
+    if q.image and q.view == camera:
+        return q.image
+    state = watch.get(camera) or {}
+    if state.get("image") and time.time() - state["at"] < 4:
+        return state["image"]
+    if camera not in {c.id for c in all_cameras(cfg)}:
+        return ""
+    try:
+        return (await capture(find_camera(camera)))[0]
+    except HTTPException:
+        return ""
+
+
 async def panel_reply(q, language):
     """Resposta da conversa: texto, imagem, rosto, voz e, se permitido, internet."""
-    image, person, scene, sent = None, None, await watch_note() + chat.near(q.place), q.image
-    camera, view = cited_view(q.question) if (q.chat or q.talk) and (cfg.vision == "ollama" or cfg.allow_cloud) else (None, None)
+    image, person, scene, sent, shots, views, away = None, None, await watch_note() + chat.near(q.place), q.image, [], [], False
+    cameras, everywhere = await where_to_look(q)
     here = q.view if q.image and q.view in cameras_known() else ""
-    if here and camera in (None, here):  # o painel já mostra esta câmera ao vivo
-        camera, scene = None, scene + f"A imagem é de agora, da câmera {camera_name(here)}; quem fala pode não estar nela. "
-    if camera:  # citou outra câmera: olha por ela, não pela que está aberta no painel
-        if not view and camera in {c.id for c in all_cameras(cfg)}:
-            try:
-                view, _ = await capture(find_camera(camera))
-            except HTTPException:
-                view = ""
-        if not view:  # sem isto, ele descreveria a webcam como se fosse a outra câmera
-            sent, scene = "", scene + f"A câmera {camera_name(camera)} está cadastrada, mas não respondeu agora: diga isso e sugira conferir se ela está ligada e na rede. "
+    if here and cameras in ([], [here]):  # o painel já mostra esta câmera ao vivo
+        cameras, away, scene = [], True, scene + f"A imagem é de agora, da câmera {camera_name(here)}; quem fala pode não estar nela. "
+    if cameras:  # olha por elas, não pela que está aberta no painel
+        away = True
+        if len(cameras) > 1:
+            warn_slow(eyes.SAY[language]["all"])
         else:
-            sent, scene = view, scene + f"A imagem é da câmera {camera_name(camera)}; quem fala pode não estar nela. "
+            asyncio.get_running_loop().call_later(2, contextvars.copy_context().run, warn_slow, eyes.SAY[language]["one"].format(name=camera_name(cameras[0])))
+        got = await asyncio.gather(*(view_of(c, q) for c in cameras))
+        blind = [camera_name(c) for c, v in zip(cameras, got) if not v]
+        shots = [dict(camera=c, name=camera_name(c), image=v) for c, v in zip(cameras, got) if v]
+        if blind:
+            scene += f"Sem resposta agora: {', '.join('câmera ' + n for n in blind)}. Está cadastrada, mas não respondeu agora: diga isso em poucas palavras e sugira conferir se está ligada e na rede. "
+        sent = shots[0]["image"] if shots else ""  # sem isto, ele descreveria a webcam como se fosse a outra câmera
+        if everywhere and q.image and not q.view:
+            shots.insert(0, dict(camera=routines.WEBCAM, name=camera_name(routines.WEBCAM), image=q.image))
+            sent = q.image
+        if len(shots) > 1:
+            views = [(x["name"], x["image"]) for x in shots]
+            scene += ("Você acabou de olhar estas câmeras, como quem cuida de um painel de segurança: " + ", ".join(n for n, _ in views) + ". As imagens são de agora e vêm com o nome da câmera antes. "
+                      "Procure com calma em todas o que a pessoa quer. Diga em qual câmera está e em que ponto. Se não estiver em nenhuma, diga que não achou e em quais olhou. Não descreva as que não interessam. ")
+        elif shots:
+            scene += f"A imagem é da câmera {shots[0]['name']}; quem fala pode não estar nela. "
+    if len(shots) > 1:
+        image, named = sent, await name_allowed(cfg, book)
+        for x in shots:
+            known = [f["person"]["name"] for f in await who_speaks(photo(x["image"])) if f["person"]]
+            scene += f"Na câmera {x['name']} o computador reconheceu, com possível erro: {', '.join(known)}. " if known and named else ""
+        sent = ""
     if sent:
         picture = photo(sent)
         image = jpg(picture)
         seen = await who_speaks(picture)
-        person = seen[0]["person"] if len(seen) == 1 else None
-        if len(seen) > 1 and await name_allowed(cfg, book):
+        person = seen[0]["person"] if len(seen) == 1 and not away else None  # em outra câmera, quem aparece não é quem fala
+        if (len(seen) > 1 or away) and await name_allowed(cfg, book):
             scene += scene_note(seen, picture.shape[1])
     source, how, voice_of = book, "pelo rosto", by_voice(q)
     shown = bool(person) and not voice_of
@@ -1670,9 +1770,11 @@ async def panel_reply(q, language):
         note = routine_note(q)
         scene += note if not note or await name_allowed(cfg, book) else without_names([[note]], "")[0][0]
     result = await generate(cfg, q.question, image, language=language, talk=q.talk or q.chat, person=person["name"] if named else "", how=how, shown=shown,
-                            scene=scene, brief=q.talk, now=q.now, plans_told=bool(context("painel", q.session).get("talking") and plans.data.routines))
+                            scene=scene, brief=q.talk, now=q.now, views=views, plans_told=bool(context("painel", q.session).get("talking") and plans.data.routines))
     if person:
         result["person"] = person
+    if shots:
+        result["shots"] = [x for x in shots if x["camera"] != routines.WEBCAM]
     return result
 
 
@@ -1683,8 +1785,42 @@ def audit(session, question, reply, channel="painel", **more):
               provider=str(reply.get("provider") or "")[:40], **more)
 
 
+later = OrderedDict()  # respostas que ainda estão sendo preparadas
+
+
 @app.post("/ask", dependencies=[Depends(admin)])
 async def ask(q: Question):
+    """Com `patient`, uma resposta demorada volta antes com um aviso e `later`; o painel busca o resto em /ask/{later}."""
+    if not q.patient:
+        return await answer_now(q)
+    waiting = dict(ready=asyncio.Event(), say="")
+    slow.set(waiting)
+    began, task, bell = time.monotonic(), asyncio.create_task(answer_now(q)), asyncio.create_task(waiting["ready"].wait())
+    try:
+        await asyncio.wait({task, bell}, return_when=asyncio.FIRST_COMPLETED)
+    except asyncio.CancelledError:
+        task.cancel()
+        raise
+    finally:
+        bell.cancel()
+    if task.done():
+        return task.result()
+    key = secrets.token_hex(8)
+    later[key] = task
+    task.add_done_callback(lambda t: t.cancelled() or t.exception())  # se ninguém buscar, não vira erro solto
+    while len(later) > 8:
+        later.popitem(last=False)
+    return dict(answer=waiting["say"], model="câmeras", provider="casa", seconds=round(time.monotonic() - began, 2), later=key, language=context("painel", q.session).get("language") or cfg.language)
+
+
+@app.get("/ask/{key}", dependencies=[Depends(admin)])
+async def ask_later(key: Annotated[str, FlowPath(pattern=r"^[a-f0-9]{16}$")]):
+    if not (task := later.pop(key, None)):
+        fail("Esta resposta já foi entregue ou expirou.", 404)
+    return await task
+
+
+async def answer_now(q):
     start = time.monotonic()
     more = lambda: dict(image=bool(q.image), seconds=round(time.monotonic() - start, 2), hidden=bool(q.chat and context("painel", q.session).get("private")))
     try:
@@ -3243,6 +3379,8 @@ def pace(camera, now):
     if any(p.here and now - p.last > 1 for _, p in tracks.values()):
         return 1.5
     state = watch_state(camera)
+    if any(r.trigger.what in briefs for r in plans.watching(camera)):
+        return 1.5
     return 2 if state["people"] else 4 if state["empty"] and now - state["empty"] > 60 else 2.5
 
 
@@ -3467,19 +3605,6 @@ def eyes_note():
         "Você tem acesso a todas elas. Quando a pessoa cita uma pelo nome, a imagem dela já vem junto com a pergunta. Nome de câmera parecido com um destes deve ser ele, mal ouvido: "
         "responda como se fosse. Se perguntarem quais câmeras você tem, diga os nomes. Não mande usar o aplicativo do fabricante para ver a imagem. " if others else
         "Outra câmera precisa ser cadastrada na tela Visão. "))
-
-
-def cited_view(question):
-    """Imagem recente da câmera que a pergunta cita: “o que tem na cozinha?”."""
-    asked = policy.words(question)
-    known = {c: n for c, n in cameras_known(rooms=True).items() if c != routines.WEBCAM}
-    found = [c for c, n in known.items() if policy.words(n) & asked - {"camera", "webcam"}]
-    if not found and re.search(r"\b(?:camera ip|outra camera|ip camera|other camera|otra camara|camara ip)\b", policy.norm(question)) and len(known) == 1:
-        found = list(known)
-    if len(found) != 1:
-        return None, None
-    state = watch.get(found[0]) or {}
-    return found[0], state["image"] if state.get("image") and time.time() - state["at"] < 10 else ""
 
 
 PAST = dict(dependencies=[Depends(admin)], tags=["memória"])

@@ -1,12 +1,13 @@
 """Conversa do painel: contexto, pedidos entendidos pelo modelo e as travas do servidor. Rede simulada."""
 
+import asyncio
 import json
 import unittest
 from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
-from testkit import Net, config, reset, s
+from testkit import REAL_CLIENT, Net, config, reset, s
 
 import chat
 from models import Entity
@@ -161,6 +162,59 @@ class Chat(unittest.TestCase):
         # Visto em uso real: com ruído, o modelo devolvia a lista de nomes como se fosse a fala.
         self.assertEqual(self.hears("Domus, Luz do escritório, Canal2, Hikvision")["text"], "")
         self.assertEqual(self.hears("Luz do escritório")["text"], "Luz do escritório")
+
+    def look(self, question, look=None, cameras=(), **k):
+        """Pergunta em que o leitor de câmeras responde `look`. Devolve a resposta e o pedido que levou as imagens."""
+        usual = self.net.gemini
+        self.net.gemini = lambda body: httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(dict(look=look, cameras=list(cameras)))}]}}]}) if '"look"' in json.dumps(body.get("generationConfig", {})) else usual(body)
+        self.net.calls.clear()
+        d = self.ui.post("/ask", json={**dict(question=question, talk=True, chat=True), **k}).json()
+        self.net.gemini = usual
+        read = [c[2] for c in self.net.calls if '"look"' in json.dumps(c[2] or {})]
+        sent = [json.dumps(c[2], ensure_ascii=False) for c in self.net.calls if c[2] and "responseSchema" not in c[2].get("generationConfig", {})]
+        return d, sent[-1], read
+
+    def test_knows_where_to_look(self):
+        self.set([LUZ], cameras=[dict(id="quintal", name="Quintal", kind="synthetic"), dict(id="sala", name="Sala Interna", kind="synthetic")])
+        web = s.synthetic()
+        for q, camera in (("O que tem no quintal?", "Quintal"), ("Olha pra quinta aí", "Quintal"), ("olhe pra a sala", "Sala Interna")):
+            d, sent, read = self.look(q, image=web)
+            self.assertEqual(([x["name"] for x in d["shots"]], read), ([camera], []), q)  # citou: nem precisa ler
+            self.assertIn(f"A imagem é da câmera {camera}", sent)
+            self.assertEqual(sent.count("inline_data"), 1)
+        s.contexts.clear()
+        for q in ("Por que o céu é azul?", "O que eu tenho na minha mão?", "Me lembra o que é quinta-feira santa"):  # nem lê
+            d, sent, read = self.look(q, "all", image=web)
+            self.assertEqual((d.get("shots"), read), (None, []), q)
+        d, sent, _ = self.look("Cadê o gato?", "all", image=web)
+        self.assertEqual([x["name"] for x in d["shots"]], ["Quintal", "Sala Interna"])
+        self.assertEqual(sent.count("inline_data"), 3)  # a webcam também entra na procura
+        self.assertIn("Câmera Quintal:", sent)
+        self.assertNotIn("shots", self.look("O que você está vendo?", "here", image=web)[0])
+        self.look("O que tem no quintal?")
+        d, _, read = self.look("e agora, continua lá?", "some", [1])  # segue na última câmera
+        self.assertIn("Última câmera olhada, há pouco: 1", json.dumps(read, ensure_ascii=False))
+        self.assertEqual([x["name"] for x in d["shots"]], ["Quintal"])
+        with patch.object(s, "camera", side_effect=lambda c: s.fail("x", 502) if c.id == "quintal" else web):
+            d, sent, _ = self.look("Cadê o gato?", "all")
+        self.assertEqual([x["name"] for x in d["shots"]], ["Sala Interna"])
+        self.assertIn("Sem resposta agora: câmera Quintal", sent)
+
+    def test_says_when_the_search_will_take_time(self):
+        self.set([LUZ], cameras=[dict(id="quintal", name="Quintal", kind="synthetic"), dict(id="sala", name="Sala", kind="synthetic")])
+
+        async def talk(question):
+            async with REAL_CLIENT(transport=self.app, base_url="http://x", headers=H) as ui:
+                first = (await ui.post("/ask", json=dict(question=question, talk=True, chat=True, patient=True))).json()
+                if "later" not in first:
+                    return first, None, None
+                rest = (await ui.get("/ask/" + first["later"])).json()
+                return first, rest, (await ui.get("/ask/" + first["later"])).status_code
+
+        self.app = httpx.ASGITransport(app=s.app)
+        first, rest, again = asyncio.run(talk("Olha no quintal e na sala se tem alguém"))
+        self.assertEqual((first["answer"], rest["answer"], len(rest["shots"]), again), ("Estou avaliando as câmeras. Isso pode levar alguns segundos.", "Resposta.", 2, 404))
+        self.assertEqual(asyncio.run(talk("Por que o céu é azul?"))[0]["answer"], "Resposta.")
 
     def test_transcriber_and_its_fallback(self):
         """O modelo próprio de transcrição ouve; por cima da voz do Domus, ou se ele falhar, ouve o que segue instruções."""
