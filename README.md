@@ -191,7 +191,8 @@ These are [recorded Studio bridge measurements](docs/voice-1.1/VALIDACAO.md#medi
 
 | Tested | What the tests covered |
 | --- | --- |
-| **Studio** | Docker image, synthetic scenes, upgrades and rollback. One physical USB webcam was tried with four local models. |
+| **Studio** | Docker image, synthetic scenes, upgrades and rollback. |
+| **Cameras** | Studio was tested with a USB webcam, a Hikvision camera and a Yoosee camera. The webcam was tested with four local models. |
 | **Voice** | Home Assistant Core without audio. The relay was exercised with a simulated Alexa and a real local model. |
 | **Face recognition** | Real models on a public dataset and a simulated enrollment flow in the browser. |
 | **Speaker recognition** | Real model on public Portuguese speech and a simulated enrollment flow in the browser. |
