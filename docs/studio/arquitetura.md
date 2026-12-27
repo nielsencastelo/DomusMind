@@ -5,27 +5,27 @@
 | `studio/server.py` | Entry point. Two FastAPI apps running in the same process: `app` (dashboard) and `voice` (bridge) |
 | `studio/models.py` | Configuration, cameras, terminals, and entities, with validation |
 | `studio/store.py` | Encrypted `settings.bin`, atomic writing, and migration from version 1.0 |
-| `studio/policy.py` | Route selection, camera, and target selection via rules; no network, no model |
-| `studio/idiomas.py` | Commands and device responses in English and Spanish |
+| `studio/policy.py` | Chooses the route, camera, and target by rules; no network and no model |
+| `studio/idiomas.py` | Commands and responses about devices in English and Spanish |
 | `studio/web/i18n.js` | Dashboard texts in three languages |
-| `studio/tasks.py` | v2 in-memory tasks: repetition, limits, expiration, and cancellation |
-| `studio/recall.py`, `bank.py`, `meaning.py` | [Memory](../lembrar/README.md): rules, PostgreSQL, and sense search |
+| `studio/tasks.py` | v2 tasks in RAM: repetition, limits, expiration, and cancellation |
+| `studio/recall.py`, `bank.py`, `meaning.py` | [Memory](../lembrar/README.md): rules, PostgreSQL, and search by meaning |
 | `studio/web/` | Dashboard without build step |
 | `studio/testkit.py` | Simulated network, camera, and Ollama for testing |
 | `custom_components/domusmind/` | Conversation agent for Home Assistant; v2 client |
-| `studio/integrations/` | Lambda, skill model, and YAML alternative; uses v1 |
+| `studio/integrations/` | Lambda, skill model, and alternative YAML; they use v1 |
 
 ## Request in v2
 
 1. `adapter` verifies the token and identifies the caller.
-2. `find_terminal` checks the origin against the enrollment record.
+2. `find_terminal` checks the origin against the registration.
 3. `tasks.Jobs` detects repetition or creates the task.
-4. `policy.decide` selects among: asking, consulting camera, reading state, acting, or refusing.
-5. Only then does `respond` capture input, invoke the model, or communicate with Home Assistant.
+4. `policy.decide` chooses among asking, using a camera, reading state, acting, or refusing.
+5. Only then does `respond` capture an image, call the model, or talk to Home Assistant.
 
-`POST /relay` on the bridge receives the agent's state from Alexa. `GET /alexa/setup` on the dashboard combines steps for the Help screen.
+`POST /relay`, on the bridge, receives the state of the Alexa agent. `GET /alexa/setup`, on the dashboard, gathers the steps for the Help screen.
 
-All HTTP outputs pass through `server.py:request`, which applies strict local mode.
+All outbound HTTP goes through `server.py:request`, which applies strict local mode.
 
 ## Configuration
 
@@ -38,9 +38,9 @@ For testing. In PowerShell, at the root: `.\RODAR-WSL.ps1`. To stop: `.\RODAR-WS
 | Component | Role |
 |---|---|
 | `scripts/studio_wsl.sh` | Starts Studio in WSL using keys from `studio/.env` |
-| `scripts/ponte_wsl.py` | Connects WSL to Ollama, which only listens on `127.0.0.1` from Windows. Runs only on the WSL internal network |
+| `scripts/ponte_wsl.py` | Gives WSL access to Ollama, which only listens on Windows' `127.0.0.1`. Opens only on the WSL internal network |
 
 - Memory uses the Docker container `db` on port 5433, the same in both modes. Without Docker, Studio starts without memory.
-- Other data resides in `~/.local/share/domusmind` in WSL, separate from Docker data. Configurations and enrollments do not transfer between environments.
+- The other data resides in `~/.local/share/domusmind` in WSL, separate from the Docker data. Settings and enrollments do not carry over from one to the other.
 - Logs are stored in `%LOCALAPPDATA%\DomusMind`. The Docker and WSL Studio instances use the same port—run only one at a time.
-- Use `http://127.0.0.1:8787`. With `localhost`, Windows attempts IPv6 first and each access may take up to 2 seconds.
+- Use `http://127.0.0.1:8787`. With `localhost`, Windows tries IPv6 first and each access may take 2 seconds.

@@ -37,6 +37,7 @@ const meetPanel = (() => {
     if (!media && !listening) ready();
     $("Auto").checked = localStorage.getItem("domus_meet") === "yes";
     $("Box").hidden = false;
+    el("desk").classList.toggle("known", usable(faces) || usable(voices)); // já cadastrado: a conversa vem primeiro
   }
   // Até cinco olhadas em quatro segundos. Devolve os rostos da última, ou da primeira com alguém conhecido.
   async function look(video, on) {

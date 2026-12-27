@@ -65,7 +65,7 @@ const facePanel = (() => {
       : !available ? "Modelos indisponíveis. Rode python faces.py no Studio."
       : full ? "Limite de pessoas atingido." : "");
     $("List").replaceChildren();
-    if (!people.length && !broken) $("List").append(node("p", "Nenhuma pessoa cadastrada."));
+    if (!people.length && !broken) $("List").append(node("p", "Nenhuma pessoa cadastrada.", "empty"));
     for (const p of people) {
       const row = node("article"), name = node("bdi", p.name), actions = node("div", "", "buttons");
       name.setAttribute("translate", "no");
@@ -74,12 +74,14 @@ const facePanel = (() => {
         node("span", " " + new Date(p.consent_at * 1000).toLocaleString(LANG)));
       if (p.outdated) row.append(node("p", "Cadastro desatualizado. Refaça as fotos."));
       if (enabled && available && !broken) actions.append(
-        button("Renomear", () => {
-          const value = prompt(t("Nome da pessoa"), p.name)?.trim();
+        button("Renomear", async () => {
+          const value = await promptBox("Nome da pessoa", p.name, {title: "Renomear"});
           if (value && value !== p.name) return change(path, {name: value});
         }),
         button("Refazer fotos", () => begin(p), "Substituir as fotos ao salvar?"));
       actions.append(button("Apagar pessoa", () => change(path, undefined, "DELETE"), "Apagar este cadastro definitivamente?"));
+      const [shown, more] = splitActions([...actions.children], p.name);
+      actions.replaceChildren(...shown, ...(more ? [more] : []));
       row.append(actions);
       $("List").append(row);
     }
@@ -139,8 +141,8 @@ const facePanel = (() => {
     const enabled = $("On").checked, cloud_name = enabled && $("Cloud").checked;
     return change("/faces/settings", {enabled, cloud_name});
   };
-  $("Wipe").onclick = () => {
-    if (confirm(t("Apagar todos os cadastros e desligar o reconhecimento?"))) change("/faces", undefined, "DELETE");
+  $("Wipe").onclick = async () => {
+    if (await confirmBox("Apagar todos os cadastros e desligar o reconhecimento?", {title: "Apagar todos os rostos", yes: "Apagar", danger: true})) change("/faces", undefined, "DELETE");
   };
   $("Add").onclick = () => begin();
   $("Cancel").onclick = () => {
@@ -203,7 +205,7 @@ const facePanel = (() => {
     reply(r) {
       const label = r.person ? " · " + t("Parece ser") + " " + r.person.name : "";
       const said = bubble(r.provider + " · " + r.model + " · " + r.seconds + " s" + label, r.answer);
-      if (r.routines) void routinePanel.show().catch(err => notice(err.message)); // a lista aparece junto com a resposta, sem esperar a voz
+      if (r.routines) void routinePanel.show().catch(err => notice(err)); // a lista aparece junto com a resposta, sem esperar a voz
       if (r.shots?.length) {
         window.wallPanel?.looked(r.shots.map(x => x.camera));
         const line = node("div", "", "shots" + (r.shots.length === 1 ? " one" : ""));
@@ -233,7 +235,7 @@ const facePanel = (() => {
       return browserVoice(r.answer, true, r.language);
     },
     open(r) {
-      if (r.action === "watch") return routinePanel.sync(true).catch(err => notice(err.message));
+      if (r.action === "watch") return routinePanel.sync(true).catch(err => notice(err));
       if (r.action === "open_routines") return go("routines");
       if (r.action === "open_voices") {
         go("assistant");

@@ -1,6 +1,6 @@
 # Faces: enrollment and identification
 
-With consent, Domus enrolls faces and identifies people in the Studio camera feed. All processing occurs on this computer.
+Domus enrolls the faces of people who consent and recognizes them in images from the Studio dashboard. Everything runs on this computer.
 
 Authority: tests > code > documentation.
 
@@ -17,6 +17,8 @@ Authority: tests > code > documentation.
 | `studio/test_faces.py` | Tests with simulated engine, run via `tests/run_wsl.sh` |
 | `tests/bench/bench_faces.py`, `faces_real.py` | Performance measurement with real models and the LFW dataset |
 
+**Status on December 25, 2026:** server and screen ready. 🔴 The Docker build and the test with people at the webcam are still pending.
+
 **Models:** Docker downloads the models when building the image. Outside Docker, run `python faces.py` in `studio/`: downloads 39 MB to `studio/.modelos` (or `DM_FACES`) and verifies the SHA-256 checksum.
 
-**Data:** `faces.bin`, stored in the same volume as `settings.bin` and using the same `STORAGE_KEY`. Stores names, signatures, and timestamps; never actual photos. To revert, restore a previous version: version 1.1.0 ignores this file. Delete face data before, if you don't want to retain them.
+**Data:** `faces.bin`, stored in the same volume as `settings.bin` and using the same `STORAGE_KEY`. Stores names, signatures, and dates; never photos. To revert, go back to the previous version: 1.1.0 ignores this file. Delete the faces first if you don't want to keep them.

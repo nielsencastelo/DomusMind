@@ -32,7 +32,7 @@ try:
         ctx = browser.new_context(viewport=dict(width=1280, height=900), locale="pt-BR", timezone_id="America/Fortaleza")
         page, errors = ctx.new_page(), []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("dialog", lambda d: d.accept())
+        page.on("dialog", lambda d: d.dismiss())
         page.goto(origin + "/#token=" + admin)
         page.click("[data-go=automation]")
         house = page.locator("#house")
@@ -77,6 +77,7 @@ try:
 
         page.click("[data-go=automation]")
         house.get_by_role("button", name="Desconectar").click()
+        page.click("#askYes")
         with ctx.expect_page() as popup:
             house.get_by_role("button", name="Entrar no Home Assistant").click()
         login = popup.value

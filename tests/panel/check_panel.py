@@ -67,7 +67,7 @@ for _ in range(150):
 else:
     raise RuntimeError("Studio de teste não iniciou")
 failed = []
-PARTS = sys.argv[3:] or ["telas", "rotinas", "pessoas"]
+PARTS = sys.argv[3:] or ["telas", "janelas", "rotinas", "pessoas"]
 
 # Microfone falso: 1 s de som em "sílabas" e silêncio, em laço. Um tom contínuo seria apagado pelo redutor de ruído. A voz devolvida pelo Gemini falso é um som curto.
 folder = tempfile.TemporaryDirectory()
@@ -110,6 +110,30 @@ def wait(page, js, seconds=10):
     raise TimeoutError(js + " | " + page.inner_text("#voiceStatus") + " | " + page.inner_text("#talkState") + " | " + page.inner_text("#toast"))
 
 
+def go(page, view):
+    """No celular, o menu é uma gaveta: abre antes de escolher a tela."""
+    if page.is_visible("#menuGo"):
+        page.click("#menuGo")
+        page.wait_for_timeout(250)
+    page.click(f"[data-go={view}]")
+
+
+def sure(page, text=None):
+    """Confirma na janela do painel. Com texto, preenche o campo dela."""
+    page.wait_for_selector("dialog.ask[open]")
+    if text:
+        page.fill("#askText", text)
+    page.click("#askYes")
+
+
+def more(page, where, label, confirm=True):
+    """Ação guardada no menu "⋯" de um cartão."""
+    page.click(f"{where} [data-icon=more]")
+    page.click(f"{where} .menu button:has-text('{label}')")
+    if confirm:
+        sure(page)
+
+
 # Trechos visíveis que têm tradução ou letras só do português e não foram traduzidos.
 LEFTOVER = """() => [...document.querySelectorAll('.screen:not([hidden]) *, header *, #toast')].flatMap((e) => [...e.childNodes])
   .filter((n) => n.nodeType === 3 && n.nodeValue.trim() && !n.parentElement.closest('#feed, #lang, [name=language], .say td:first-child, dt'))
@@ -136,7 +160,7 @@ def check_faces(page, name):
               f"{name}: cadastro libera câmera e formulário")
 
     engine.queue = [[]] + [[face(vec(ANA))] for _ in range(25)]
-    page.click("[data-go=desk]")
+    go(page, "desk")
     page.uncheck("#talk")
     page.fill("#question", "cadastre meu rosto")
     page.click("#send")
@@ -149,7 +173,7 @@ def check_faces(page, name):
     wait(page, "faceStatus.textContent.includes('Não encontrei')")
     check(page.is_disabled("#faceSave") and page.inner_text("#faceCount").startswith("0"), f"{name}: recusa explica e não conta")
     save()
-    page.click("[data-go=desk]")
+    go(page, "desk")
     page.click("#usb")
     page.click("#capture")
     wait(page, "document.querySelector('#video').videoWidth > 0")
@@ -159,10 +183,12 @@ def check_faces(page, name):
     page.click("#send")
     wait(page, "feed.textContent.includes('Parece ser Ana')")
     check(page.evaluate("!JSON.stringify(localStorage).includes('Ana')"), f"{name}: reconhecimento sem nome persistido no navegador")
-    page.click("[data-go=vision]")
+    go(page, "vision")
     page.click("#faceList button:has-text('Renomear')")
+    sure(page, "Aninha")
     wait(page, "faceList.textContent.includes('Aninha')")
     page.click("#faceList button:has-text('Refazer')")
+    sure(page)
     start()
     save()
     page.click("#faceAdd")
@@ -171,25 +197,26 @@ def check_faces(page, name):
     check(page.evaluate("ftrack.readyState === 'ended'"), f"{name}: cancelar libera câmera")
     page.click("#faceAdd")
     start()
-    page.click("[data-go=desk]")
+    go(page, "desk")
     check(page.evaluate("ftrack.readyState === 'ended' && !faceList.textContent"), f"{name}: navegar libera câmera e lista")
-    page.click("[data-go=vision]")
+    go(page, "vision")
     page.uncheck("#faceOn")
     wait(page, "faceOn.disabled === false && !faceOn.checked && faceAdd.disabled")
-    page.click("#faceList button:has-text('Apagar')")
+    more(page, "#faceList", "Apagar")
     wait(page, "faceList.textContent.includes('Nenhuma')")
     page.check("#faceOn")
     page.click("#faceAdd")
     start()
     save()
     page.click("#faceWipe")
+    sure(page)
     wait(page, "!faceOn.checked && faceList.textContent.includes('Nenhuma')")
     check(not s.book.enabled, f"{name}: apagar todos desliga o recurso")
 
 
 def check_meet(page, name, dictation):
     engine.queue = []
-    page.click("[data-go=desk]")
+    go(page, "desk")
     wait(page, "!meetBox.hidden && meetNow.disabled")
     check(not page.is_checked("#meetAuto"), f"{name}: cumprimento automático desligado de fábrica")
     page.click("#meetSteps button:has-text('Cadastrar meu rosto')")
@@ -241,13 +268,13 @@ def check_meet(page, name, dictation):
     check(True, f"{name}: sem rosto conhecido, reconhece e cumprimenta pela voz")
     engine.queue = [[] for _ in range(9)]
     page.click("#meetNow")
-    page.click("[data-go=help]")
+    go(page, "help")
     page.wait_for_timeout(500)
     check(page.evaluate("mic === null && meetNow.textContent === 'Me reconheça agora'"), f"{name}: sair da Central interrompe o reconhecimento")
     # Conversa falada: cumprimenta pelo rosto ao abrir e, quando outra pessoa fala, pela voz.
     before = s.cfg
     s.cfg = k.config(**{**before.model_dump(), "speech": "gemini", "gemini": "g" * 30, "text": "gemini", "vision": "gemini", "allow_cloud": True, "strict_local": False})
-    page.click("[data-go=desk]")
+    go(page, "desk")
     page.evaluate("async () => apply(await api('/settings'))")
     engine.queue = [[face(vec(ANA))] for _ in range(60)]
     dictation.append("Qual é a capital da França?")
@@ -290,24 +317,25 @@ def check_meet(page, name, dictation):
 
 def check_local(page, name):
     before = {f: getattr(s.cfg, f) for f in s.CHOICES}
-    page.click("[data-go=assistant]")
+    go(page, "assistant")
     wait(page, "modeReady.children.length > 3")
     check(page.is_visible("#modeReady code"), f"{name}: modo local mostra o que falta instalar")
     page.click("#modeLocal")
     wait(page, "modeStatus.textContent.includes('Nada sai deste computador')")
     page.screenshot(path=str(out / f"{name}-local.png"), full_page=True)
-    page.click("[data-go=desk]")
+    go(page, "desk")
     check(page.is_visible("#modeTag") and s.local_mode(), f"{name}: Central avisa que está no modo local")
     page.click("#mic")
     wait(page, "toast.textContent.includes('Falta instalar a voz local')")
-    page.click("[data-go=assistant]")
+    go(page, "assistant")
     page.click("#modeCloud")
     wait(page, "modeStatus.textContent.includes('Suas escolhas voltaram')")
     check({f: getattr(s.cfg, f) for f in s.CHOICES} == before, f"{name}: sair do modo local devolve as escolhas")
 
 
 def check_output(page, name):
-    page.click("[data-go=desk]")
+    go(page, "desk")
+    page.evaluate("soundBox.open = true")
     page.click("#outputTest")
     wait(page, "!outputs.hidden && outputs.options.length > 1")
     choice = page.evaluate("outputs.options[1].value")
@@ -330,7 +358,7 @@ def check_talk_over(page, name):
     page.click("#talkGo")
     wait(page, "document.querySelector('#talkState').textContent.includes('Ouvindo')", 20)
     speech_seconds[0] = 30
-    page.click("[data-go=routines]")
+    go(page, "routines")
     check(page.evaluate("!!talking && mic.active && !!stream && !el('talkBar').hidden"), f"{name}: a conversa continua em outra tela, com o aviso à vista")
     page.screenshot(path=str(out / f"{name}-conversa-em-outra-tela.png"))
     wait(page, "feed.textContent.includes('Conte uma piada.') && !talkBarHush.hidden", 40)
@@ -342,7 +370,7 @@ def check_talk_over(page, name):
     wait(page, "!talking && el('talkBar').hidden && !stream && !mic", 40)
     check(True, f"{name}: encerrar por voz em outra tela desliga microfone e webcam")
     speech_seconds[0] = 30
-    page.click("[data-go=desk]")
+    go(page, "desk")
     dictation[:] = ["Encerrar conversa."] * 3
     page.click("#talkGo")
     wait(page, "!talkHush.hidden", 20)
@@ -365,7 +393,7 @@ def check_routine_talk(page, name):
     page.screenshot(path=str(out / f"{name}-rotinas-conversa.png"), full_page=True)
     page.click("#feed .routines .card:has-text('Lixo') button:has-text('Pausar')")
     wait(page, "document.querySelector('#feed .routines').innerText.toLowerCase().includes('pausada')")
-    page.click("#feed .routines .card:has-text('Lixo') button:has-text('Apagar rotina')")
+    more(page, "#feed .routines .card:has-text('Lixo')", "Apagar rotina")
     wait(page, "document.querySelectorAll('#feed .routines .card').length === 1")
     check([r.name for r in s.plans.data.routines] == ["Regar <b>plantas</b>"], f"{name}: apaga pela lista da conversa")
     page.click("#feed .routines button:has-text('Editar')")
@@ -377,12 +405,12 @@ def check_routine_talk(page, name):
     wait(page, "el('routinePanel').innerText.includes('murcha')")
     check(s.plans.data.routines[0].trigger.every == 40, f"{name}: intervalo entre olhadas mudado na tela")
     s.plans.drop(s.plans.data.routines[0].id)
-    page.click("[data-go=desk]")
+    go(page, "desk")
 
 
 def check_routines(page, name):
     """Criar, editar, vigiar com duas webcams, alarme e os microfones da casa."""
-    page.click("[data-go=routines]")
+    go(page, "routines")
     page.click("#routinePanel button:has-text('Nova rotina')")
     page.fill("#routinePanel form input[required]", "Olho no pai")
     check(page.is_hidden("#routinePanel form label:has-text('Como chamar')"), f"{name}: sem rosto escolhido, a rotina não promete saber quem é")
@@ -420,10 +448,11 @@ def check_routines(page, name):
     wait(page, "said.some((x) => x[0].includes('Teste'))")
     page.wait_for_timeout(3500)
     check(page.evaluate("said.filter((x) => x[0].includes('Teste')).length === 1 && !document.querySelector('#alarm')") and s.plans.data.alerts[-1].seen, f"{name}: câmera parada é dita uma vez, sem alarme")
-    page.click("#routinePanel .cards button:has-text('Apagar rotina')")
+    more(page, "#routinePanel .cards", "Apagar rotina")
     wait(page, "el('routinePanel').innerText.includes('Nenhuma rotina ainda')")
-    page.click("[data-go=desk]")
+    go(page, "desk")
     check_routine_talk(page, name)
+    page.evaluate("soundBox.open = true")
     page.click("#earsOpen")
     wait(page, "el('ears').querySelectorAll('input[type=checkbox]').length >= 2")
     for n, room in enumerate(("Sala", "Escritório")):
@@ -440,12 +469,13 @@ def check_routines(page, name):
     }""")
     check(heard["extra"] >= 1 and heard["size"] and heard["where"] in ("Sala", "Escritório") and heard["off"], f"{name}: vários microfones ouvem, um é escolhido e todos desligam {heard}")
     page.evaluate("localStorage.removeItem('domus_ears'); place = ''; said.length = 0")
+    page.evaluate("soundBox.open = true")
     page.click("#earsOpen")
 
 
 def check_memory(page, name):
     """Memória: criar, editar, apagar, retenção e conversas, com texto da pessoa mostrado sem virar HTML."""
-    page.click("[data-go=memory]")
+    go(page, "memory")
     page.click("#memoryPanel button:has-text('Nova memória')")
     page.fill("#memoryPanel form input", "Gosta da <b>luz</b> fraca")
     page.click("#memoryPanel form button:has-text('Salvar memória')")
@@ -457,7 +487,7 @@ def check_memory(page, name):
     check(len(s.diary.data.facts) == 1, f"{name}: memória criada e editada na tela")
     for i in range(3):
         s.diary.see("webcam", 1, ["Ana"], time.time() - 200 + i * 20)
-    page.click("[data-go=memory]")
+    go(page, "memory")
     wait(page, "memoryPanel.innerText.includes('1 pessoa')")
     page.click("#learn")
     for _ in range(50):
@@ -477,8 +507,10 @@ def check_memory(page, name):
     check("Pronto, liguei a luz." in Path(sheet.value.path()).read_text(encoding="utf-8-sig"), f"{name}: histórico procurado na tela e baixado em planilha")
     page.screenshot(path=str(out / f"{name}-historico.png"), full_page=True)
     page.click("#memoryPanel button:has-text('Apagar todas as memórias')")
+    sure(page)
     wait(page, "memoryPanel.innerText.includes('Nenhuma memória ainda')")
     page.click("#memoryPanel button:has-text('Apagar acontecimentos')")
+    sure(page)
     wait(page, "memoryPanel.innerText.includes('Nada registrado')")
     page.click("#learn")
     for _ in range(50):
@@ -496,7 +528,7 @@ def check_voices(page, name, talk):
 
     outside = lambda: [c[0] for c in net.calls if c[0] not in ("localhost", "127.0.0.1")]
     before = len(outside())
-    page.click("[data-go=desk]")
+    go(page, "desk")
     page.fill("#question", "cadastre minha voz")
     page.click("#send")
     wait(page, "document.activeElement.id === 'voiceTitle' && !voiceSettings.hidden")
@@ -521,7 +553,7 @@ def check_voices(page, name, talk):
     page.click("#voiceRecord")
     wait(page, "voiceStatus.textContent.includes('Ouvindo')")
     page.evaluate("window.vtrack = mic.getAudioTracks()[0]")
-    page.click("[data-go=desk]")
+    go(page, "desk")
     check(page.evaluate("vtrack.readyState === 'ended' && !voiceList.textContent && voiceForm.hidden"), f"{name}: sair da tela desliga o microfone e descarta")
     before = s.cfg
     s.cfg = k.config(**{**before.model_dump(), "speech": "gemini", "gemini": "g" * 30, "text": "gemini", "vision": "gemini", "allow_cloud": True, "strict_local": False})
@@ -534,11 +566,12 @@ def check_voices(page, name, talk):
     check(page.evaluate("!JSON.stringify(localStorage).includes('Ana')"), f"{name}: voz reconhecida, sem nome guardado no navegador")
     s.cfg = before
     page.evaluate("async () => apply(await api('/settings'))")
-    page.click("[data-go=assistant]")
+    go(page, "assistant")
     wait(page, "voiceList.textContent.includes('Ana')")
     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check(wide <= 0, f"{name}: tela de vozes sem rolagem lateral ({wide}px)")
     page.click("#voiceWipe")
+    sure(page)
     wait(page, "!voiceOn.checked && voiceList.textContent.includes('Nenhuma')")
     check(not s.voices.enabled, f"{name}: apagar todas desliga o recurso de voz")
 
@@ -547,7 +580,7 @@ def check_first_use(page, name):
     """Sistema novo: só a etapa que falta aparece, e as outras telas esperam."""
     before = s.cfg
     draw = "async () => { render(await api('/registry')); await firstUse(); }"
-    page.click("[data-go=desk]")
+    go(page, "desk")
     s.SETUP_FILE.unlink(missing_ok=True)
     s.cfg = s.Config()
     page.evaluate(draw)
@@ -575,6 +608,70 @@ def check_first_use(page, name):
     page.evaluate("async () => { apply(await api('/settings')); render(await api('/registry')); await firstUse(); }")
 
 
+def check_windows(page, name):
+    """Janelas do painel: cancelar não apaga, editar mantém a senha, chave sai por botão, e tudo cabe na tela."""
+    ids = lambda: [c.id for c in s.cfg.cameras]
+    before = s.cfg
+    go(page, "vision")
+    page.click("#cameraNew")
+    page.select_option("#cameraForm [name=brand]", "yoosee")
+    for field, value in dict(host="192.168.0.88", name="Varanda", room="Fora", password="segredo").items():
+        page.fill(f"#cameraForm [name={field}]", value)
+    page.screenshot(path=str(out / f"{name}-janela-camera.png"))
+    box = page.locator("#cameraBox").bounding_box()
+    check(box["x"] >= 0 and box["y"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"] and box["y"] + box["height"] <= page.viewport_size["height"], f"{name}: janela inteira na tela")
+    page.click("#cameraSave")
+    wait(page, "!cameraBox.open && cameras.textContent.includes('Varanda')")
+    card = "#cameras .card:has-text('Varanda')"
+    page.click(f"{card} button:has-text('Editar')")
+    check(page.input_value("#cameraForm [name=brand]") == "yoosee" and not page.input_value("#cameraForm [name=password]"), f"{name}: editar câmera traz a marca e não mostra a senha")
+    page.fill("#cameraForm [name=room]", "Jardim")
+    page.click("#cameraSave")
+    wait(page, "!cameraBox.open && cameras.textContent.includes('Jardim')")
+    saved = next(c for c in s.cfg.cameras if c.name == "Varanda")
+    check((saved.room, saved.password, saved.path) == ("Jardim", "segredo", "/onvif2") and ids().count(saved.id) == 1, f"{name}: editar mantém a senha e não duplica")
+    more(page, card, "Excluir", confirm=False)
+    page.wait_for_selector("dialog.ask[open]")
+    page.screenshot(path=str(out / f"{name}-janela-excluir.png"))
+    check(page.evaluate("document.activeElement.textContent") == "Cancelar" and "Varanda" in page.inner_text("dialog.ask"), f"{name}: apagar diz o quê, e o foco começa em Cancelar")
+    page.keyboard.press("Enter")
+    wait(page, "!document.querySelector('dialog.ask')")
+    check(saved.id in ids(), f"{name}: Enter distraído não apaga")
+    more(page, card, "Excluir", confirm=False)
+    page.keyboard.press("Escape")
+    wait(page, "!document.querySelector('dialog.ask')")
+    check(saved.id in ids(), f"{name}: Esc não apaga")
+    page.click(f"{card} [data-icon=more]")
+    page.screenshot(path=str(out / f"{name}-menu-acoes.png"))
+    page.keyboard.press("Escape")
+    check(page.evaluate("!document.querySelector('.menu:popover-open')"), f"{name}: Esc fecha o menu de ações")
+    more(page, card, "Excluir")
+    wait(page, "!cameras.textContent.includes('Varanda')")
+    check(saved.id not in ids(), f"{name}: confirmar apaga a câmera")
+    s.cfg = k.config(**{**before.model_dump(), "gemini": "g" * 30})
+    page.evaluate("async () => apply(await api('/settings'))")
+    go(page, "assistant")
+    page.click("label:has([name=gemini]) .forget")
+    sure(page)
+    wait(page, "document.querySelector('label:has([name=gemini]) .forget').hidden")
+    check(not s.cfg.gemini and s.cfg.password == before.password, f"{name}: a chave sai pelo botão, sem mexer no resto")
+    page.fill("[name=persona]", "Fale pouco.")
+    check(page.is_visible(".unsaved"), f"{name}: avisa que há alterações não salvas")
+    page.screenshot(path=str(out / f"{name}-nao-salvo.png"))
+    page.evaluate("async () => { try { await api('/cameras', {}); } catch (err) { notice(err); } }")
+    check(page.evaluate("toast.classList.contains('bad') && toast.matches(':popover-open')"), f"{name}: erro aparece como erro")
+    page.click("#toastClose")
+    check(page.is_hidden("#toast"), f"{name}: o aviso pode ser fechado")
+    if name == "celular":
+        page.click("#menuGo")
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(out / f"{name}-menu.png"))
+        page.keyboard.press("Escape")
+        check(page.evaluate("menuGo.getAttribute('aria-expanded') === 'false'"), f"{name}: Esc fecha o menu")
+    s.cfg = before
+    page.evaluate("async () => { apply(await api('/settings')); render(await api('/registry')); }")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", args=["--use-fake-device-for-media-stream=device-count=2", "--use-fake-ui-for-media-stream", "--mute-audio",
                                                        f"--use-file-for-fake-audio-capture={mic}"])
@@ -591,7 +688,7 @@ with sync_playwright() as p:
         page, errors = ctx.new_page(), []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-        page.on("dialog", lambda d: d.accept("Aninha") if d.type == "prompt" else d.accept())
+        page.on("dialog", lambda d: (errors.append("janela do navegador: " + d.message), d.dismiss()))
         net.missing = ("gemma3:4b",) if name == "desktop" else ()
         if name == "desktop":  # como o INICIAR abre
             page.goto(f"http://127.0.0.1:{PORT}/#token={s.ADMIN}")
@@ -612,6 +709,12 @@ with sync_playwright() as p:
         wait(page, "document.querySelector('#startSteps').children.length === 4")
         check(page.evaluate("document.querySelector('nav').scrollWidth <= document.querySelector('nav').clientWidth"),
               f"{name}: menu sem rolagem lateral")
+        if "janelas" in PARTS:
+            check_windows(page, name)
+        if PARTS == ["janelas"]:
+            check(not (errors := [e for e in errors if "403" not in e and "422" not in e]), f"{name}: sem erro no console {errors[:3]}")
+            ctx.close()
+            continue
         if name == "desktop":
             page.wait_for_selector("#firstUse:not([hidden])")
             check(page.locator("#firstModel option").all_inner_texts() == ["qwen3.5:4b"], "primeiro uso oferece só modelo com visão")
@@ -638,9 +741,9 @@ with sync_playwright() as p:
         check(page.evaluate("document.querySelector('.tile[data-camera=esc]').offsetWidth >= document.querySelector('#wallGrid').offsetWidth - 2 && document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"{name}: todas as câmeras ao vivo; clicar amplia")
         page.locator("#wall").screenshot(path=str(out / f"{name}-cameras.png"))
         page.click(".tile[data-camera=esc]")
-        page.click("[data-go=routines]")
+        go(page, "routines")
         check(not page.query_selector(".tile"), f"{name}: sair da Central para as imagens das câmeras")
-        page.click("[data-go=desk]")
+        go(page, "desk")
         page.wait_for_selector(".tile")
         page.click("#wallGo")
         page.click("#capture")
@@ -650,9 +753,9 @@ with sync_playwright() as p:
         page.evaluate("window.before = still.src")
         wait(page, "still.src !== before")
         page.screenshot(path=str(out / f"{name}-simulada.png"), full_page=True)
-        page.click("[data-go=routines]")
+        go(page, "routines")
         check(page.evaluate("live === null && still.hidden"), f"{name}: sair da Central solta a câmera de rede")
-        page.click("[data-go=desk]")
+        go(page, "desk")
         page.click("#capture")
         page.wait_for_selector("#still:not([hidden])")
         page.click("#capture")
@@ -676,7 +779,7 @@ with sync_playwright() as p:
         wait(page, "document.querySelector('#talkState').textContent.includes('escolha a voz do Gemini')")
         check(page.inner_text("#talkGo") == "Conversar por voz", f"{name}: conversa explica o que falta configurar")
         before = s.cfg
-        page.click("[data-go=assistant]")
+        go(page, "assistant")
         page.fill("[name=gemini]", "k")
         for field in ("text", "vision", "speech"):
             page.select_option(f"[name={field}]", "gemini")
@@ -684,11 +787,12 @@ with sync_playwright() as p:
         page.uncheck("[name=strict_local]")
         page.locator("[data-view=assistant] .save button").click()
         wait(page, "document.querySelector('#toast').innerText.includes('salva')")
-        page.click("[data-go=desk]")
+        go(page, "desk")
         net.gemini = gemini
         spoken.clear(), asked.clear()
         page.click("#talkGo")
         wait(page, "document.querySelector('#talkState').textContent.includes('Ouvindo')")
+        page.evaluate("soundBox.open = true")
         check(page.is_visible("#mics"), f"{name}: escolha de microfone visível")
         page.evaluate("window.voz = mic.getAudioTracks()[0]")
         wait(page, "document.querySelector('#feed').innerText.includes('Vejo uma caixa.') && document.querySelector('#feed').innerText.includes('O que você vê?')", 40)
@@ -720,7 +824,7 @@ with sync_playwright() as p:
         s.cfg = before
         page.evaluate("async () => apply(await api('/settings'))")
         for view in ("desk", "terminals", "assistant", "vision", "routines", "memory", "automation", "diagnostics", "help"):
-            page.click(f"[data-go={view}]")
+            go(page, f"{view}")
             if view == "vision":
                 page.click("#compareLocal")
                 wait(page, "document.querySelector('#compareResult').innerText.includes('caixa')")
@@ -734,13 +838,13 @@ with sync_playwright() as p:
             page.screenshot(path=str(out / f"{name}-{view}.png"), full_page=True)
         check_first_use(page, name)
         if name == "desktop":
-            page.click("[data-go=terminals]")
+            go(page, "terminals")
             page.click("#pending button")
             page.fill("#terminalForm [name=name]", "Quarto")
             page.click("#terminalSave")
             wait(page, "document.querySelector('#terminals').innerText.includes('Quarto')")
             check(any(t.origin == "9" * 32 for t in s.cfg.terminals), "cadastro a partir do aparelho pendente")
-            page.click("[data-go=assistant]")
+            go(page, "assistant")
             page.check("[name=strict_local]")
             page.locator("[data-view=assistant] .save button").click()
             wait(page, "document.querySelector('#toast').innerText.includes('salva')")
@@ -755,10 +859,15 @@ with sync_playwright() as p:
             check(s.cfg.language == language, f"{name}: {language} vale também para a resposta")
             left = []
             for view in ("desk", "terminals", "assistant", "vision", "routines", "memory", "automation", "diagnostics", "help"):
-                page.click(f"[data-go={view}]")
+                go(page, f"{view}")
                 if view == "diagnostics":
                     page.click("#diagRun")
                     page.wait_for_timeout(300)
+                if language != "pt-BR" and view in ("vision", "terminals"):
+                    for opener in ("#cameraNew", "#cameras .card button") if view == "vision" else ("#terminalNew",):
+                        page.locator(opener).first.click()
+                        left += page.evaluate(LEFTOVER)
+                        page.keyboard.press("Escape")
                 page.wait_for_timeout(150)
                 if language != "pt-BR":
                     left += page.evaluate(LEFTOVER)
@@ -776,8 +885,11 @@ with sync_playwright() as p:
             check_local(page, name)
             check_output(page, name)
             check_voices(page, name, dictation)
-        errors = [e for e in errors if "403" not in e and "502" not in e]  # o navegador registra a recusa do token errado e a câmera de teste que não existe
+        errors = [e for e in errors if not any(code in e for code in ("403", "422", "502"))]  # o navegador registra a recusa do token errado e a câmera de teste que não existe
         check(not errors, f"{name}: sem erro no console {errors[:3]}")
+        if page.is_visible("#menuGo"):
+            page.click("#menuGo")
+            page.wait_for_timeout(250)
         page.click("#exit")
         page.wait_for_selector("#login:not([hidden])")
         page.reload()

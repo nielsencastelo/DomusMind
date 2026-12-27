@@ -8,11 +8,11 @@
 | ✨ **Gemini Flash** | More accurate conversation and vision, with Google search | Google | — |
 | 👂 **Whisper small** | Converts your speech into text | your computer | ✅ |
 | 🗣️ **Kokoro** | Speaks in Portuguese, English, and Spanish, with a female voice | your computer | ✅ |
-| ✍️ **Gemini Transcribe 1** | Converts your speech into text, recognizing household names | Google | — |
+| ✍️ **Gemini Transcribe 1** | Converts your speech into text, knowing the names used in your home | Google | — |
 | 🎙️ **Gemini TTS, voice Kore** | The most natural voice | Google | — |
-| 🙂 **YuNet + SFace** | Greets people by name if they consented to facial recognition | your computer | ✅ |
-| 🚶 **YOLOX-S** | Detects people in the camera, to trigger [routines](../rotinas/README.md) | your computer | ✅ |
-| 🔊 **CAM++** | Detects who is speaking | your computer | ✅ |
+| 🙂 **YuNet + SFace** | Greets by name anyone who authorized their face | your computer | ✅ |
+| 🚶 **YOLOX-S** | Sees whether there are people on camera, for the [routines](../rotinas/README.md) | your computer | ✅ |
+| 🔊 **CAM++** | Recognizes who is speaking | your computer | ✅ |
 | 🧭 **MiniLM multilingual** | Finds in the [memory](../lembrar/README.md) what has the same meaning, even with different words | your computer | ✅ |
 
 ## Everything on This Computer
@@ -25,17 +25,17 @@ Choose **Assistant → Where Domus thinks → Everything on this computer, no in
 | How you run | Command |
 |---|---|
 | WSL | `powershell -ExecutionPolicy Bypass -File .\RODAR-WSL.ps1 -Local` |
-| Docker on Windows | `.\INICIAR.bat -Local` |
-| Linux | `bash iniciar.sh --local` |
+| Docker on Windows | `.\INICIAR.bat -Local` 🟡 not run yet |
+| Linux | `bash iniciar.sh --local` 🟡 not run yet |
 
-- Your choices and the Gemini key return when you exit local mode.
-- Without this installation, local mode functions only via text, camera, face, and devices.
-- Internet search is disabled. Devices like Sonoff may require internet independently.
-- Local mode disables outbound network requests from **Studio**. It does not disable network access for other programs such as Ollama, Home Assistant, or the browser.
+- Your choices and the Gemini key come back when you leave local mode.
+- Without this installation, local mode works with text, camera, faces, and devices.
+- Internet search is disabled. Sonoff and other brands may need the internet on their own.
+- Local mode blocks outbound requests from **Studio**. It does not cut off network access for other programs such as Ollama, Home Assistant, or the browser.
 
 ## What Changes in Practice
 
-Measured on 26/12/2026: 12 cores and RTX A2000 12 GB **busy training another model**, so local model response times are worse than normal. The benchmark used synthetic speech.
+Measured on 26/12/2026: 12 cores and an RTX A2000 12 GB **busy with another training job**, so local model times are worse than normal. The benchmark used synthetic speech.
 
 | | Gemini | Everything Local |
 |---|---|---|
@@ -43,10 +43,10 @@ Measured on 26/12/2026: 12 cores and RTX A2000 12 GB **busy training another mod
 | Text response | ~1 to 2 seconds | 1.4 to 4.5 seconds, with model already loaded |
 | Listening to a phrase | not measured separately | ~2.6 seconds, on the processor |
 | Starting to speak | not measured separately | 0.4 to 1.2 seconds |
-| Describing the scene | correctly identified side and object in test | in two rounds, missed side once and object twice |
+| Describing the scene | got the side and the object right in the test | in two rounds, got the side wrong in one and the object wrong in both |
 | Without internet | does not work | works |
 
-Note: Run `tests/bench/chat_real.py`. The greatest gain from Gemini is in **vision**; the difference in **controlling the house** was negligible in this test.
+To repeat: `tests/bench/chat_real.py`. Gemini's greatest gain is in **seeing**; there was no difference in **controlling the house** in this test.
 
 ## Licenses
 
@@ -57,6 +57,6 @@ Note: Run `tests/bench/chat_real.py`. The greatest gain from Gemini is in **visi
 | YuNet, SFace, CAM++ | MIT, Apache-2.0, Apache-2.0 | [Faces](../rostos/decisoes.md), [Voices](../vozes/decisoes.md) |
 | MiniLM-L12 multilingual | Apache-2.0 | ONNX conversion from `Xenova` |
 | YOLOX-S | Apache-2.0 | [Routines](../rotinas/decisoes.md) |
-| Qwen, Gemma, and others from Ollama | each has its own | Check on the model's official page |
+| Qwen, Gemma, and others from Ollama | each has its own | Check on the model's page |
 
-The downloaded files have a SHA-256 hash fixed in `studio/local_voice.py`, `faces.py`, `speakers.py`, `people.py`, and `meaning.py`.
+The downloaded files have their SHA-256 pinned in `studio/local_voice.py`, `faces.py`, `speakers.py`, `people.py`, and `meaning.py`.

@@ -74,7 +74,7 @@ translate(document.querySelector("[data-go=memory]"));
         await change("/facts", { id: editing, text: text.value, person: who.value });
         notice("Memória salva.");
       } catch (err) {
-        notice(err.message);
+        notice(err);
       } finally {
         save.disabled = false;
       }
@@ -91,13 +91,14 @@ translate(document.querySelector("[data-go=memory]"));
       const row = node("div", "", "line"), words = node("div"), acts = node("div", "", "buttons");
       words.append(said("p", f.text), f.person ? said("small", f.person) : node("small", "da casa"));
       if (f.learned) words.append(" · ", node("small", "aprendida na conversa"));
-      acts.append(button("Editar", () => edit(f)), button("Apagar memória", () => change("/facts/" + f.id, undefined, "DELETE"), "Apagar esta memória?"));
+      const [shown, more] = splitActions([button("Editar", () => edit(f)), button("Apagar memória", () => change("/facts/" + f.id, undefined, "DELETE"), "Apagar esta memória?")], f.text);
+      acts.append(...shown, more);
       row.append(words, acts);
       list.append(row);
     }
     facts.replaceChildren(
       head, ...(data.broken ? [node("p", "As memórias não abrem com esta STORAGE_KEY. Restaure a chave.", "warn")] : data.ready ? [] : [node("p", "O banco da memória está fora do ar. Ele volta sozinho quando o Docker estiver ligado.", "warn")]), form,
-      data.facts.length ? list : node("p", "Nenhuma memória ainda."),
+      data.facts.length ? list : node("p", "Nenhuma memória ainda.", "empty"),
       node("p", "Para apresentar alguém, mostre a pessoa à câmera e diga “essa é a Lara, minha filha”.", "meta"),
       node("p", "As pessoais só entram na conversa quando o Domus reconhece a pessoa pelo rosto ou pela voz. Quem abre este painel vê todas. Com o Gemini, as memórias vão ao Google junto com a pergunta.", "meta"),
       ...(data.facts.length ? [button("Apagar todas as memórias", () => change("/facts", undefined, "DELETE"), "Apagar todas as memórias e as conversas guardadas? Não dá para desfazer.")] : []),
@@ -109,12 +110,12 @@ translate(document.querySelector("[data-go=memory]"));
     const switches = {};
     const save = async (loses) => {
       try {
-        if (loses && !confirm(t("Desligar apaga o que já foi guardado. Continuar?"))) return draw();
+        if (loses && !(await confirmBox("Desligar apaga o que já foi guardado. Continuar?", { title: "Desligar", yes: "Desligar", danger: true }))) return draw();
         const on = Object.fromEntries(Object.entries(switches).map(([k, x]) => [k, x.checked]));
         await change("/settings", { days: Number(days.value), ...on });
         notice("Pronto, salvo.");
       } catch (err) {
-        notice(err.message);
+        notice(err);
         draw();
       }
     };
@@ -141,7 +142,7 @@ translate(document.querySelector("[data-go=memory]"));
     if (data.talks) wipe.append(button("Apagar conversas", () => change("/talks", undefined, "DELETE"), "Apagar as conversas guardadas?"));
     house.replaceChildren(
       node("h2", "O que aconteceu"), node("p", "Quem as câmeras viram, avisos e aparelhos ligados pelo Domus. Sem imagens. As câmeras só registram enquanto uma rotina está vigiando."),
-      data.events.length ? log : node("p", "Nada registrado."),
+      data.events.length ? log : node("p", "Nada registrado.", "empty"),
       node("h2", "O que guardar"), rules, node("p", "Vale para todos que conversam por este painel: avise quem mora na casa.", "meta"), count, wipe,
     );
   }
@@ -168,13 +169,13 @@ translate(document.querySelector("[data-go=memory]"));
       list.append(row);
       last = x.at;
     }
-    if (!list.children.length) list.append(node("p", "Nenhuma conversa encontrada."));
+    if (!list.children.length) list.append(node("p", "Nenhuma conversa encontrada.", "empty"));
     more.hidden = !d.more;
   }
   search.append(field("Procurar", find), field("Dia", day), node("button", "Procurar", "accent"));
   search.onsubmit = (e) => {
     e.preventDefault();
-    load().catch((err) => notice(err.message));
+    load().catch((err) => notice(err));
   };
   const acts = node("div", "", "buttons");
   acts.append(more, button("Baixar planilha", async () => {
@@ -193,6 +194,6 @@ translate(document.querySelector("[data-go=memory]"));
   past.append(node("h2", "Histórico das conversas"), node("p", "Tudo o que foi dito ao Domus e o que ele respondeu, por qualquer canal. Serve para você conferir; o Domus não usa isto para responder. Esquecer uma memória não apaga o que está aqui."), search, list, acts);
 
   document.querySelector("[data-go=memory]").addEventListener("click", () => {
-    api("/memory").then((d) => ((data = d), draw(), d.ready && load())).catch((err) => notice(err.message));
+    api("/memory").then((d) => ((data = d), draw(), d.ready && load())).catch((err) => notice(err));
   });
 })();

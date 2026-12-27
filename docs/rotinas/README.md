@@ -1,57 +1,61 @@
-# Routines: Camera alerts and schedules
+# Routines: Domus keeps watch and alerts you
 
-Ask Domus to watch a camera or schedule an action. You can edit saved requests on the **Routines** screen.
+Ask out loud and Domus saves the routine, which you can edit on the **Routines** screen. It works for cameras and schedules.
 
 Authority: tests > code > documentation.
 
 | Document | Purpose |
 |--------|--------|
 | [nao-quebrar.md](nao-quebrar.md) | **Read before making changes** |
-| [decisoes.md](decisoes.md) | Why it works, measurements, and limits |
-| [../studio/cameras.md](../studio/cameras.md) | Turn on IP cameras, including Yoosee |
+| [decisoes.md](decisoes.md) | Design rationale, measurements, and limits |
+| [../studio/cameras.md](../studio/cameras.md) | Connect IP cameras, including Yoosee |
 
 | Code | Role |
 |-----|------|
-| `studio/routines.py` | Routine model, speech interpretation, time scheduling, and person presence tracking (`Presence`) |
-| `studio/people.py` | Person detection, on the processor |
+| `studio/routines.py` | Routine model, speech interpretation, schedules, and tracking of people (`Presence`) |
+| `studio/people.py` | Person detector, on the processor |
 | `studio/server.py` | `routine_request` (conversation), `look` and `poll` (cameras), `fire` and `tell` (actions), routes `/routines`, `/watch`, `/alerts` |
-| `studio/web/routines.js`, `tick.js` | Screen interface, USB cameras, alarm |
-| `studio/test_routines.py`, `tests/bench/routines_real.py`, `bench_people.py` | Simulated tests, real conversation with Gemini, person detector |
+| `studio/web/routines.js`, `tick.js` | Screen, USB cameras, alarm |
+| `studio/test_routines.py`, `tests/bench/routines_real.py`, `bench_people.py` | Simulated tests, conversation with the real Gemini, detector |
 
 ## Speak
 
 | Say | What happens |
 |----|-------------|
-| "Stay alert on the camera and notify me if someone leaves" | Saves, turns on the camera, and repeats what it understood |
-| "…if my father leaves, notify me" | Enroll his face first. Otherwise, Domus explains that the routine will apply to anyone |
+| "Keep an eye on the camera and, if someone leaves, call me" | Saves, turns on the camera, and repeats what it understood |
+| "…if my father leaves, call me" | Needs his face enrolled; without it, the routine applies to anyone, and Domus says so |
 | "Notify me if someone appears in the kitchen between 10 PM and 6 AM" | Only that camera, only during that period |
 | "Notify me if you see me without glasses", "notify me if the stove is on" | Checks the scene every 15 seconds and notifies when it becomes true. "Change to 10 seconds" adjusts the interval between 5 seconds and 1 hour |
-| "Turn off the office light every night at 10 PM" | Saves the routine immediately |
-| "Remind me to take my medicine tomorrow at 8 AM" | Delivers the reminder once |
-| "Change to 11:30", "pause this", "delete this", "delete the first" | Edits, pauses, or deletes immediately |
-| "Delete all routines" | Asks for confirmation |
+| "Turn off the office light every day at 10 PM" | Saves immediately |
+| "Remind me to take my medicine tomorrow at 8 AM" | Speaks the reminder once |
+| "Change to 11:30", "pause this one", "delete this one", "delete the first one" | Edits, pauses, or deletes immediately |
+| "Delete all" | Asks for a yes |
 | "Undo" | Restores what was just deleted |
-| "Create a routine", "what are my routines?" | Displays the list during conversation |
+| "Create a routine", "what are my routines?" | Shows the list in the conversation |
 
-After each request, the list appears in the conversation with **Edit**, **Pause**, **Delete Routine**, and **New Routine** options.
+After each request, the list appears in the conversation, with **Edit**, **Pause**, **Delete routine**, and **New routine**.
 
 ## Multiple Cameras
 
 - In **Routines → Cameras on this computer → Show cameras**, select up to four USB cameras and assign a name to each.
 - IP cameras registered in **Vision** are automatically included.
 - Domus combines what all cameras see: moving from the living room to the kitchen is not considered leaving.
-- It checks more frequently where people are present. The notification specifies which camera last saw the person.
+- It looks more often where there are people. The alert says which camera last saw the person.
 
-## Notification
+## The alert
 
-It speaks aloud and displays on screen every 12 seconds, for up to 5 minutes, until someone clicks **I'm on my way**.
-For mobile: install the Home Assistant app, log in to your account, and select the device under **Cell Phone Alert**.
+It calls out loud and on screen every 12 seconds, for up to 5 minutes, until someone clicks **I'm on my way**.
+For your phone: install the Home Assistant app, sign in to your account, and select the device under **Phone alerts**.
 
 ## Limits
 
-- **This is a helper, not a security or health device.** Cameras, network, or browser may fail.
-- It cannot identify elderly people just by looking. It only recognizes individuals who authorized face registration.
-- USB camera depends on the open tab. IP camera does not.
-- Request consent from anyone who will be seen. Images are processed on this computer and discarded—only the last image from each camera is stored.
-- **Exception:** A routine that views something sends an image to the vision model every time it looks, every 15 seconds if you don't specify otherwise. With Gemini, it goes to Google and uses your API quota; in local mode, it does not leave the device.
-- To understand your request, the **speech** goes to the selected model, just like in other conversations.
+- **This is an aid, not security or health equipment.** The camera, network, or browser may fail.
+- It cannot tell who is elderly just by looking. It recognizes people who authorized the enrollment of their face.
+- USB cameras depend on the tab being open. IP cameras do not.
+- Ask for the consent of anyone who will be seen. Images are analyzed on this computer and discarded: only the last one from each camera stays in memory.
+- **Exception:** a routine that watches for something sends an image to the vision model each time it looks, every 15 seconds if you don't specify another interval. With Gemini, it goes to Google and uses your key's quota; in local mode, it does not leave the computer.
+- To understand the request, your **speech** goes to the selected model, as in the rest of the conversation.
+
+**Status on December 26, 2026:** 🟢 simulated tests, screen in Chrome with two fake webcams, and 60 of 60 conversations with the real Gemini (30 different ones, twice).
+🟡 Interpretation with context was not measured on the local model (Ollama).
+🔴 Still to be tested with real people and cameras, and the alert on a phone.

@@ -21,9 +21,22 @@
           <path d="M12 26v-5m5 9V16m6 16V13m5 14v-8" /></svg
         >DomusMind <small>STUDIO</small>
       </div>
+      <button type="button" id="menuGo" class="quiet" data-icon="menu" aria-label="Menu" aria-controls="tools" aria-expanded="false"></button>
+      <div id="menuShade"></div>
       <div id="tools" hidden>
         <nav aria-label="Seções">
-          <button data-go="desk" class="on">Central</button><button data-go="terminals">Terminais</button><button data-go="assistant">Assistente</button><button data-go="vision">Visão</button><button data-go="automation">Automação</button><button data-go="routines">Rotinas</button><button data-go="memory">Memória</button><button data-go="diagnostics">Diagnóstico</button><button data-go="help">Ajuda</button>
+          <span class="group">Casa</span>
+          <button data-go="desk" class="on" aria-current="page">Central</button>
+          <button data-go="routines">Rotinas</button>
+          <button data-go="memory">Memória</button>
+          <span class="group">Configurar</span>
+          <button data-go="assistant">Assistente</button>
+          <button data-go="vision">Visão</button>
+          <button data-go="automation">Automação</button>
+          <button data-go="terminals">Terminais</button>
+          <span class="group">Suporte</span>
+          <button data-go="diagnostics">Diagnóstico</button>
+          <button data-go="help">Ajuda</button>
         </nav>
         <button id="exit">Sair</button>
       </div>
@@ -140,18 +153,19 @@
         <section class="chat">
           <div class="line">
             <h2>Assistente</h2>
-            <button id="clear">Limpar</button>
+            <button id="clear" data-icon="trash">Limpar</button>
           </div>
           <div id="talkBox">
             <button id="talkGo" class="accent">Conversar por voz</button>
             <button id="talkHush" title="Tecla Esc" hidden>Parar de falar</button>
             <span id="talkState" role="status">Fale com o Domus sem usar o teclado.</span>
             <meter id="talkLevel" min="0" max="1" value="0" hidden aria-label="Volume do microfone"></meter>
+            <details id="soundBox" class="full"><summary>Microfone e som</summary>
             <select id="mics" hidden aria-label="Escolha o microfone"></select>
             <select id="outputs" hidden aria-label="Escolha a saída de som"></select>
             <button type="button" id="outputTest">Testar som</button>
             <button type="button" id="earsOpen">Microfones da casa</button>
-            <div id="ears" class="full" hidden></div>
+            <div id="ears" class="full" hidden></div></details>
             <label class="check"><input id="talkSee" type="checkbox" checked />Mostrar a câmera ativa ao Domus na conversa</label>
           </div>
           <div id="feed" aria-live="polite"></div>
@@ -194,16 +208,16 @@
     </main>
     <form id="options"></form>
     <main class="screen" data-view="terminals" hidden>
-      <div class="eyebrow">TERMINAIS</div>
-      <h1>Quem pode falar com o Domus</h1>
+      <div class="line"><div><div class="eyebrow">TERMINAIS</div>
+      <h1>Quem pode falar com o Domus</h1></div><button type="button" id="terminalNew" class="accent" data-icon="plus">Cadastrar terminal</button></div>
       <p id="legacy" class="warn" hidden>
         Nenhum terminal Alexa cadastrado: a ponte antiga ainda aceita qualquer
         aparelho liberado na Lambda. Cadastre o Echo para exigir a lista.
       </p>
       <div id="pending"></div>
       <div id="terminals" class="cards"></div>
-      <section>
-        <h2 id="terminalTitle">Cadastrar terminal</h2>
+      <dialog id="terminalBox" aria-labelledby="terminalTitle">
+        <div class="line"><h2 id="terminalTitle">Cadastrar terminal</h2><button type="button" class="quiet close" data-icon="close" data-close aria-label="Fechar"></button></div>
         <form id="terminalForm" class="fields">
           <label>Nome<input name="name" required maxlength="60" placeholder="Echo do escritório" /></label>
           <label>Cômodo<input name="room" maxlength="60" /></label>
@@ -220,9 +234,9 @@
           <label class="check"><input type="checkbox" name="entities" />Consultar dispositivos</label>
           <label class="check"><input type="checkbox" name="actions" />Ligar e desligar</label>
           <label class="check full"><input type="checkbox" name="cloud" />Permitir que este terminal use o Gemini</label>
-          <div class="buttons full"><button class="accent" id="terminalSave">Salvar terminal</button><button type="button" id="terminalNew">Limpar formulário</button></div>
+          <div class="foot full"><button type="button" data-close>Cancelar</button><button class="accent" id="terminalSave">Salvar terminal</button></div>
         </form>
-      </section>
+      </dialog>
     </main>
     <main class="screen" data-view="assistant" hidden>
       <div class="eyebrow">ASSISTENTE</div>
@@ -262,7 +276,7 @@
         <label class="check full"><input form="options" name="allow_actions" type="checkbox" />Permitir ligar e desligar as entidades autorizadas</label>
       </section>
       <p>A skill da Alexa e o ditado do navegador passam pela internet mesmo no modo local estrito.</p>
-      <div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div>
+      <div class="save"><span>Senhas e chaves em branco mantêm o valor salvo.</span><strong class="unsaved">Alterações não salvas</strong><button form="options" class="accent">Salvar</button></div>
       <section id="voices" aria-labelledby="voiceTitle">
         <h2 tabindex="-1" id="voiceTitle">Vozes</h2>
         <p>Experimental. O Domus reconhece quem fala para tratar pelo nome. Pode errar, e uma gravação engana: serve para recusar estranhos, não para proteger a casa. O Studio guarda só assinaturas cifradas neste computador.</p>
@@ -274,9 +288,9 @@
           <p>A conversa por voz continua enviando o áudio ao Google para transcrever. Esta tela não envia nada.</p>
           <div id="voiceList"></div>
           <div class="buttons">
-            <button id="voiceAdd">Cadastrar voz</button>
+            <button id="voiceAdd" data-icon="plus">Cadastrar voz</button>
             <button id="voiceTry">Testar minha voz</button>
-            <button id="voiceWipe" class="danger">Apagar todas as vozes</button>
+            <button id="voiceWipe" class="danger" data-icon="trash">Apagar todas as vozes</button>
           </div>
         </div>
         <form id="voiceForm" hidden autocomplete="off">
@@ -297,7 +311,37 @@
     </main>
     <main class="screen" data-view="vision" hidden>
       <div class="eyebrow">VISÃO</div>
-      <h1>Câmeras e comparação</h1>
+      <h1>Câmeras e rostos</h1>
+      <section>
+        <div class="line"><h2>Câmeras cadastradas</h2><button type="button" id="cameraNew" class="accent" data-icon="plus">Adicionar câmera</button></div>
+        <div id="seedWarnings" class="warn" hidden></div>
+        <div id="cameras" class="cards"></div>
+        </section>
+      <dialog id="cameraBox" aria-labelledby="cameraTitle">
+        <div class="line"><h2 id="cameraTitle">Adicionar câmera</h2><button type="button" class="quiet close" data-icon="close" data-close aria-label="Fechar"></button></div>
+        <form id="cameraForm" class="fields">
+          <label>Nome<input name="name" required maxlength="60" /></label><label>Cômodo<input name="room" maxlength="60" /></label>
+          <label>Marca<select name="brand"></select></label>
+          <label>IP privado<input name="host" /></label>
+          <label>Usuário<input name="username" autocomplete="off" /></label><label>Senha<input name="password" type="password" autocomplete="new-password" /></label>
+          <label class="full">Caminho RTSP, só se for diferente do padrão<input name="path" maxlength="120" /></label>
+          <p class="meta full" data-help></p>
+          <div class="foot full"><button type="button" data-close>Cancelar</button><button class="accent" id="cameraSave">Salvar câmera</button></div>
+        </form>
+      </dialog>
+      <dialog id="primaryBox" aria-labelledby="primaryTitle">
+        <div class="line"><h2 id="primaryTitle">Câmera principal, Hikvision</h2><button type="button" class="quiet close" data-icon="close" data-close aria-label="Fechar"></button></div>
+        <div class="fields">
+          <label>Nome<input form="options" name="camera_name" required maxlength="60" /></label><label>Cômodo<input form="options" name="camera_room" maxlength="60" /></label>
+          <label>IP privado<input form="options" name="host" placeholder="192.168.1.100" /></label><label>Porta RTSP<input form="options" name="port" type="number" min="1" max="65535" required /></label>
+          <label>Canal<input form="options" name="channel" type="number" min="1" max="999" required /></label>
+          <label>Fluxo<select form="options" name="stream"><option value="2">Secundário</option><option value="1">Principal</option></select></label>
+          <label>Usuário<input form="options" name="username" autocomplete="off" /></label><label>Senha<input form="options" name="password" type="password" autocomplete="new-password" /></label>
+          <label class="full">Caminho RTSP, só se for diferente do padrão<input form="options" name="path" placeholder="/Streaming/Channels/102" /></label>
+          <label class="full">Segundos em que a mesma foto pode ser reutilizada<input form="options" name="frame_ttl" type="number" min="0" max="120" required /></label>
+        </div>
+        <div class="save"><span>Senhas e chaves em branco mantêm o valor salvo.</span><button form="options" class="accent">Salvar</button></div>
+      </dialog>
       <section id="faces" aria-labelledby="faceTitle">
         <h2 tabindex="-1" id="faceTitle">Rostos</h2>
         <p>O reconhecimento pode errar e nunca libera acesso. O Studio guarda assinaturas cifradas neste computador. Quem tem o token pode gerenciar todos os cadastros.</p>
@@ -307,8 +351,8 @@
           <p>O envio da imagem na conversa depende do provedor de visão escolhido.</p>
           <div id="faceList"></div>
           <div class="buttons">
-            <button id="faceAdd">Cadastrar pessoa</button>
-            <button id="faceWipe" class="danger">Apagar todos os rostos</button>
+            <button id="faceAdd" data-icon="plus">Cadastrar pessoa</button>
+            <button id="faceWipe" class="danger" data-icon="trash">Apagar todos os rostos</button>
           </div>
         </div>
         <form id="faceForm" hidden autocomplete="off">
@@ -328,33 +372,8 @@
         <div id="faceStatus" role="status"></div>
         <button id="faceRetry" hidden>Recarregar rostos</button>
       </section>
-      <section>
-        <h2>Câmera principal, Hikvision</h2>
-        <div class="fields">
-          <label>Nome<input form="options" name="camera_name" required maxlength="60" /></label><label>Cômodo<input form="options" name="camera_room" maxlength="60" /></label>
-          <label>IP privado<input form="options" name="host" placeholder="192.168.1.100" /></label><label>Porta RTSP<input form="options" name="port" type="number" min="1" max="65535" required /></label>
-          <label>Canal<input form="options" name="channel" type="number" min="1" max="999" required /></label>
-          <label>Fluxo<select form="options" name="stream"><option value="2">Secundário</option><option value="1">Principal</option></select></label>
-          <label>Usuário<input form="options" name="username" autocomplete="off" /></label><label>Senha<input form="options" name="password" type="password" autocomplete="new-password" /></label>
-          <label class="full">Caminho RTSP, só se for diferente do padrão<input form="options" name="path" placeholder="/Streaming/Channels/102" /></label>
-          <label class="full">Segundos em que a mesma foto pode ser reutilizada<input form="options" name="frame_ttl" type="number" min="0" max="120" required /></label>
-        </div>
-        <div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div>
-      </section>
-      <section>
-        <h2>Câmeras cadastradas</h2>
-        <div id="seedWarnings" class="warn" hidden></div>
-        <div id="cameras" class="cards"></div>
-        <form id="cameraForm" class="fields">
-          <label>Nome<input name="name" required maxlength="60" /></label><label>Cômodo<input name="room" maxlength="60" /></label>
-          <label>Marca<select name="brand"></select></label>
-          <label>IP privado<input name="host" /></label>
-          <label>Usuário<input name="username" autocomplete="off" /></label><label>Senha<input name="password" type="password" autocomplete="new-password" /></label>
-          <label class="full">Caminho RTSP, só se for diferente do padrão<input name="path" maxlength="120" /></label>
-          <p class="meta full" data-help></p>
-          <div class="buttons full"><button class="accent" id="cameraSave">Adicionar câmera</button></div>
-        </form>
-      </section>
+      
+      
       <section>
         <h2>Comparar provedores</h2>
         <p>Usa só uma imagem desenhada: mesa com uma caixa. O Gemini pode ter custo.</p>
@@ -373,7 +392,7 @@
       <section class="fields">
         <label>Token do Home Assistant<input form="options" name="ha_token" type="password" autocomplete="new-password" /></label>
         <label>Entidade do botão Estado no HA<input form="options" name="entity" placeholder="switch.luz_escritorio" /></label>
-        <div class="full"><div class="save"><span>Senhas e chaves vazias mantêm o valor salvo. Digite __DELETE__ para apagar.</span><button form="options" class="accent">Salvar</button></div></div>
+        <div class="full"><div class="save"><span>Senhas e chaves em branco mantêm o valor salvo.</span><button form="options" class="accent">Salvar</button></div></div>
       </section>
       <section>
         <div class="line"><h2>Autorizar aparelho</h2><button id="findDevices" type="button">Buscar no Home Assistant</button></div>
@@ -454,8 +473,9 @@
       <section><h2>Últimos pedidos</h2><p id="latency"></p><div id="events" class="scroll"></div></section>
     </main>
     <div id="talkBar" role="region" aria-label="Conversa por voz" hidden><span id="talkBarState"></span><button type="button" id="talkBarHush" hidden>Parar de falar</button><button type="button" id="talkBarBack">Voltar à conversa</button><button type="button" id="talkBarEnd" class="danger">Encerrar conversa</button></div>
-    <div id="toast" hidden role="alert"></div>
+    <div id="toast" hidden role="alert" popover="manual"><span id="toastText"></span><button type="button" id="toastClose" class="quiet" data-icon="close" aria-label="Fechar"></button></div>
     <script src="/assets/i18n.js"></script>
+    <script src="/assets/dialog.js"></script>
     <script src="/assets/ui.js"></script>
     <script src="/assets/faces.js"></script>
     <script src="/assets/wall.js"></script>

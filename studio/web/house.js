@@ -122,7 +122,7 @@ const housePanel = (() => {
       try {
         await submit();
       } catch (err) {
-        notice(err.message);
+        notice(err);
       } finally {
         send.disabled = false;
       }
@@ -176,7 +176,7 @@ const housePanel = (() => {
     }
     hub.replaceChildren(...parts);
     if (found.state === "off" && working) again();
-    if (found.state === "ready") Promise.all([list(), search()]).catch(err => notice(err.message));
+    if (found.state === "ready") Promise.all([list(), search()]).catch(err => notice(err));
   }
   function main(b) {
     b.classList.add("accent");
@@ -246,7 +246,7 @@ const housePanel = (() => {
     try {
       await connected(await api("/ha/connect", {code: data.code, state: data.state}));
     } catch (err) {
-      notice(err.message);
+      notice(err);
     }
   };
 
@@ -378,7 +378,7 @@ const housePanel = (() => {
       row(button("Abrir o Home Assistant", () => openHome("/config/integrations/dashboard/add?domain=" + encodeURIComponent(step.domain)))));
     if (step.kind === "wait") {
       parts.push(node("p", "O Home Assistant está trabalhando…"));
-      setTimeout(() => mine === turn && flow === step.flow_id && run(() => api("/ha/flows/" + step.flow_id)).catch(err => notice(err.message)), 2000);
+      setTimeout(() => mine === turn && flow === step.flow_id && run(() => api("/ha/flows/" + step.flow_id)).catch(err => notice(err)), 2000);
     }
     if (step.kind !== "stop") parts.push(row(button("Cancelar", drop)));
     flowBox.replaceChildren(...parts);
@@ -392,7 +392,7 @@ const housePanel = (() => {
       hub.replaceChildren(title("1. Central da casa (Home Assistant)", "Verificando…"));
       known.hidden = add.hidden = true;
       nearby = null;
-      check().catch(err => notice(err.message));
+      check().catch(err => notice(err));
     });
   return {check};
 })();

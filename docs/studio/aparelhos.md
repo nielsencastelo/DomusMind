@@ -1,71 +1,71 @@
-# Ligar luzes e tomadas pelo Domus, inclusive Sonoff
+# Turn lights and smart plugs on through Domus, including Sonoff
 
-O Domus fala com o Home Assistant, e o Home Assistant fala com a Sonoff. A Alexa e o app eWeLink continuam funcionando.
+Domus talks to Home Assistant, and Home Assistant talks to Sonoff. Alexa and the eWeLink app keep working.
 
-**Caminho normal:** abra **Automação** no painel e siga os três passos. O Domus liga, conecta e configura o Home Assistant: [como funciona](../casa/README.md).
+**Normal path:** open **Automation** in the dashboard and follow the three steps. Domus starts, connects, and configures Home Assistant: [how it works](../casa/README.md).
 
-Sonoff: em **3. Adicionar aparelhos**, escolha **Sonoff (eWeLink)** e entre com o usuário e a senha do app. Se o app do celular pedir login de novo,
-compartilhe os aparelhos, no eWeLink, com uma segunda conta e use essa conta aqui.
+Sonoff: in **3. Add devices**, choose **Sonoff (eWeLink)** and sign in with the app's username and password. If the phone app asks you to log in again,
+share the devices, in eWeLink, with a second account and use that account here.
 
 <details>
-<summary>Fazer à mão</summary>
+<summary>Do it by hand</summary>
 
-## 1. Ligar o Home Assistant
+## 1. Start Home Assistant
 
-Na pasta do projeto:
+In the project folder:
 
 ```powershell
 .\INICIAR.bat -Casa
 ```
 
-Abra <http://localhost:8123> e espere cerca de um minuto na primeira vez. Crie sua conta: ela fica só neste computador.
-Já tem um Home Assistant? Pule esta etapa e ajuste `HA_URL` em `studio/.env`.
+Open <http://localhost:8123> and wait about a minute the first time. Create your account: it stays only on this computer.
+Already have a Home Assistant? Skip this step and set `HA_URL` in `studio/.env`.
 
-## 2. Ligar a Sonoff
+## 2. Connect Sonoff
 
-1. No Home Assistant: **Configurações → Dispositivos e serviços → Adicionar integração → Sonoff**.
-2. Entre com o usuário e a senha do app **eWeLink**. Telefone ou e-mail, igual ao app; confira o país.
-3. Procure a luz em **Dispositivos** e teste o botão ali. Se não ligar pelo Home Assistant, também não vai ligar pelo Domus.
+1. In Home Assistant: **Settings → Devices & services → Add integration → Sonoff**.
+2. Sign in with the username and password of the **eWeLink** app. Phone number or email, the same as in the app; check the country.
+3. Find the light in **Devices** and test the button there. If it does not turn on through Home Assistant, it will not turn on through Domus either.
 
-O app do celular pode pedir login de novo. Nesse caso, compartilhe os aparelhos, no eWeLink, com uma segunda conta e use essa
-conta no Home Assistant.
+The phone app may ask you to log in again. In that case, share the devices, in eWeLink, with a second account and use that
+account in Home Assistant.
 
-## 3. Dar acesso ao Domus
+## 3. Give Domus access
 
-1. No Home Assistant, clique no seu nome → **Segurança → Tokens de acesso de longa duração → Criar token**. Copie. É uma senha.
-2. No painel do Domus, em **Automação**, cole em **Token do Home Assistant** e salve.
-3. Clique em **Buscar no Home Assistant**, escolha a luz e dê um nome curto, como `Luz`, e o cômodo, como `Escritório`. Confirme em
-   **Autorizar**.
-4. Em **Assistente**, marque **Permitir ligar e desligar as entidades autorizadas** e salve.
+1. In Home Assistant, click your name → **Security → Long-lived access tokens → Create token**. Copy it. It is a password.
+2. In the Domus dashboard, under **Automation**, paste it into **Home Assistant token** and save.
+3. Click **Find in Home Assistant**, choose the light, and give it a short name, such as `Light`, and the room, such as `Office`. Confirm with
+   **Authorise**.
+4. In **Assistant**, check **Allow turning authorised devices on and off** and save.
 
 </details>
 
-## 4. Falar
+## 4. Speak
 
-| Diga ou digite na Central | Resultado |
+| Say or type in Home | Result |
 |---|---|
-| "Ligue a luz do escritório" ou "Quero ligar a luz do escritório" | liga e confirma o estado |
-| "Apague a luz" | desliga |
-| "Agora desliga", "liga ela de novo", "ela está ligada?" | continua com o último aparelho citado, por alguns minutos |
-| "A luz está ligada?" | consulta |
+| "Turn on the office light" or "I want to turn on the office light" | turns it on and confirms the state |
+| "Turn off the light" | turns it off |
+| "Now turn it off", "turn it on again", "is it on?" | continues with the last device mentioned, for a few minutes |
+| "Is the light on?" | checks the state |
 
-Não precisa dizer o nome inteiro: "luz do escritório" serve a "Interruptor escritório Luz". Se houver mais de um possível, ele pergunta qual.
+You don't need to say the full name: "office light" matches "Office switch Light". If there is more than one possible match, it asks which one.
 
-Um aparelho por pedido. Portas, portões, fechaduras e alarmes são recusados. Não use com aquecedor, bomba ou equipamento que
-não possa desligar.
+One device per request. Doors, gates, locks, and alarms are refused. Do not use it with a heater, pump, or equipment that
+must not be turned off.
 
-## Esqueci a senha do Home Assistant
+## Forgot the Home Assistant password
 
-Na pasta do projeto: `powershell -ExecutionPolicy Bypass -File .\NOVA-SENHA-CASA.ps1`. Troca só a senha e reinicia o Home Assistant; contas, marcas e aparelhos ficam.
-**Não** use `docker compose down -v`: apaga tudo. Vale só para o Home Assistant do Docker deste computador.
+In the project folder: `powershell -ExecutionPolicy Bypass -File .\NOVA-SENHA-CASA.ps1`. It changes only the password and restarts Home Assistant; accounts, brands, and devices stay.
+**Do not** use `docker compose down -v`: it erases everything. This only applies to the Home Assistant in Docker on this computer.
 
-## Problemas
+## Problems
 
-| O Domus responde | O que fazer |
+| Domus answers | What to do |
 |---|---|
-| "Ainda não estou ligado a nenhum aparelho" | etapa 3, item 3, com **Permitir ligar e desligar por voz** marcado |
-| "Ligar e desligar está desativado" | etapa 3, item 4 |
-| "Não encontrei esse aparelho" | use um dos nomes que ele citou |
-| "aparece indisponível" | Sonoff sem Wi-Fi ou fora do eWeLink |
-| "O Home Assistant não aceita mais este acesso" | em **Automação**, clique em **Entrar no Home Assistant** |
-| "Falha de rede" | Home Assistant desligado: repita a etapa 1 |
+| "I am not connected to any device yet" | step 3, item 3, with **Allow turning on and off by voice** checked |
+| "Turning devices on and off is disabled" | step 3, item 4 |
+| "I could not find that device" | use one of the names it mentioned |
+| "unavailable" | Sonoff without Wi-Fi or outside eWeLink |
+| "Home Assistant no longer accepts this access" | in **Automation**, click **Sign in to Home Assistant** |
+| "Network failure" | Home Assistant is off: repeat step 1 |

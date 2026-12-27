@@ -6,20 +6,20 @@ Origin: the user opened the screen and did not know where to generate a token in
 
 | Decision | Reason |
 |--------|--------|
-| Use Home Assistant's onboarding and integrations routes | They are identical to the website; nothing is written directly into files |
-| Home Assistant login page instead of password prompt | Works with two-factor verification |
-| Long-term access called "DomusMind" | The user sees and revokes it in her profile |
-| Home Assistant usage statistics are not linked | No one authorized them |
-| Assistant on Windows | Docker and WSL do not receive network ads |
-| No room in Home Assistant, suggests what appears in the device name (`house.py:devices`) 🟡 no native test | The Sonoff device arrives without a room |
-| Authorizing also grants the ability to turn on and off | Previously, two screens were required, and the user stopped midway |
+| Use Home Assistant's own onboarding and integration routes | They are the same ones its website uses; nothing is written directly to the files |
+| Home Assistant's sign-in page instead of asking for the password | Works with two-step verification |
+| Long-lived access called "DomusMind" | The user can see and revoke it in their own profile |
+| Home Assistant usage statistics are not turned on | No one authorized them |
+| Helper on Windows | Docker and WSL do not receive the network announcements |
+| When Home Assistant has no room, suggest the one that appears in the device name (`house.py:devices`) 🟡 no test of its own | Sonoff devices arrive without a room |
+| Authorizing also allows turning on and off | Previously there were two screens, and the user stopped midway |
 
-**Verified:** Home Assistant 2026.12.3 real, new and temporary: account, access, simulated devices, integrations, and login via the web page. On the user's network, the radar detected an Amazon device.
+**Verified:** real Home Assistant 2026.12.3, fresh and temporary: account, access, simulated devices, integrations, and sign-in through the page. On the user's network, the radar found an Amazon device.
 
 ## Limits
 
-- 🔴 Missing testing with physical devices, with Sonoff, and with **"Turn On for Me"** in Docker.
-- 🟡 Sonoff and Tuya rarely announce themselves: the path is through the brand's account.
-- 🟡 Access has administrative privileges, required to add integrations.
-- 🟡 Only lights, smart plugs, and switches are supported. TVs, air conditioners, and blinds are excluded.
+- 🔴 Still to be tested with a physical device, with Sonoff, and with **Start it for me** in Docker.
+- 🟡 Sonoff and Tuya rarely announce themselves: the way in is the brand's account.
+- 🟡 The access has administrator privileges, required to add integrations.
+- 🟡 Only lights, smart plugs, and switches. TVs, air conditioners, and curtains are left out.
 - 🟡 Some integrations lack translation and appear in English.

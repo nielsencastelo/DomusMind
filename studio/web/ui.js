@@ -13,11 +13,34 @@ let token = "",
   registry = { cameras: [], terminals: [], entities: [], pending: [] },
   editing = "",
   busy = false;
+/** Aviso passageiro. Um Error sai como erro e fica mais tempo; parar o ponteiro em cima segura o aviso. */
 function notice(msg) {
-  el("toast").textContent = msg;
-  el("toast").hidden = false;
-  clearTimeout(timer);
-  timer = setTimeout(() => (el("toast").hidden = true), 6000);
+  const box = el("toast"), bad = msg instanceof Error;
+  const hide = () => {
+    if (box.matches(":popover-open")) box.hidePopover();
+    box.hidden = true;
+  };
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(hide, bad ? 10000 : 6000);
+  };
+  // Com uma janela aberta, o aviso entra nela: fora dela, ficaria atrás do fundo e sem clique.
+  const home = document.querySelector("dialog[open]") || document.body;
+  hide();
+  if (box.parentElement !== home) home.append(box);
+  box.classList.toggle("bad", bad);
+  el("toastText").textContent = bad ? msg.message : msg;
+  box.hidden = false;
+  box.showPopover?.();
+  box.onpointerenter = () => clearTimeout(timer);
+  box.onpointerleave = wait;
+  el("toastClose").onclick = hide;
+  wait();
+}
+/** Enquanto a ação roda, o botão não repete o clique e mostra que está trabalhando. */
+function working(b, on) {
+  b.disabled = on;
+  on ? b.setAttribute("aria-busy", "true") : b.removeAttribute("aria-busy");
 }
 async function api(path, data, method) {
   const opt = {
@@ -39,13 +62,14 @@ async function api(path, data, method) {
 function task(id, fn, event = "onclick") {
   el(id)[event] = async (e) => {
     e.preventDefault();
-    el(id).disabled = true;
+    const go = el(id).tagName === "FORM" ? e.submitter || [...el(id).elements].find((b) => b.type === "submit") : el(id);
+    if (go) working(go, true);
     try {
       await fn();
     } catch (err) {
-      notice(err.message);
+      notice(err);
     } finally {
-      el(id).disabled = false;
+      if (go) working(go, false);
     }
   };
 }
@@ -116,11 +140,36 @@ function apply(j) {
     const f = fields.namedItem(k);
     f.value = "";
     f.placeholder = t(v ? "Salvo · vazio mantém" : "Não configurado");
+    forget(f, k, v);
   }
+  delete document.body.dataset.dirty;
   saved = j.saved;
   refresh();
 }
 let saved = {};
+/** Senha ou chave salva ganha um botão para apagar, ao lado do campo. */
+function forget(field, key, on) {
+  let b = field.parentElement.querySelector(".forget");
+  if (!b) {
+    const line = node("span", "", "secret");
+    b = button("", async () => {
+      apply(await api("/settings", { ...config, [key]: "__DELETE__" }));
+      notice("Valor apagado.");
+    }, "Apagar o valor salvo neste campo?", "Apagar valor salvo");
+    b.className = "forget danger";
+    b.dataset.icon = "trash";
+    b.setAttribute("aria-label", "Apagar valor salvo");
+    b.title = t("Apagar valor salvo");
+    field.before(line);
+    line.append(field, b);
+  }
+  b.hidden = !on;
+}
+// Mudou algo nas configurações e ainda não salvou: a barra de salvar fica à vista.
+for (const type of ["input", "change"])
+  document.addEventListener(type, (e) => {
+    if (e.target.form?.id === "options") document.body.dataset.dirty = "yes";
+  });
 task(
   "auth",
   async () => {
@@ -149,7 +198,7 @@ task(
     render(await api("/registry"));
     firstUse();
     start();
-    meetPanel.open().catch((err) => notice(err.message));
+    meetPanel.open().catch((err) => notice(err));
   },
   "onsubmit",
 );
@@ -287,7 +336,7 @@ for (const [id, local] of [["modeCloud", false], ["modeLocal", true]])
   });
 document.querySelector("[data-go=assistant]").addEventListener("click", () => {
   el("modeStatus").textContent = "";
-  drawMode().catch((err) => notice(err.message));
+  drawMode().catch((err) => notice(err));
 });
 task("webAccess", async () => {
   const wanted = el("webAccess").checked;
@@ -303,7 +352,7 @@ document.querySelector("[data-go=assistant]").addEventListener("click", async ()
   try {
     el("webAccess").checked = (await api("/web")).enabled;
   } catch (err) {
-    notice(err.message);
+    notice(err);
   }
 });
 const go = (view) => document.querySelector(`[data-go=${view}]`).click();
@@ -344,7 +393,7 @@ el("lang").onchange = async () => {
     if (!el("start").hidden) start();
     if (!el("firstUse").hidden) firstUse();
   } catch (err) {
-    notice(err.message);
+    notice(err);
   }
 };
 el("exit").onclick = () => {
@@ -369,6 +418,7 @@ task(
     reset();
     render(await api("/registry"));
     firstUse();
+    if (el("primaryBox").open) el("primaryBox").close();
     notice("Configuração salva.");
   },
   "onsubmit",
@@ -505,7 +555,7 @@ async function ipCamera() {
         if (live !== mine) return;
         mine.image = ""; // imagem velha não responde pergunta de agora
         el("when").textContent = "Reconectando à câmera…";
-        if (++wrong > 5) return reset(), notice(err.message);
+        if (++wrong > 5) return reset(), notice(err);
         await pause(2000);
       }
   })();
@@ -673,10 +723,7 @@ task("mic", async () => {
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) throw Error("Ditado indisponível neste navegador. Use o teclado.");
-  if (
-    !confirm(t("O navegador pode enviar áudio ao serviço de ditado. Continuar?"))
-  )
-    return;
+  if (!(await confirmBox("O navegador pode enviar áudio ao serviço de ditado. Continuar?", { title: "Ditar" }))) return;
   const sr = new SR();
   sr.lang = LANG;
   sr.onresult = (e) => (el("question").value = e.results[0][0].transcript);
@@ -816,7 +863,7 @@ async function drawEars() {
     on.onchange = name.onchange = async () => {
       const rest = earsSaved().filter((x) => x.id !== d.deviceId), said = name.value.replace(/[^\p{L}\p{N} .,()-]/gu, "").trim();
       localStorage.setItem("domus_ears", JSON.stringify(on.checked ? [...rest, { id: d.deviceId, name: said || (d.label || "Microfone").replace(/[^\p{L}\p{N} .,-]/gu, "").trim().slice(0, 40) }] : rest));
-      if (talking) await openMic(undefined, true).catch((err) => notice(err.message));
+      if (talking) await openMic(undefined, true).catch((err) => notice(err));
     };
     return line;
   });
@@ -972,7 +1019,7 @@ function letGo() {
 /** Fala a resposta e escuta ao mesmo tempo. Devolve o que a pessoa disse por cima, ou null se ele terminou de falar. */
 async function sayAndListen(r, on, state) {
   let over = false, caught = false;
-  const speaking = Promise.resolve(facePanel.speak(r)).catch((err) => notice(err.message)).finally(() => (over = true));
+  const speaking = Promise.resolve(facePanel.speak(r)).catch((err) => notice(err)).finally(() => (over = true));
   while (!over && on()) {
     caught = false;
     const wav = await record(() => on() && (caught || !over), Infinity, 25000, () => {
@@ -1165,14 +1212,14 @@ el("talkGo").onclick = async () => {
   } catch (err) {
     if (talking === id) talkEnd();
     el("talkState").textContent = err.message;
-    notice(err.message);
+    notice(err);
   }
 };
 el("mics").onchange = () => {
   if (talking)
     openMic(undefined, true).catch((err) => {
       talkEnd();
-      notice(err.message);
+      notice(err);
     });
 };
 
@@ -1183,19 +1230,23 @@ function node(tag, text = "", cls = "") {
   if (cls) n.className = cls;
   return n;
 }
-function button(label, fn, ask = "") {
-  const b = node("button", label);
+const ICONS = [[/^(Excluir|Apagar)/, "trash"], [/^(Editar|Renomear)/, "edit"], [/^(Nova|Adicionar|Cadastrar)/, "plus"]];
+/** `ask`: pergunta antes de agir. `title`: título da janela, quando o botão só tem ícone. */
+function button(label, fn, ask = "", title = label) {
+  const b = node("button", label), icon = ICONS.find(([re]) => re.test(label));
   b.type = "button";
-  if (/^(Excluir|Apagar|Revogar|Desconectar)/.test(label)) b.className = "danger";
+  if (icon) b.dataset.icon = icon[1];
+  const danger = /^(Excluir|Apagar|Revogar|Desconectar)/.test(title);
+  if (danger) b.className = "danger";
   b.onclick = async () => {
-    if (ask && !confirm(t(ask))) return;
-    b.disabled = true;
+    if (ask && !(await confirmBox(ask, { title, yes: danger ? title.split(" ")[0] : "Continuar", danger }))) return;
+    working(b, true);
     try {
       await fn();
     } catch (err) {
-      notice(err.message);
+      notice(err);
     } finally {
-      b.disabled = false;
+      working(b, false);
     }
   };
   return b;
@@ -1203,9 +1254,10 @@ function button(label, fn, ask = "") {
 function card(title, state, good, lines, buttons = []) {
   const c = node("section", "", "card"),
     head = node("div", "", "line"),
-    acts = node("div", "", "buttons");
-  head.append(node("h3", title), node("span", state, "tag" + (good ? " good" : "")));
-  acts.append(...buttons);
+    acts = node("div", "", "buttons"), end = node("span", "", "end"), [shown, more] = splitActions(buttons, title);
+  end.append(node("span", state, "tag" + (good ? " good" : "")), ...(more ? [more] : []));
+  head.append(node("h3", title), end);
+  acts.append(...shown);
   c.append(head, ...lines.filter(Boolean).map((x) => node("p", x)), acts);
   return c;
 }
@@ -1271,9 +1323,12 @@ function render(r) {
     ...r.cameras.map((c) =>
       card(c.name, c.kind === "synthetic" ? "simulada" : c.last ? (c.last.ok ? "respondeu" : "falhou") : "não testada", c.last?.ok && c.kind !== "synthetic",
         [c.room && t("Cômodo: ") + c.room, last(c)],
-        c.id === "principal" ? [] : [button("Excluir", drop("cameras", c.id), "Excluir " + c.name + "?")]),
+        c.id === "principal" ? [button("Editar", () => void openDialog(el("primaryBox")))]
+          : [button("Editar", () => editCamera(c)), button("Excluir", drop("cameras", c.id), "Excluir " + c.name + "?")]),
     ),
   );
+  if (!r.cameras.length) el("cameras").replaceChildren(node("p", "Nenhuma câmera ainda.", "empty full"));
+  if (!r.terminals.length) el("terminals").replaceChildren(node("p", "Nenhum terminal ainda.", "empty full"));
   cameraTabs();
   brandForm(el("cameraForm"), [["synthetic", { name: "Sintética, para teste", path: "", user: "", help: "Uma imagem desenhada, para testar sem câmera." }]]);
   brandForm(el("firstCameraForm"));
@@ -1281,7 +1336,7 @@ function render(r) {
   el("seedWarnings").replaceChildren(...(r.warnings || []).map((w) => node("p", "studio/.env · " + w)));
   gate();
   el("entities").replaceChildren(
-    ...(r.entities.length ? [] : [node("p", "Nenhum aparelho autorizado ainda. Siga os passos acima.", "full")]),
+    ...(r.entities.length ? [] : [node("p", "Nenhum aparelho autorizado ainda. Siga os passos acima.", "empty full")]),
     ...r.entities.map((e) =>
       card(e.name, e.virtual ? "virtual" : e.actions ? "consulta e ação" : "só consulta", false,
         [e.entity_id, e.room && t("Cômodo: ") + e.room],
@@ -1301,7 +1356,7 @@ function edit(t) {
     if (i.name && t[i.name] !== undefined) i.type === "checkbox" ? (i.checked = t[i.name]) : (i.value = t[i.name]);
   for (const i of el("terminalCameras").querySelectorAll("input")) i.checked = (t.cameras || []).includes(i.value);
   el("terminalTitle").textContent = editing ? window.t("Editar ") + t.name : "Cadastrar terminal";
-  f.scrollIntoView({ block: "start" });
+  void openDialog(el("terminalBox"));
 }
 el("terminalNew").onclick = () => edit({ ask: true });
 task("terminalForm", async () => {
@@ -1310,13 +1365,29 @@ task("terminalForm", async () => {
   v.cameras = [...el("terminalCameras").querySelectorAll("input:checked")].map((i) => i.value);
   v.origin = v.origin.toLowerCase();
   render(await api("/terminals", v));
-  edit({ ask: true });
+  el("terminalBox").close();
   notice("Terminal salvo.");
 }, "onsubmit");
+let changing = null; // câmera em edição, ou null para uma nova
+function editCamera(c) {
+  const f = el("cameraForm").elements;
+  changing = c;
+  for (const i of f) if (i.name && i.name !== "brand") i.value = "";
+  // A marca não fica salva: vem do caminho do vídeo.
+  f.brand.value = !c ? "hikvision" : c.kind === "synthetic" ? "synthetic" : Object.keys(registry.brands).find((id) => registry.brands[id].path === c.path) || "outra";
+  f.brand.onchange();
+  if (c) for (const k of ["name", "room", "host", "username", "path"]) f[k].value = c[k];
+  f.password.placeholder = c?.saved ? t("Salvo · vazio mantém") : "";
+  el("cameraTitle").textContent = c ? t("Editar ") + c.name : "Adicionar câmera";
+  void openDialog(el("cameraBox"));
+}
+el("cameraNew").onclick = () => editCamera(null);
 task("cameraForm", async () => {
-  const v = cameraOf(el("cameraForm"));
-  render(await api("/cameras", { ...v, id: slug(v.name, registry.cameras) }));
-  el("cameraForm").reset();
+  const v = cameraOf(el("cameraForm")), { saved, last, ...old } = changing || { id: slug(v.name, registry.cameras) };
+  render(await api("/cameras", { ...old, ...v }));
+  el("cameraBox").close();
+  el("cameraForm").elements.password.value = ""; // a senha não fica na página
+  notice("Câmera salva.");
 }, "onsubmit");
 task("entityForm", async () => {
   render(await api("/entities", values(el("entityForm"))));
@@ -1344,7 +1415,7 @@ task("findDevices", async () => {
 });
 for (const [id, provider] of [["compareLocal", "ollama"], ["compareCloud", "gemini"]])
   task(id, async () => {
-    if (provider === "gemini" && !confirm(t("A imagem desenhada será enviada ao Google e pode ter custo. Continuar?"))) return;
+    if (provider === "gemini" && !(await confirmBox("A imagem desenhada será enviada ao Google e pode ter custo. Continuar?", { title: "Testar Gemini" }))) return;
     const r = await api("/compare", { providers: [provider] });
     el("compareImage").src = "data:image/jpeg;base64," + r.image;
     el("compareImage").hidden = false;
@@ -1365,7 +1436,7 @@ async function drawUsage() {
     row(["Pesquisas no Google", n(u.today.searches), "—", n(u.month.searches), "—"]));
   el("usage").replaceChildren(table);
 }
-document.querySelector("[data-go=diagnostics]").addEventListener("click", () => drawUsage().catch((err) => notice(err.message)));
+document.querySelector("[data-go=diagnostics]").addEventListener("click", () => drawUsage().catch((err) => notice(err)));
 task("diagRun", async () => {
   const d = await api("/diagnostics");
   el("layers").replaceChildren(...d.layers.map((l) => card(l.name, l.ok ? "ok" : "verificar", l.ok, [l.detail, l.fix])));
@@ -1405,12 +1476,19 @@ task("copySkill", async () => {
 });
 for (const b of document.querySelectorAll("[data-go]"))
   b.onclick = async () => {
-    for (const x of document.querySelectorAll("[data-go]")) x.classList.toggle("on", x === b);
+    for (const x of document.querySelectorAll("[data-go]")) {
+      x.classList.toggle("on", x === b);
+      x === b ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current");
+    }
+    sideMenu(false);
+    if (el("desk").dataset.shown !== b.dataset.go) scrollTo(0, 0);
+    el("desk").dataset.shown = b.dataset.go;
+    document.title = b.textContent + " · DomusMind";
     for (const m of document.querySelectorAll(".screen")) m.hidden = m.dataset.view !== b.dataset.go;
     facePanel.leave();
     voicePanel.leave();
     meetPanel.stop();
-    if (b.dataset.go === "desk") meetPanel.refresh().catch((err) => notice(err.message));
+    if (b.dataset.go === "desk") meetPanel.refresh().catch((err) => notice(err));
     // A conversa por voz continua em qualquer tela, com um aviso fixo para voltar ou encerrar; sem ela, sair da Central desliga a webcam.
     if (b.dataset.go !== "desk" && !(talking && el("talkSee").checked)) reset(), refresh();
     talkBar();
@@ -1421,9 +1499,21 @@ for (const b of document.querySelectorAll("[data-go]"))
       if (b.dataset.go === "terminals" || b.dataset.go === "vision") render(await api("/registry"));
       if (b.dataset.go === "help") await setup();
     } catch (err) {
-      notice(err.message);
+      notice(err);
     }
   };
+// No celular, o menu é uma gaveta.
+function sideMenu(open) {
+  const was = "menu" in document.body.dataset;
+  if (open) document.body.dataset.menu = "";
+  else delete document.body.dataset.menu;
+  el("menuGo").setAttribute("aria-expanded", String(open));
+  if (open) document.querySelector("nav .on")?.focus();
+  else if (was && el("tools").contains(document.activeElement)) el("menuGo").focus();
+}
+el("menuGo").onclick = () => sideMenu(!("menu" in document.body.dataset));
+el("menuShade").onclick = () => sideMenu(false);
+document.addEventListener("keydown", (e) => e.key === "Escape" && sideMenu(false));
 // O INICIAR abre o painel já autenticado: o token vem após o #, que não sai do navegador, e some do endereço.
 {
   const m = /^#token=([\w-]{32,})$/.exec(location.hash);

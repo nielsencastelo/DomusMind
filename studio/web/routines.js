@@ -113,7 +113,7 @@ const routinePanel = (() => {
   }
   function drawInline() {
     const [cards, create] = list(async r => { go("routines"); await refresh(); edit(r); }, true);
-    inline.replaceChildren(node("b", "Suas rotinas"), data.routines.length ? cards : node("p", "Nenhuma rotina ainda."),
+    inline.replaceChildren(node("b", "Suas rotinas"), data.routines.length ? cards : node("p", "Nenhuma rotina ainda.", "empty"),
       row(create, button("Abrir a tela", () => document.querySelector("[data-go=routines]").click())),
       node("p", "Peça falando, como “cria uma rotina”, “muda para as nove” ou “apaga essa”, ou use os botões.", "meta"));
   }
@@ -121,7 +121,7 @@ const routinePanel = (() => {
     const [cards, create] = list(edit);
     if (inline?.isConnected) drawInline();
     listBox.replaceChildren(heading("Minhas rotinas", create), ...(data.broken ? [node("p", "As rotinas não abrem com esta STORAGE_KEY. Restaure a chave.", "warn")] : []),
-      data.routines.length ? cards : node("p", "Nenhuma rotina ainda."));
+      data.routines.length ? cards : node("p", "Nenhuma rotina ainda.", "empty"));
     drawLooks(Object.assign({}, ...data.watch.map(w => w.looks)));
     drawEyes();
     drawPhone();
@@ -185,7 +185,7 @@ const routinePanel = (() => {
         notice("Rotina salva.");
         await sync();
       } catch (err) {
-        notice(err.message);
+        notice(err);
       } finally {
         save.disabled = false;
       }
@@ -245,7 +245,7 @@ const routinePanel = (() => {
         store("domus_eyes", on.checked ? [...rest, {id: x.deviceId, name: name.value.trim() || "Webcam"}] : rest);
         if (eyes.size) await restart();
       };
-      on.onchange = name.onchange = () => save().catch(err => notice(err.message));
+      on.onchange = name.onchange = () => save().catch(err => notice(err));
       line.append(a, b);
       return line;
     }));
@@ -432,7 +432,7 @@ const routinePanel = (() => {
       const p = node("p", new Date(x.at * 1000).toLocaleString(LANG) + " · " + x.text);
       p.setAttribute("translate", "no");
       return p;
-    }) : [node("p", "Nenhum aviso.")]));
+    }) : [node("p", "Nenhum aviso.", "empty")]));
   }
 
   // ---- celular
@@ -445,7 +445,7 @@ const routinePanel = (() => {
         data = await api("/routines/phone", {phone: field.value});
         draw();
       } catch (err) {
-        notice(err.message);
+        notice(err);
       }
     };
     phoneBox.replaceChildren(node("h2", "Aviso no celular"),
@@ -472,7 +472,7 @@ const routinePanel = (() => {
   }
   document.querySelector("[data-go=routines]").addEventListener("click", () => {
     close();
-    refresh().then(poll).catch(err => notice(err.message));
+    refresh().then(poll).catch(err => notice(err));
   });
   window.addEventListener("pagehide", release);
   // Assim que alguém entra no painel, retoma a vigilância que estava ligada.

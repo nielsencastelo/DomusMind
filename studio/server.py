@@ -35,7 +35,7 @@ from models import (
     v1_id,
 )
 
-VERSION = "1.5.0"  # aparece no rodapé do painel: suba a cada mudança
+VERSION = "1.6.0"  # aparece no rodapé do painel: suba a cada mudança
 log = logging.getLogger("domus")
 
 ROOT = Path(__file__).resolve().parent
@@ -163,7 +163,7 @@ def health():
 
 @app.get("/assets/{f}")
 def asset(f: str):
-    if f not in ["ui.js", "i18n.js", "faces.js", "wall.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "routines.js", "memory.js", "tick.js", "style.css"] or not (ROOT / "web" / f).is_file():
+    if f not in ["dialog.js", "ui.js", "i18n.js", "faces.js", "wall.js", "speakers.js", "meet.js", "house.js", "ha-return.js", "routines.js", "memory.js", "tick.js", "style.css"] or not (ROOT / "web" / f).is_file():
         fail("Arquivo ausente", 404)
     return FileResponse(ROOT / "web" / f)
 

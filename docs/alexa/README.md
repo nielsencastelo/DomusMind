@@ -1,10 +1,12 @@
 # Alexa: Set up and use
 
-Guide for users who want to use Domus with a standard Echo device. The Echo is not modified, and your lights and routines remain unchanged. The dashboard includes a summary of this guide on the **Help** screen, which also shows which steps have already been completed.
+Guide for anyone who wants to use Domus with a standard Echo device. The Echo is not modified, and your lights and routines remain unchanged. The dashboard includes a summary of this guide on the **Help** screen, which also shows which steps have already been completed.
+
+**Status on December 24, 2026:** tested with a simulated Alexa. Not yet tested with the real Amazon service and a real Echo.
 
 ## How it works
 
-You speak to the Echo → Amazon sends the text to **your website** → your home computer searches for the query, consults the AI, and generates a response → the Echo speaks the response.
+You speak to the Echo → Amazon sends the text to **your website** → your home computer fetches the question, consults the AI, and answers → the Echo speaks the answer.
 
 | Component | What it is | Cost |
 |---------|-----------|------|
@@ -16,22 +18,22 @@ The computer, Docker, and Ollama must be powered on for Domus to respond.
 
 # Part 1 · Setup (once)
 
-Have ready: your Amazon **Echo account**, access to the dashboard, FTP and SSH for your hosting service, and Studio already responding in the dashboard.
+Have ready: the **Echo's** Amazon account, access to the dashboard, FTP and SSH for your hosting service, and Studio already responding in the dashboard.
 
 ## 1. Prepare Studio
 
 1. Open <http://localhost:8787>. If a model selection prompt appears, choose one and click **Use this model**.
-2. In **Assistant**, check **Enable voice bridge**. To use camera, also check **Allow camera access via voice**.
+2. In **Assistant**, check **Enable the voice bridge (Alexa and Assist)**. To use a camera, also check **Allow camera use by voice**.
    Save the settings.
 
-✅ *Check:* In **Help → Verify Steps**, the first two lines show ✓.
+✅ *Check:* In **Help → Check steps**, the first two lines show ✓.
 
 ## 2. Create the Skill
 
 1. Log in to <https://developer.amazon.com/alexa/console/ask> using your Echo account and click **Create Skill**.
 2. Name: `Central Domus`. Primary language: **Portuguese (BR)**.
 3. Type: **Custom**. Hosting: **Provision your own**. Initial template: **Start from Scratch**.
-4. Open **Interaction Model → JSON Editor**. In Domus dashboard, go to **Help**, click **Copy Skill Model**, and paste it into the editor, replacing everything.
+4. Open **Interaction Model → JSON Editor**. In the Domus dashboard, go to **Help**, click **Copy skill model**, and paste it into the editor, replacing everything.
 5. Save and click **Build**. Wait for the success notification.
 6. Copy the **Skill ID**: it starts with `amzn1.ask.skill.` and appears in the **Endpoint** section.
 
@@ -41,13 +43,13 @@ Button names may vary slightly as they are from Amazon.
 
 ## 3. Publish the Website
 
-**On VPS**: Follow [Bridge in Docker](../kinghost/docker.md#on-a-vps), and replace `https://nazaap.com/domus` with your actual domain address.
+**On a VPS**: Follow [Bridge in Docker](../kinghost/docker.md#on-a-vps) and, in the rest of this guide, replace `https://nazaap.com/domus` with its address.
 
-**On KingHost**: Follow steps 2 to 5 of [Publish on KingHost](../kinghost/README.md#2-create-the-application-on-kinghost). You'll need the Skill ID. At the end, save the line `RELAY_TOKEN=...`, which is a password.
+**On KingHost**: Follow **steps 2 to 5** of [Publish on KingHost](../kinghost/README.md#2-create-the-application-on-kinghost). You'll need the Skill ID. At the end, save the line `RELAY_TOKEN=...`, which is a password.
 
 ✅ *Check:* `https://nazaap.com/domus/` displays "Domus no ar." (Domus is online)
 
-## 4. Power on the Home Computer
+## 4. Connect the Home Computer
 
 1. In `studio/.env`, add:
 
@@ -58,7 +60,7 @@ Button names may vary slightly as they are from Amazon.
 
 2. Run `./INICIAR.ps1` on Windows, or `bash iniciar.sh` in WSL. With `RELAY_URL` filled, it also starts the agent.
 
-✅ *Check:* In **Help → Verify Steps**, "Agent connected to site" shows ✓.
+✅ *Check:* In **Help → Check steps**, "Agent connected to the website" shows ✓.
 
 ## 5. Link the Skill to the Website
 
@@ -69,7 +71,7 @@ Button names may vary slightly as they are from Amazon.
 
 ## 6. Authorize the Echo
 
-1. Say **"Alexa, abrir Central Domus"**. The expected response is "This device has not yet been authorized."
+1. Say **"Alexa, abrir Central Domus"** (Alexa, open Central Domus). The expected response is "Este aparelho ainda não foi autorizado" (This device has not been authorized yet).
 2. On the server, via SSH, view the device code and authorize it:
 
    ```bash
@@ -78,9 +80,9 @@ Button names may vary slightly as they are from Amazon.
    python manage.py aparelhos --autorizar CODIGO_DE_64_CARACTERES
    ```
 
-3. In the dashboard, under **Terminals**, register the same code with type **Original Echo (skill)**. Check **General Questions**. If using Gemini as AI, check **Allow this terminal to use Gemini**. Optionally, check **Access camera** and select the permitted camera.
+3. In the dashboard, under **Terminals**, register the same code with type **Original Echo (skill)**. Check **General questions**. If the AI is Gemini, check **Allow this terminal to use Gemini**. Optionally, also check **Use camera** and the permitted camera.
 
-✅ *Check:* Saying "Alexa, abrir Central Domus" returns "Domus ready." After the first question, all steps in **Help** show ✓.
+✅ *Check:* "Alexa, abrir Central Domus" gets the response "Domus pronto" (Domus ready). After the first question, all steps in **Help** show ✓.
 
 For another Echo under the same account, repeat only step 6.
 
@@ -90,43 +92,43 @@ The skill only accepts Brazilian Portuguese. Start with **"Alexa, abrir Central 
 
 | Say | What happens |
 |---|---|
-| "pergunte quanto é sete vezes oito" | answers a general question |
-| "me explique por que o céu é azul" | same, with a different phrase |
-| "verifique a câmera" | takes a new photo and describes it |
-| "na câmera, há uma pessoa" | responds based on the latest photo |
-| "na câmera do escritório, há uma caixa" | uses the camera in that room, if permitted |
-| "resultado" | repeats the last response for up to 50 seconds |
-| "sair" | returns to normal Alexa functionality |
+| "pergunte quanto é sete vezes oito" (ask how much is seven times eight) | answers a general question |
+| "me explique por que o céu é azul" (explain to me why the sky is blue) | same, with a different phrase |
+| "verifique a câmera" (check the camera) | takes a new photo and describes it |
+| "na câmera, há uma pessoa" (on the camera, is there a person) | answers about the new photo |
+| "na câmera do escritório, há uma caixa" (on the office camera, is there a box) | uses the camera in that room, if permitted |
+| "resultado" (result) | repeats the last answer, for up to 50 seconds |
+| "sair" (exit) | returns to the normal Alexa |
 
-- **Start general questions with "pergunte" or "me explique".** Without this, Alexa might not understand.
-- **It took too long?** Domus says it's processing. Wait a few seconds and say "resultado". This is common on the first question of the day, while the model loads.
-- **Lights and routines are outside Central Domus:** Say "Alexa, acenda a luz do escritório" as usual.
-- **Webcam does not work by voice.** EMEET is only used through the dashboard; for voice, use a camera registered in **Vision**.
+- **Start general questions with "pergunte" (ask) or "me explique" (explain to me).** Without this, Alexa might not understand.
+- **Taking too long?** Domus says it's processing. Wait a few seconds and say "resultado". This is common on the first question of the day, while the model loads.
+- **Lights and routines stay outside Central Domus:** say "Alexa, acenda a luz do escritório" (turn on the office light), as usual.
+- **Webcams do not work by voice.** The EMEET is only used through the dashboard; for voice, use a camera registered in **Vision**.
 
 ## Useful Tips
 
 - Anyone near the Echo can ask, including about the camera. Grant camera access only where it makes sense.
 - The question and answer in text pass through Amazon and your website. Photos do not.
-- The AI can make mistakes. Do not use responses for security, doors, or alarms.
+- The AI can make mistakes. Do not rely on its answers for security, gates, or alarms.
 
 # Part 3 · When Something Doesn't Work
 
-Start with **Help → Check Steps** and then **Diagnosis → Check Now**.
+Start with **Help → Check steps** and then **Diagnostics → Check now**.
 
 | What you hear or see | What to do |
 |---|---|
-| Alexa cannot find Central Domus | Skill in **Development**, same account as the Echo, Brazilian Portuguese language, and Build set |
-| "There was a problem with the skill's response" | Endpoint with `/alexa/` and trailing slash; website is up; check hosting error logs |
-| "This device has not been authorized yet" | Step 6, item 2 |
-| "Domus did not authorize this request" | Step 6, item 3, and the voice bridge from Step 1 |
-| "Domus computer is off or has no internet" | Turn on the computer and Docker; check Step 4 |
-| "I'm still processing" repeated multiple times | Model is too large; choose a smaller one in **Assistant** |
-| Responds about the wrong camera | Specify the room, and verify the room name in **Vision** |
-| Diagnosis: "The site rejected the RELAY_TOKEN" | The value in `studio/.env` differs from what is in the site's `.env` file |
+| Alexa cannot find Central Domus | Skill in **Development**, same account as the Echo, Brazilian Portuguese language, and Build completed |
+| "Houve um problema com a resposta da skill" (There was a problem with the skill's response) | Endpoint with `/alexa/` and trailing slash; website is up; check the hosting error log |
+| "Este aparelho ainda não foi autorizado" (This device has not been authorized yet) | Step 6, item 2 |
+| "O Domus não autorizou este pedido" (Domus did not authorize this request) | Step 6, item 3, and the voice bridge from Step 1 |
+| "O computador do Domus está desligado ou sem internet" (The Domus computer is off or has no internet) | Turn on the computer and Docker; check Step 4 |
+| "Ainda estou processando" (I'm still processing) several times | Model is too large; choose a smaller one in **Assistant** |
+| Answers about the wrong camera | Name the room, and check its name in **Vision** |
+| Diagnostics: "The website refused the RELAY_TOKEN" | The value in `studio/.env` differs from what is in the site's `.env` file |
 
 ## Pause or Remove
 
-- **Pause:** Uncheck **Enable Voice Bridge** in **Assistant**.
+- **Pause:** Uncheck **Enable the voice bridge (Alexa and Assist)** in **Assistant**.
 - **Block an Echo:** Revoke it in **Terminals**.
 - **Remove everything:** See [Shutdown](../kinghost/README.md#shutdown). Alexa continues to function normally.
 
