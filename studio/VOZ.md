@@ -1,15 +1,15 @@
-# DomusMind Studio 1.1 · Voz e automação
+# DomusMind Studio 1.1 · Voice and automation
 
-**Alexa sem AWS nem Cloudflare:** [guia da Alexa](../docs/alexa/README.md), no lugar das etapas 5 e 6.
+**Alexa without AWS or Cloudflare:** [Alexa guide](../docs/alexa/README.md), instead of steps 5 and 6.
 
-Guias curtos: [Home Assistant](../docs/voice-1.1/INSTALACAO_HA.md) · [Alexa](../docs/voice-1.1/ALEXA.md) ·
-[contrato da ponte](../docs/voice-1.1/CONTRATO_V2.md). Este arquivo detalha as etapas externas.
+Short guides: [Home Assistant](../docs/voice-1.1/INSTALACAO_HA.md) · [Alexa](../docs/voice-1.1/ALEXA.md) ·
+[bridge contract](../docs/voice-1.1/CONTRATO_V2.md). This file details the external steps.
 
-## 1 · Teste no Precision antes de abrir a skill
+## 1 · Test on the Precision before opening the skill
 
-No Studio selecione modelos, confirme uma pergunta e uma captura reais e salve. Ative a ponte de voz. Habilite a consulta à Hikvision por voz apenas se concordar que qualquer pessoa perto do Echo autorizado possa ouvir a descrição. Os dois controles começam desligados.
+In Studio, select models, confirm one real question and one real capture, and save. Enable the voice bridge. Enable Hikvision queries by voice only if you accept that anyone near the authorized Echo may hear the description. Both controls start disabled.
 
-No diretório studio use Python local no host (py -3 no Windows ou python3 no WSL).
+In the studio directory, use the host's local Python (py -3 on Windows or python3 on WSL).
 
 ```bash
 python3 test_voice_local.py ask
@@ -17,89 +17,89 @@ python3 test_voice_local.py camera "Há alguma caixa na imagem?"
 python3 test_voice_local.py result
 ```
 
-Antes do primeiro Echo, o teste sem cadastro aceita texto local. A opção camera pede autorização e não captura nada. Para testar visão, cadastre o hash SHA-256 de `local-dm-test` como Echo de teste e vincule uma câmera sintética. Após o primeiro cadastro, dispositivos fora da lista recebem 403, inclusive após excluir o último Echo. O script usa VOICE_TOKEN de studio/.env, separado de ADMIN_TOKEN. O Echo recebe só texto, nenhuma foto. Uma consulta usa até 3,4 segundos antes de devolver uma mensagem de espera. A tarefa tem limite lógico de 35 segundos. Diga “resultado” antes de completar 50 segundos desde a consulta. Se a sessão expirar, abra de novo. Use o mesmo Echo. Cada terminal mantém apenas seu resultado mais recente. Não habilite múltiplos workers.
+Before the first Echo, the unregistered test accepts local text. The camera option asks for authorization and captures nothing. To test vision, register the SHA-256 hash of `local-dm-test` as a test Echo and link a synthetic camera. After the first registration, devices outside the list receive 403, even after the last Echo is deleted. The script uses VOICE_TOKEN from studio/.env, separate from ADMIN_TOKEN. The Echo receives only text, no photos. A query takes up to 3.4 seconds before returning a wait message. The task has a logical limit of 35 seconds. Say “resultado” (“result”) within 50 seconds of the query. If the session expires, open it again. Use the same Echo. Each terminal keeps only its most recent result. Do not enable multiple workers.
 
-## 2 · Escolha de terminal
+## 2 · Choosing a terminal
 
-**Echo Dot 4 original** — preserve o software e os vínculos atuais. Diga “Alexa, abrir Central Domus” e depois “na câmera, quantas pessoas estão visíveis?” ou “pergunte por que o céu é azul”. Diga “sair” antes de comandos Sonoff. Teste a pronúncia no simulador pt-BR. Não é substituição da palavra de ativação. Esta via usa Amazon, AWS e o proxy externo, inclusive quando o modelo é local. Para montar a skill, use as etapas 5 e 6 abaixo. Todos os arquivos JSON, Lambda e YAML ficam em studio/integrations. Os segredos desta instalação ficam em studio/.env.
+**Original Echo Dot 4** — keep the current software and links. Say “Alexa, abrir Central Domus” (“Alexa, open Central Domus”) and then “na câmera, quantas pessoas estão visíveis?” (“on the camera, how many people are visible?”) or “pergunte por que o céu é azul” (“ask why the sky is blue”). Say “sair” (“exit”) before Sonoff commands. Test the pronunciation in the pt-BR simulator. This does not replace the wake word. This path uses Amazon, AWS, and the external proxy, even when the model is local. To build the skill, use steps 5 and 6 below. All JSON, Lambda, and YAML files are in studio/integrations. The secrets for this installation are in studio/.env.
 
-**Satélite do Home Assistant** — aproveite a integração por protocolo do Echo Dot Assist, sem instalar código de firmware no Precision. O satélite já funcional pode ser ligado ao Assist pelo ESPHome e as frases do HA acionam o Studio. A etapa 8 é independente da Lambda. Os dois terminais podem coexistir. Não é necessário usar o Echo Dot Assist para configurar a skill. Não há imagem de firmware neste pacote.
+**Home Assistant satellite** — take advantage of Echo Dot Assist's protocol integration, without installing firmware code on the Precision. The already working satellite can be connected to Assist through ESPHome, and HA phrases trigger Studio. Step 8 is independent of Lambda. The two terminals can coexist. You do not need Echo Dot Assist to configure the skill. There is no firmware image in this package.
 
-## 3 · Configuração da câmera
+## 3 · Camera configuration
 
-A ponte usa apenas as câmeras marcadas para o terminal em Terminais. A principal é configurada em Visão, que também aceita outras. A imagem não é persistida no volume. O fornecedor de IA pode ter políticas próprias de retenção. A webcam do navegador não é acessível pela skill. O pt-BR.json não cita cômodos. Com uma câmera autorizada, é possível dizer “verifique a câmera” sem indicar o cômodo.
+The bridge uses only the cameras ticked for the terminal in Terminals. The main one is configured in Vision, which also accepts others. The image is not persisted in the volume. The AI provider may have its own retention policies. The browser webcam is not accessible to the skill. pt-BR.json does not mention rooms. With one authorized camera, you can say “verifique a câmera” (“check the camera”) without naming the room.
 
-## 4 · Rede do Home Assistant
+## 4 · Home Assistant network
 
-Se o HA estiver no Compose original e o Studio no projeto separado, o hostname studio não será resolvido automaticamente. A forma recomendada é o arquivo compose.ha.yaml, descrito em [INSTALACAO_HA.md](../docs/voice-1.1/INSTALACAO_HA.md#2-rede). Como alternativa temporária, para associar a instância original à rede do Studio, execute na raiz DomusMind, com ambos em execução, no WSL:
+If HA is in the original Compose and Studio is in the separate project, the hostname studio will not be resolved automatically. The recommended way is the compose.ha.yaml file, described in [INSTALACAO_HA.md](../docs/voice-1.1/INSTALACAO_HA.md#2-network). As a temporary alternative, to attach the original instance to the Studio network, run this from the DomusMind root on WSL, with both running:
 
 ```bash
 docker network connect domus-studio_default "$(docker compose ps -q homeassistant)"
 ```
 
-A rede é a padrão criada pelo Compose de studio. Se personalizou nomes, confira docker network ls. Repita após recriar o container do HA ou configure uma rede externa compartilhada nos arquivos Compose. Para desfazer, use docker network disconnect com os mesmos argumentos antes de desligar o Studio. Confie apenas em containers autorizados nessa rede. Se usa outro host, precisa de uma rota protegida até a porta de voz. Não use a porta administrativa. Não há necessidade desta conexão para o botão Estado no HA quando HA_URL já funciona.
+The network is the default one created by the studio Compose. If you customized names, check docker network ls. Repeat this after recreating the HA container, or configure a shared external network in the Compose files. To undo it, use docker network disconnect with the same arguments before shutting down Studio. Trust only authorized containers on this network. If you use another host, you need a protected route to the voice port. Do not use the administrative port. This connection is not needed for the HA state button when HA_URL already works.
 
-## 5 · Ligar a Lambda ao servidor residencial
+## 5 · Connect Lambda to the home server
 
-Para usar o Echo original, a Lambda precisa alcançar a ponte. O exemplo usa domínio próprio gerenciado pela Cloudflare, Cloudflare Tunnel e Access. Se quiser só Home Assistant em rede local, pule as etapas 5 e 6.
+To use the original Echo, Lambda must reach the bridge. The example uses your own domain managed by Cloudflare, Cloudflare Tunnel, and Access. If you only want Home Assistant on the local network, skip steps 5 and 6.
 
-1. Escolha um subdomínio exclusivo, por exemplo voz.seudominio.com. Na Cloudflare Zero Trust crie um Service Token chamado domus-lambda. Copie Client ID e Client Secret para um cofre e anote o vencimento.
-2. Em Access → Applications crie uma aplicação Self-hosted para o hostname inteiro. Use política **Service Auth** com inclusão somente desse Service Token, sem Bypass nem acesso público. Configure a proteção antes de publicar o hostname.
-3. Em Networks → Connectors → Cloudflare Tunnels crie um tunnel gerenciado. Instale cloudflared como serviço no mesmo sistema onde 127.0.0.1:8011 funciona. Siga o comando gerado pelo painel para o seu sistema. Não compartilhe o token de instalação. Em WSL, teste a conectividade e garanta que o serviço inicia com o host.
-4. Adicione uma rota de aplicação publicada para o subdomínio com origem HTTP em http://127.0.0.1:8011. A URL externa será https://voz.seudominio.com/voice. Nunca encaminhe para o painel, o backend geral, o banco ou a câmera.
-5. Sem credenciais, um POST de teste externo deve ser bloqueado por Access (403 ou redirecionamento de autenticação). Se a ponte receber diretamente e retornar 422, revise a política. Se receber 200, desative a rota até corrigir. A ponte exige ainda Authorization Bearer independente. Desabilite cache para esse host e evite registros de conteúdo.
-6. Consulte [Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) e [Service Tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/). Revise custos AWS, domínio e provedores antes de ativar.
+1. Choose a dedicated subdomain, for example voz.seudominio.com. In Cloudflare Zero Trust, create a Service Token named domus-lambda. Copy the Client ID and Client Secret to a vault and note the expiration date.
+2. In Access → Applications, create a Self-hosted application for the entire hostname. Use a **Service Auth** policy that includes only this Service Token, with no Bypass or public access. Configure the protection before publishing the hostname.
+3. In Networks → Connectors → Cloudflare Tunnels, create a managed tunnel. Install cloudflared as a service on the same system where 127.0.0.1:8011 works. Follow the command generated by the Cloudflare dashboard for your system. Do not share the installation token. On WSL, test connectivity and make sure the service starts with the host.
+4. Add a published application route for the subdomain with HTTP origin http://127.0.0.1:8011. The external URL will be https://voz.seudominio.com/voice. Never route to the dashboard, the general backend, the database, or the camera.
+5. Without credentials, an external test POST must be blocked by Access (403 or an authentication redirect). If the bridge receives it directly and returns 422, review the policy. If you get 200, disable the route until it is fixed. The bridge also requires an independent Authorization Bearer. Disable caching for this host and avoid logging content.
+6. See [Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) and [Service Tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/). Review AWS, domain, and provider costs before enabling it.
 
-## 6 · Criar a skill privada de desenvolvimento
+## 6 · Create the private development skill
 
-1. Entre no [Alexa Developer Console](https://developer.amazon.com/alexa/console/ask) com a mesma conta Amazon do Echo. Crie uma skill Custom, português Brasil, provisionamento próprio, modelo inicial vazio. Use o nome Central Domus. Copie o Skill ID.
-2. Em Build → Interaction Model → JSON Editor cole pt-BR.json. Salve e execute Build Model. O nome de invocação é “central domus”. Se a pronúncia for reconhecida de forma inconsistente, altere o nome na skill, reconstrua e teste. A pergunta livre precisa da expressão inicial “pergunte” ou “me explique”.
-3. Na [AWS Lambda](https://console.aws.amazon.com/lambda/) selecione **us-east-1**, crie função Python 3.12 com papel básico de execução e logs. Não crie Function URL. Cole lambda_function.py, defina o handler como lambda_function.handler e faça Deploy. Configure 256 MB, timeout de 7 s, sem VPC para este exemplo. Se usar VPC, garanta saída HTTPS.
-4. Adicione o gatilho Alexa Skills Kit com verificação do Skill ID habilitada e preencha o ID exato. Em Configuration → Environment variables cadastre a tabela abaixo. A função não precisa da senha RTSP nem das chaves Gemini. Restrinja quem pode ler os segredos e os logs.
-5. Copie o ARN da função. No Developer Console, em Endpoint, selecione AWS Lambda ARN, preencha o padrão e a região North America se exibida. Salve. Em Test ative Development. Não precisa publicar na loja para teste na mesma conta.
-6. Diga no Echo físico “Alexa, abrir Central Domus”. A primeira tentativa deve responder que o aparelho ainda não está autorizado. Em Monitor → CloudWatch Logs procure “Dispositivo pendente” na hora exata do teste. Copie o hash de 64 caracteres do Echo para ALLOWED_DEVICES e cadastre-o no Studio em Terminais, tipo “Echo original (skill)”. Use apenas o aparelho verificado. O simulador terá outro hash. Verifique a conta e o idioma pt-BR se a skill não abrir. O hash identifica o aparelho, não a pessoa.
-7. Repita a abertura, diga “verifique a câmera”, espere a resposta e diga “resultado” se solicitado. Depois diga “pergunte quanto é sete vezes oito”. Finalize com “sair”. Fora da skill, teste seu comando Sonoff habitual. Se necessário, reabra a skill para pedir o resultado antes de 50 s.
+1. Sign in to the [Alexa Developer Console](https://developer.amazon.com/alexa/console/ask) with the same Amazon account as the Echo. Create a Custom skill, Brazilian Portuguese, self-provisioned, with an empty starting template. Use the name Central Domus. Copy the Skill ID.
+2. In Build → Interaction Model → JSON Editor, paste pt-BR.json. Save and run Build Model. The invocation name is “central domus”. If the pronunciation is recognized inconsistently, change the name in the skill, rebuild, and test. A free-form question must start with “pergunte” (“ask”) or “me explique” (“explain to me”).
+3. In [AWS Lambda](https://console.aws.amazon.com/lambda/), select **us-east-1** and create a Python 3.12 function with a basic execution and logging role. Do not create a Function URL. Paste lambda_function.py, set the handler to lambda_function.handler, and click Deploy. Configure 256 MB, a 7 s timeout, and no VPC for this example. If you use a VPC, ensure outbound HTTPS.
+4. Add the Alexa Skills Kit trigger with Skill ID verification enabled and enter the exact ID. In Configuration → Environment variables, add the table below. The function does not need the RTSP password or the Gemini keys. Restrict who can read the secrets and logs.
+5. Copy the function ARN. In the Developer Console, under Endpoint, select AWS Lambda ARN and fill in the default and the North America region if shown. Save. In Test, enable Development. You do not need to publish to the store to test on the same account.
+6. Say “Alexa, abrir Central Domus” (“Alexa, open Central Domus”) to the physical Echo. The first attempt should answer that the device is not authorized yet. In Monitor → CloudWatch Logs, look for “Dispositivo pendente” (“Pending device”) at the exact time of the test. Copy the Echo's 64-character hash to ALLOWED_DEVICES and register it in Studio under Terminals, type “Original Echo (skill)”. Use only the verified device. The simulator will have a different hash. Check the account and the pt-BR language if the skill does not open. The hash identifies the device, not the person.
+7. Open the skill again, say “verifique a câmera” (“check the camera”), wait for the answer, and say “resultado” (“result”) if asked. Then say “pergunte quanto é sete vezes oito” (“ask what seven times eight is”). Finish with “sair” (“exit”). Outside the skill, test your usual Sonoff command. If necessary, reopen the skill to ask for the result before 50 s.
 
-| Variável na Lambda | Valor |
+| Lambda variable | Value |
 |---|---|
-| SKILL_ID | ID que começa com amzn1.ask.skill. |
-| ALLOWED_DEVICES | Inicialmente pendente. Depois hash do aparelho. Vários hashes separados por vírgula sem espaços. Cadastre os mesmos em Terminais |
+| SKILL_ID | ID that starts with amzn1.ask.skill. |
+| ALLOWED_DEVICES | Initially pending. Then the device hash. Multiple hashes separated by commas without spaces. Register the same ones in Terminals |
 | VOICE_URL | https://voz.seudominio.com/voice |
-| VOICE_TOKEN | Mesmo VOICE_TOKEN de studio/.env |
-| CF_ID | Client ID do Service Token |
-| CF_SECRET | Client Secret do Service Token |
+| VOICE_TOKEN | Same VOICE_TOKEN as in studio/.env |
+| CF_ID | Service Token Client ID |
+| CF_SECRET | Service Token Client Secret |
 
-O prazo da Alexa costuma ser cerca de oito segundos e mensagens progressivas não ampliam esse limite. A Lambda usa timeout de socket de 5 s e a ponte devolve estado pendente se necessário. Rede lenta ou inicialização a frio ainda podem causar timeout. A skill não envia retorno espontâneo. “Tem alguém na câmera” é um comando visual. “Pergunte se tem alguém em casa” é texto geral e não abre a câmera.
+Alexa's deadline is usually about eight seconds, and progressive messages do not extend it. Lambda uses a 5 s socket timeout, and the bridge returns a pending state if necessary. A slow network or a cold start can still cause a timeout. The skill does not send unsolicited responses. “Tem alguém na câmera” (“Is there anyone on the camera”) is a visual command. “Pergunte se tem alguém em casa” (“Ask if there is anyone at home”) is general text and does not open the camera.
 
-Referências da Amazon — [Lambda e região](https://developer.amazon.com/en-US/docs/alexa/custom-skills/host-a-custom-skill-as-an-aws-lambda-function.html), [slots](https://developer.amazon.com/en-US/docs/alexa/custom-skills/slot-type-reference.html), [simulador](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-your-skill.html), [prazo de resposta](https://developer.amazon.com/en-US/docs/alexa/custom-skills/send-the-user-a-progressive-response.html).
+Amazon references — [Lambda and region](https://developer.amazon.com/en-US/docs/alexa/custom-skills/host-a-custom-skill-as-an-aws-lambda-function.html), [slots](https://developer.amazon.com/en-US/docs/alexa/custom-skills/slot-type-reference.html), [simulator](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-your-skill.html), [response deadline](https://developer.amazon.com/en-US/docs/alexa/custom-skills/send-the-user-a-progressive-response.html).
 
-## 7 · Sonoff e outros dispositivos
+## 7 · Sonoff and other devices
 
-Nesta seção, comandos do Compose, .env e cadastro por cômodo referem-se à raiz do projeto original. O Studio tem credenciais próprias em Automação, sem importar automaticamente o token do HA do projeto original.
+In this section, Compose commands, .env, and registration by room refer to the root of the original project. Studio has its own credentials in Automation and does not automatically import the HA token from the original project.
 
-**Para manter o que já funciona, basta a primeira linha da tabela.** O restante permite que o Home Assistant e o chat do DomusMind também controlem dispositivos selecionados.
+**To keep what already works, the first row of the table is enough.** The rest lets Home Assistant and the DomusMind chat also control selected devices.
 
-| Situação | Como proceder |
+| Situation | What to do |
 |---|---|
-| A Alexa já liga os Sonoff | Conserve a integração atual, os nomes e as rotinas. Não exponha novamente os mesmos dispositivos do Home Assistant à Alexa. |
-| Sonoff Wi-Fi tradicional no eWeLink | Confira modelo e firmware na lista do [SonoffLAN](https://github.com/AlexxIT/SonoffLAN), integração comunitária. Em Home Assistant Container instale [HACS](https://www.hacs.xyz/docs/use/download/download/) na instância correta, procure SonoffLAN, baixe, reinicie, adicione a integração Sonoff em Dispositivos e serviços e siga a autenticação eWeLink. Comece por um relé de iluminação. Verifique no app se o vínculo com Alexa continuou funcionando. |
-| Sonoff Matter | Se já está em um controlador, use o compartilhamento multiadministrador para adicionar ao [Home Assistant Matter](https://www.home-assistant.io/integrations/matter/). A instalação Container exige servidor Matter à parte e rede adequada. Não faça reset para testar. |
-| Sonoff Zigbee em hub existente | Procure a integração específica do hub. Um novo pareamento pode remover o dispositivo da rede anterior. Mantenha no hub atual enquanto verifica a compatibilidade. |
-| Outros aparelhos | Registre fabricante, modelo, protocolo, cômodo, integração atual, entidade no HA, ações permitidas e teste de retorno de estado. Não assuma suporte universal. |
+| Alexa already turns on the Sonoff devices | Keep the current integration, names, and routines. Do not expose the same Home Assistant devices to Alexa again. |
+| Traditional Wi-Fi Sonoff on eWeLink | Check the model and firmware in the list for [SonoffLAN](https://github.com/AlexxIT/SonoffLAN), a community integration. In Home Assistant Container, install [HACS](https://www.hacs.xyz/docs/use/download/download/) on the correct instance, search for SonoffLAN, download it, restart, add the Sonoff integration under Devices & services, and follow the eWeLink authentication. Start with a lighting relay. Check in the app that the Alexa link still works. |
+| Sonoff Matter | If it is already on a controller, use multi-admin sharing to add it to [Home Assistant Matter](https://www.home-assistant.io/integrations/matter/). The Container installation requires a separate Matter server and a suitable network. Do not reset it to test. |
+| Sonoff Zigbee on an existing hub | Look for the hub's specific integration. Pairing again may remove the device from the previous network. Keep it on the current hub while you check compatibility. |
+| Other devices | Record the manufacturer, model, protocol, room, current integration, HA entity, allowed actions, and state feedback test. Do not assume universal support. |
 
-Para ligar o Home Assistant, a Sonoff e outros aparelhos, siga [aparelhos](../docs/studio/aparelhos.md). Evite tomadas com equipamentos críticos.
+To connect Home Assistant, Sonoff, and other devices, follow [devices](../docs/studio/aparelhos.md). Avoid smart plugs with critical equipment.
 
-## 8 · Satélite do Home Assistant
+## 8 · Home Assistant satellite
 
-O [Echo Dot Assist](https://github.com/Gamer92000/echo-dot-assist) substitui o cliente Alexa no aparelho modificado. O projeto indica instalação manual e voz ainda sem validação completa para o Echo Dot 4 Brownie. Não altere o Echo principal. Esta etapa pressupõe um satélite já funcional, ou outro dispositivo Assist que forneça device_id. O pacote não grava firmware.
+[Echo Dot Assist](https://github.com/Gamer92000/echo-dot-assist) replaces the Alexa client on the modified device. The project states that installation is manual and that voice is not yet fully validated for the Echo Dot 4 Brownie. Do not alter your main Echo. This step assumes an already working satellite, or another Assist device that provides device_id. The package does not flash firmware.
 
-1. No HA, configure o Assist em português e teste primeiro com o agente do próprio Home Assistant. Para fala local use [Whisper e Piper via Wyoming](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/).
-2. Em Dispositivos e serviços, adicione o satélite via ESPHome quando descoberto e selecione o assistente. Veja o [guia do satélite](https://github.com/Gamer92000/echo-dot-assist/wiki/In-Home-Assistant).
-3. Instale o agente DomusMind e autorize o terminal conforme [INSTALACAO_HA.md](../docs/voice-1.1/INSTALACAO_HA.md). Ele permite pergunta livre, “e agora?” e esclarecimentos.
-4. Se preferir frases fixas, use a alternativa por YAML descrita no mesmo guia.
+1. In HA, configure Assist in Portuguese and first test it with Home Assistant's own agent. For local speech, use [Whisper and Piper through Wyoming](https://www.home-assistant.io/voice_control/voice_remote_local_assistant/).
+2. In Devices & services, add the satellite through ESPHome when discovered and select the assistant. See the [satellite guide](https://github.com/Gamer92000/echo-dot-assist/wiki/In-Home-Assistant).
+3. Install the DomusMind agent and authorize the terminal as described in [INSTALACAO_HA.md](../docs/voice-1.1/INSTALACAO_HA.md). It allows free-form questions, “what about now?”, and clarifications.
+4. If you prefer fixed phrases, use the YAML alternative described in the same guide.
 
-O que foi reaproveitado do projeto está em [REUSO.md](../docs/voice-1.1/REUSO.md).
+What was reused from the project is in [REUSO.md](../docs/voice-1.1/REUSO.md).
 
-## 9 · Reversão
+## 9 · Rollback
 
-Desative o teste da skill, o gatilho Lambda, o token de serviço e a rota do túnel. Desative os controles de voz no Studio. Remova as automações específicas se necessário. Revalide a iluminação e as rotinas da Alexa. Não redefina dispositivos. Para voltar o Studio à 1.0, siga [ROLLBACK.md](../docs/voice-1.1/ROLLBACK.md).
+Disable the skill test, the Lambda trigger, the service token, and the tunnel route. Disable the voice controls in Studio. Remove the specific automations if necessary. Recheck the lighting and the Alexa routines. Do not reset devices. To take Studio back to 1.0, follow [ROLLBACK.md](../docs/voice-1.1/ROLLBACK.md).

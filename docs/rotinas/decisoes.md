@@ -1,115 +1,115 @@
-# Decisões
+# Decisions
 
-## 27/12/2026 · 1.3.0 · Câmera parada não é alarme
+## December 27, 2026 · 1.3.0 · A stopped camera is not an alarm
 
-Origem: uso real. Duas câmeras fora da rede disparavam, cada uma, o alarme que repete a cada 12 s por até 5 minutos, em todas as janelas abertas.
+Origin: real use. Two cameras that were off the network each triggered the alarm that repeats every 12 s for up to 5 minutes, in every open window.
 
-| Situação | Antes | Agora |
+| Situation | Before | Now |
 |---|---|---|
-| Câmera que funcionava parou | alarme repetido | escrito e dito uma vez, se foi há menos de 1 minuto e não há conversa nem alarme |
-| Câmera que nem chegou a abrir | "Parei de ver", com alarme | só na lista de avisos; é dito uma vez se uma rotina a cita pelo nome |
-| Painel aberto em várias janelas | todas falavam | fala só a última em que a pessoa clicou; atender em uma encerra o alarme nas outras |
+| A working camera stopped | repeated alarm | written and spoken once, if it happened less than 1 minute ago and there is no conversation or alarm |
+| A camera that never opened | "I lost the camera", with an alarm | only in the alert list; spoken once if a routine mentions it by name |
+| Dashboard open in several windows | all of them spoke | only the last one the person clicked speaks; acknowledging in one ends the alarm in the others |
 
-O alarme insistente continua para o que a rotina vigia, como alguém sair. O celular ainda recebe o aviso de câmera que parou.
-🟢 `test_camera_that_never_opened_is_not_shouted`, `check_panel.py`. 🟡 A escolha de uma só janela não tem teste automático.
+The insistent alarm remains for what the routine watches, such as someone leaving. The phone still receives the alert about a stopped camera.
+🟢 `test_camera_that_never_opened_is_not_shouted`, `check_panel.py`. 🟡 Choosing a single window has no automated test.
 
-## 27/12/2026 · 1.2.0 · O que passa depressa e o que é bicho
+## December 27, 2026 · 1.2.0 · Things that pass quickly and animals
 
-Origem: pedidos do usuário, como avisar quando um gato passar ou quando um parente sair.
+Origin: user requests, such as alerting when a cat passes by or when a relative leaves.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| O servidor compara os quadros e olha assim que algo se mexe, no caso do que passa depressa | Um gato cruza a cena entre duas olhadas de 15 s |
-| Nesse caso, a segunda confirmação é feita na mesma foto, pelo modelo da conversa | Na foto seguinte ele já saiu |
-| Cena parada depois de um "não" espera até 60 s | Menos imagens enviadas e menor custo |
-| Quem lê o pedido diz antes se ele é só presença de pessoa ou uma cena | "Cachorro na cozinha" virava "qualquer pessoa na cozinha" |
-| Parente sem rosto cadastrado: a rotina vale para qualquer pessoa, e a resposta diz isso | Não fingir que reconhece |
+| For things that pass quickly, the server compares frames and looks as soon as something moves | A cat crosses the scene between two looks 15 s apart |
+| In that case, the second confirmation uses the same photo, with the conversation model | By the next photo it is already gone |
+| A still scene after a "no" waits up to 60 s | Fewer images sent and lower cost |
+| Whatever reads the request first says whether it is only a person's presence or a scene | "Dog in the kitchen" became "anyone in the kitchen" |
+| Relative without an enrolled face: the routine applies to anyone, and the answer says so | Do not pretend to recognize them |
 
-**Medição** com o Gemini: 38 de 38 conversas; as seis mais difíceis, 30 de 30 em cinco repetições.
-🟢 `test_what_passes_quickly_is_caught_at_once`, `test_quiet_scene_waits`. 🔴 Falta ver com bichos e câmeras reais.
+**Measurement** with Gemini: 38 of 38 conversations; the six hardest, 30 of 30 in five repetitions.
+🟢 `test_what_passes_quickly_is_caught_at_once`, `test_quiet_scene_waits`. 🔴 Still to be checked with real animals and cameras.
 
-## 27/12/2026 · A ação é conferida pelo resultado
+## December 27, 2026 · The action is checked by its result
 
-Origem: uso real. A rotina "a pessoa **tira** os óculos" olhou a cada 5 segundos e nunca avisou. O Domus vê uma foto parada por vez: o modelo descrevia
-"homem sem óculos" e respondia "não", porque não via o movimento. Na conversa, ele ainda inventava motivos.
+Origin: real use. The routine "the person **takes off** their glasses" looked every 5 seconds and never alerted. Domus sees one still photo at a time: the model described
+"man without glasses" and answered "no", because it did not see the movement. In the conversation, it also made up reasons.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Antes de olhar, a frase vira o que uma foto pode confirmar: "abre a janela" vira "a janela está aberta" | Só melhorar a pergunta ao modelo de visão não resolveu |
-| A conversão acontece na hora de olhar, uma vez por frase | Conserta também a rotina já salva e a escrita à mão |
-| O leitor de pedidos já grava o estado, e não a ação | A resposta falada mostra o que será procurado |
-| "Alguém abre a geladeira" é ver algo, não "alguém apareceu" | Avisaria por qualquer pessoa que passasse |
-| A conversa e o cartão da rotina mostram a última olhada: hora, câmera, o que viu e a conclusão | Dá para saber por que não avisou; o modelo é proibido de supor |
-| Se só a visão for local, o que ela viu não vai ao Gemini da conversa | Privacidade |
+| Before looking, the sentence becomes something a photo can confirm: "opens the window" becomes "the window is open" | Improving the question to the vision model alone did not solve it |
+| The conversion happens when looking, once per sentence | It also fixes routines already saved and those written by hand |
+| The request reader already stores the state, not the action | The spoken answer shows what will be looked for |
+| "Someone opens the fridge" means seeing something, not "someone appeared" | It would alert for anyone passing by |
+| The conversation and the routine card show the last look: time, camera, what it saw, and the conclusion | You can tell why it did not alert; the model is forbidden to guess |
+| If only vision is local, what it saw does not go to the conversation's Gemini | Privacy |
 
-**Medição** com 12 imagens geradas, de pessoas fictícias, e 14 frases, `gemini-3.5-flash-lite`:
+**Measurement** with 12 generated images of fictional people and 14 sentences, `gemini-3.5-flash-lite`:
 
-| | Deveria avisar | Não deveria |
+| | Should alert | Should not |
 |---|---|---|
-| Antes | 20 de 32 | 38 de 38 |
-| Só com a pergunta melhorada | 28 de 32 | 38 de 38 |
-| Com a conversão | 48 de 48 | 57 de 57 |
+| Before | 20 of 32 | 38 of 38 |
+| With only the improved question | 28 of 32 | 38 of 38 |
+| With the conversion | 48 of 48 | 57 of 57 |
 
-- Sala vazia não conta como "a pessoa está sem…": eram 9 alarmes falsos em 64, com outra câmera vigiando junto; ficaram 0.
-- Se o resultado já é verdade ao ligar a rotina, ela avisa logo. 🟡 Um gesto que não deixa resultado, como um aceno rápido, ainda pode passar entre duas olhadas.
+- An empty room does not count as "the person is without…": there were 9 false alarms in 64, with another camera also watching; now there are 0.
+- If the result is already true when the routine is turned on, it alerts right away. 🟡 A gesture that leaves no result, such as a quick wave, can still slip between two looks.
 
-🟢 `test_an_action_is_checked_by_its_result`; o caso completo, com imagens geradas e o Gemini real, avisou na segunda olhada. 🔴 Falta confirmar com a câmera do usuário.
+🟢 `test_an_action_is_checked_by_its_result`; the complete case, with generated images and the real Gemini, alerted on the second look. 🔴 Still to be confirmed with the user's camera.
 
-## 26/12/2026 · Autônoma, com contexto e lista na conversa
+## December 26, 2026 · Autonomous, with context and a list in the conversation
 
-Origem: o usuário pediu para ela criar rotinas sozinha, entender a conversa inteira e mostrar a lista. No histórico, uma rotina
-pedida nunca foi salva: ele disse só "Domus", o rascunho sumiu, e o modelo depois afirmou "ajustado para 10 segundos".
+Origin: the user asked for it to create routines on its own, understand the whole conversation, and show the list. In the history, a requested
+routine was never saved: he said only "Domus", the draft disappeared, and the model later claimed "adjusted to 10 seconds".
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| **Muda** o "sim" antes de vigiar: pedido direto cria na hora e a resposta diz o que ligou e para onde vão as imagens | O pedido já é a ordem; a pergunta fica só para quem pensou alto |
-| O leitor recebe as 5 últimas falas, as rotinas, a última tratada e o rascunho | Antes via uma frase solta |
-| Intenção `talk`: dúvida sobre a rotina vai ao modelo da conversa, com o estado verdadeiro | "15 segundos não é muito?" precisa de resposta, não de edição |
-| Por 4 falas depois de tratar de rotinas, toda fala passa pelo leitor | "Ajustar para 10 segundos" não tem palavra que lembre rotina. Custa cerca de 1 segundo |
-| Saíram do prompt os exemplos do caso do usuário | Exemplo igual ao pedido esconde se ela entende |
-| Intervalo entre olhadas por rotina (`every`, 5 a 3600 segundos) | Pedido dele |
-| Rosto desconhecido não trava: vale para qualquer pessoa e ela diz isso | Menos perguntas; se há outros rostos cadastrados, ainda pergunta quem é |
-| Pedir de novo a mesma rotina atualiza a que existe | Não duplicar |
-| "Quem" é ignorado se a cena não descreve uma pessoa | "Tem caixa na porta" virava aviso sobre quem pediu |
+| **Changes** the "yes" before watching: a direct request creates it immediately, and the answer says what was turned on and where the images go | The request is already the order; the question is only for someone thinking out loud |
+| The reader receives the last 5 utterances, the routines, the last one discussed, and the draft | Before, it saw an isolated sentence |
+| `talk` intent: a question about the routine goes to the conversation model, with the true state | "Isn't 15 seconds a lot?" needs an answer, not an edit |
+| For 4 utterances after discussing routines, every utterance goes through the reader | "Adjust to 10 seconds" has no word that suggests a routine. It costs about 1 second |
+| The examples from the user's case were removed from the prompt | An example identical to the request hides whether it understands |
+| Interval between looks per routine (`every`, 5 to 3600 seconds) | His request |
+| An unknown face does not block: it applies to anyone, and it says so | Fewer questions; if other faces are enrolled, it still asks who it is |
+| Requesting the same routine again updates the existing one | No duplicates |
+| "Who" is ignored if the scene does not describe a person | "There is a box at the door" became an alert about the person who asked |
 
-**Medições:** `routines_real.py`, com pedidos fora do prompt e a conversa que falhou: 60 de 60. As primeiras rodadas deram 28 de 30, e delas saíram
-a ordem de criação, a regra do "quem" e a resposta no idioma da fala.
+**Measurements:** `routines_real.py`, with requests outside the prompt and the conversation that failed: 60 of 60. The first rounds gave 28 of 30, and led to
+the creation order, the "who" rule, and answering in the language of the utterance.
 
-## 26/12/2026 · Rotina que vê algo na imagem
+## December 26, 2026 · A routine that sees something in the image
 
-Origem: o usuário pediu "se você me ver sem óculos, me avise" e o Domus só sabia horário, sair e aparecer.
+Origin: the user asked "if you see me without glasses, let me know", and Domus only knew about schedules, leaving, and appearing.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Terceiro evento, `sees`, com a frase do que ver (`what`), respondida com sim, não ou em dúvida | Vale para qualquer coisa, sem treinar um detector para cada uma |
-| Quem julga é o modelo de visão escolhido, a cada 15 segundos (`CHECK`) | Uma consulta por imagem custaria sete vezes mais |
-| Duas respostas "sim" seguidas, a segunda 4 segundos depois | Uma só pode ser engano |
-| Avisa uma vez e só repete depois de deixar de ser verdade | "Toda vez" não é a cada 15 segundos |
-| Se é sobre alguém cadastrado, só olha quando reconhece o rosto; com mais gente, manda só o recorte da pessoa | Não julgar outra pessoa e mandar menos imagem |
-| Com o Gemini, a imagem sai do computador, e o pedido de "sim" diz isso | É a única rotina que faz isso |
-| "Me avisa" aqui é uma frase; "me chama" ou perigo é o alarme insistente | Tocar por 5 minutos por causa dos óculos seria demais |
+| Third event, `sees`, with the sentence describing what to see (`what`), answered with yes, no, or unsure | Works for anything, without training a detector for each one |
+| The chosen vision model is the judge, every 15 seconds (`CHECK`) | One query per image would cost seven times more |
+| Two consecutive "yes" answers, the second 4 seconds later | A single one may be a mistake |
+| Alerts once and only repeats after it stops being true | "Every time" does not mean every 15 seconds |
+| If it is about an enrolled person, it only looks when it recognizes the face; with more people present, it sends only that person's crop | Do not judge someone else, and send less of the image |
+| With Gemini, the image leaves the computer, and the request for a "yes" says so | It is the only routine that does this |
+| "Let me know" here is one sentence; "call me" or danger is the insistent alarm | Ringing for 5 minutes because of glasses would be too much |
 
-**Medições:** `routines_real.py` 14 de 14 conversas; `scene_real.py` 12 de 12 fotos públicas, com e sem óculos.
-🟡 Fotos de retrato são mais fáceis que uma sala. Lente sem aro, reflexo ou rosto longe podem enganar ou dar "em dúvida".
+**Measurements:** `routines_real.py` 14 of 14 conversations; `scene_real.py` 12 of 12 public photos, with and without glasses.
+🟡 Portrait photos are easier than a room. Rimless lenses, reflections, or a distant face can mislead it or result in "unsure".
 
-## 26/12/2026 · Rotinas por voz, várias câmeras e vários microfones
+## December 26, 2026 · Routines by voice, multiple cameras, and multiple microphones
 
-Origem: pedido do usuário. "Fica de olho na câmera e, se um idoso ou meu pai sair, me chame", tudo falando e editável.
+Origin: user request. "Keep an eye on the camera and, if an elderly person or my father leaves, call me", all by speaking and editable.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| O modelo só transforma a fala em uma rotina de formato fixo; quem vigia e executa é o servidor | Não depende do modelo nem gasta chamadas enquanto vigia |
-| Detector YOLOX-S no processador, Apache-2.0 | Sem custo por imagem, e a placa fica livre |
-| Rosto dá o nome, corpo mantém o acompanhamento | A pessoa vira de costas |
-| 20 segundos sem ver antes de avisar, ajustável de 5 a 600 | Evita alarme por um passo fora do quadro |
-| Câmera USB pelo navegador, com relógio em `Worker` | O WSL não acessa a webcam, e a aba escondida atrasa os relógios |
-| Celular pelo Home Assistant | Já é a ponte da casa; não cria outra conta |
-| Todos os campos do formato são obrigatórios | Com `start` e `end` opcionais, "entre dez da noite e seis da manhã" sumia em 4 de 6 tentativas; depois, 24 de 24 certas |
-| O modelo não diz que apagou ou mudou rotina | Disse "Rotina apagada" sem apagar |
-| O formato não usa opção vazia | O Gemini respondia erro 400 e só o teste com o modelo real mostrou |
+| The model only turns speech into a routine with a fixed format; the server does the watching and executing | It does not depend on the model or spend calls while watching |
+| YOLOX-S detector on the processor, Apache-2.0 | No cost per image, and the graphics card stays free |
+| The face gives the name, the body keeps the tracking | People turn their backs |
+| 20 seconds without seeing the person before alerting, adjustable from 5 to 600 | Avoids an alarm for one step out of frame |
+| USB camera through the browser, with the clock in a `Worker` | WSL cannot access the webcam, and a hidden tab delays timers |
+| Phone through Home Assistant | It is already the home's bridge; it does not create another account |
+| All fields in the format are required | With `start` and `end` optional, "between ten at night and six in the morning" disappeared in 4 of 6 attempts; afterwards, 24 of 24 were correct |
+| The model does not say it deleted or changed a routine | It said "Routine deleted" without deleting it |
+| The format does not use an empty option | Gemini returned error 400, and only the test with the real model showed it |
 
-**Medições:** pessoas achadas em 240 de 240 cenas montadas com fotos públicas, nenhuma em 20 imagens de ruído, cerca de 100 ms por imagem.
-Conversas com o Gemini real e casa simulada: 10 de 10. Leitura do pedido em cerca de 1 segundo.
-🟡 Cenas montadas são mais fáceis que uma sala real, escura ou com móveis na frente.
+**Measurements:** people found in 240 of 240 scenes composed from public photos, none in 20 noise images, about 100 ms per image.
+Conversations with the real Gemini and a simulated home: 10 of 10. The request is read in about 1 second.
+🟡 Composed scenes are easier than a real room that is dark or has furniture in the way.
 
-**Microfones:** ver [../studio/conversa.md](../studio/conversa.md). **Yoosee:** ver [../studio/cameras.md](../studio/cameras.md).
+**Microphones:** see [../studio/conversa.md](../studio/conversa.md). **Yoosee:** see [../studio/cameras.md](../studio/cameras.md).

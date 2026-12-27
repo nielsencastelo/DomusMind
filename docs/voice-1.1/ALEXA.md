@@ -1,67 +1,67 @@
-# Echo original: skill Central Domus
+# Original Echo: the Central Domus skill
 
-**Caminho recomendado:** [site próprio](../alexa/README.md), sem AWS e sem túnel. Este documento descreve a
-alternativa com Lambda.
+**Recommended path:** [your own site](../alexa/README.md), with no AWS and no tunnel. This document describes the
+alternative that uses Lambda.
 
-O Echo continua sendo Alexa. A skill só leva perguntas ao Studio. Nenhum firmware, vínculo ou rotina é alterado.
-O passo a passo de Cloudflare, Lambda e console da Amazon está nas etapas 5 e 6 de [VOZ.md](../../studio/VOZ.md).
+The Echo remains an Alexa device. The skill only carries questions to the Studio. No firmware, link or routine is changed.
+The step-by-step instructions for Cloudflare, Lambda and the Amazon console are in steps 5 and 6 of [VOZ.md](../../studio/VOZ.md).
 
-**Situação:** Lambda e frases testadas com chamadas simuladas. Nada foi publicado e nenhum Echo foi usado.
-Criar os serviços na Amazon, na AWS e na Cloudflare pode ter custo e depende de sua autorização.
+**Status:** Lambda and phrases tested with simulated calls. Nothing was published and no Echo was used.
+Creating the services on Amazon, AWS and Cloudflare may cost money and depends on your authorization.
 
-## Caminho
+## Path
 
-Echo → Amazon → Lambda → túnel protegido → `POST /voice` (porta 8011) → Studio. Este caminho usa a internet mesmo com modelo local.
+Echo → Amazon → Lambda → protected tunnel → `POST /voice` (port 8011) → Studio. This path uses the internet even with a local model.
 
-| Proteção | Onde |
+| Protection | Where |
 |---|---|
-| ID da skill conferido | Lambda, `SKILL_ID` |
-| Aparelho na lista | Lambda, `ALLOWED_DEVICES`, e **Terminais** no Studio |
-| Acesso ao túnel | Service Token da Cloudflare |
-| Token da ponte | `VOICE_TOKEN` |
-| Só HTTPS, só `/voice`, sem redirecionamento | Lambda |
+| Skill ID checked | Lambda, `SKILL_ID` |
+| Device on the list | Lambda, `ALLOWED_DEVICES`, and **Terminals** in the Studio |
+| Tunnel access | Cloudflare Service Token |
+| Bridge token | `VOICE_TOKEN` |
+| HTTPS only, `/voice` only, no redirects | Lambda |
 
-Se decidir usar o túnel, permita apenas `POST /voice` na porta 8011 e bloqueie os demais caminhos. Nunca o painel (8787), o backend, o banco, a câmera ou o Ollama.
+If you decide to use the tunnel, allow only `POST /voice` on port 8011 and block all other paths. Never expose the dashboard (8787), the backend, the database, the camera or Ollama.
 
-## Atualizar da 1.0
+## Updating from 1.0
 
-1. Cole o novo [lambda_function.py](../../studio/integrations/lambda_function.py) e faça Deploy. As variáveis são as mesmas.
-2. Cole o novo [pt-BR.json](../../studio/integrations/pt-BR.json) e refaça o Build. As frases com "entrada" saíram, pois a
-   câmera pode não ver a entrada.
-3. No painel, cadastre o Echo em **Terminais**, tipo "Echo original (skill)", com o mesmo hash de 64 caracteres da Lambda.
-   Escolha as câmeras e permissões dele.
+1. Paste the new [lambda_function.py](../../studio/integrations/lambda_function.py) and Deploy. The variables are the same.
+2. Paste the new [pt-BR.json](../../studio/integrations/pt-BR.json) and run the Build again. The phrases with "entrada" (entrance) were removed, because the
+   camera may not see the entrance.
+3. In the dashboard, register the Echo under **Terminals**, type "Original Echo (skill)", with the same 64-character hash used in Lambda.
+   Choose its cameras and permissions.
 
-Antes do primeiro cadastro, a v1 aceita perguntas locais dos aparelhos permitidos na Lambda.
-Visão e Gemini exigem cadastro no Studio. Após o primeiro Echo, a lista continua obrigatória
-mesmo se o último aparelho for excluído.
+Before the first registration, v1 accepts local questions from the devices allowed in Lambda.
+Vision and Gemini require registration in the Studio. After the first Echo, the list remains mandatory
+even if the last device is deleted.
 
-## Autorizar um Echo
+## Authorizing an Echo
 
-1. Diga "Alexa, abrir Central Domus". A resposta deve ser "Este aparelho ainda não foi autorizado".
-2. No CloudWatch, procure "Dispositivo pendente" no horário exato. Copie o hash para `ALLOWED_DEVICES`.
-3. Cadastre o mesmo hash no Studio. O simulador da Amazon tem outro hash.
+1. Say "Alexa, abrir Central Domus" (open Central Domus). The answer should be "Este aparelho ainda não foi autorizado" (this device has not been authorized yet).
+2. In CloudWatch, look for "Dispositivo pendente" (pending device) at the exact time. Copy the hash to `ALLOWED_DEVICES`.
+3. Register the same hash in the Studio. The Amazon simulator has a different hash.
 
-O hash identifica o aparelho, não a pessoa. Qualquer um perto do Echo pode perguntar.
+The hash identifies the device, not the person. Anyone near the Echo can ask questions.
 
-## Frases
+## Phrases
 
-| Diga | Resultado |
+| Say | Result |
 |---|---|
-| "Alexa, abrir Central Domus" | abre a skill |
-| "na câmera, há uma cadeira" | nova captura da câmera autorizada |
-| "verifique a câmera" | descrição da cena |
-| "resultado" | última resposta desse aparelho, por até 50 s, sem nova foto |
-| "pergunte quanto é sete vezes oito" | pergunta geral |
-| "sair" | fecha a skill |
+| "Alexa, abrir Central Domus" (open Central Domus) | opens the skill |
+| "na câmera, há uma cadeira" (on the camera, is there a chair) | new capture from the authorized camera |
+| "verifique a câmera" (check the camera) | description of the scene |
+| "resultado" (result) | last answer for that device, for up to 50 s, without a new photo |
+| "pergunte quanto é sete vezes oito" (ask what is seven times eight) | general question |
+| "sair" (exit) | closes the skill |
 
-A Amazon espera cerca de 8 s. O Studio responde em até 3,4 s com o resultado ou com uma pendência, e a Lambda desiste em 5 s.
+Amazon waits about 8 s. The Studio answers within 3.4 s with the result or a pending notice, and Lambda gives up at 5 s.
 
-Com mais de uma câmera autorizada no aparelho, cite o cômodo. A v1 não tem conversa de esclarecimento.
+If the device is authorized for more than one camera, name the room. v1 has no clarification dialog.
 
 ## Sonoff
 
-- Continuam na Alexa, **fora da skill**: "Alexa, acenda a luz do escritório".
-- Não exponha à Alexa, pelo Home Assistant, dispositivos que ela já controla. Isso cria nomes duplicados.
-- A skill não liga nem desliga nada. Ação por voz do Studio existe só na v2, desativada por padrão e limitada às entidades autorizadas.
-- Se um Sonoff falhar, teste fora da skill e no eWeLink. Se só a skill falhar, veja **Diagnóstico** no painel. São caminhos independentes.
-- Depois de instalar, repita uma luz e uma rotina que já funcionavam.
+- Sonoff devices stay in Alexa, **outside the skill**: "Alexa, acenda a luz do escritório" (turn on the office light).
+- Do not use Home Assistant to expose to Alexa devices that it already controls. That creates duplicate names.
+- The skill does not turn anything on or off. Voice actions from the Studio exist only in v2, disabled by default and limited to authorized entities.
+- If a Sonoff fails, test it outside the skill and in eWeLink. If only the skill fails, see **Diagnostics** in the dashboard. They are independent paths.
+- After installing, repeat one light and one routine that already worked.

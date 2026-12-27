@@ -1,347 +1,347 @@
-# Decisões
+# Decisions
 
-## 27/12/2026 · 1.5.0 · Cadastros no PostgreSQL e ponto de partida no `.env`
+## December 27, 2026 · 1.5.0 · Registrations in PostgreSQL and a starting point in `.env`
 
-Origem: pedido do usuário. **Muda** a regra anterior de cadastros em arquivos, e a de que o Studio abre sem o banco. Uso em [banco.md](banco.md).
+Origin: user request. **Changes** the earlier rule of keeping registrations in files, and the one that let Studio open without the database. Usage in [banco.md](banco.md).
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Cada arquivo virou uma linha de `settings`; `drawers.py` imita um `Path` | Os módulos não sabem onde gravam, e os testes seguem em arquivos |
-| O conteúdo continua cifrado no banco | Quem copiar o banco não lê senhas nem rostos |
-| Sem banco, não abre | Começar vazio faria parecer que tudo sumiu, e a pessoa cadastraria por cima |
-| `.env` cadastra só linha nova ou mudada | O que se muda no painel não pode ser desfeito ao reiniciar |
-| No WSL, o `.env` é lido, não executado | Nome de câmera com espaço e barra viraria comando |
-| Sistema novo só mostra a etapa que falta | Pedido do usuário: quem recebe o sistema precisa cadastrar |
-| A marca preenche o caminho do vídeo, no painel e no `.env` | É a parte mais difícil para quem configura |
+| Each file became a row in `settings`; `drawers.py` imitates a `Path` | Modules do not know where they write, and the tests keep using files |
+| Content remains encrypted in the database | Anyone who copies the database cannot read passwords or faces |
+| Without the database, it does not open | Starting empty would make it look as if everything was gone, and people would register over it |
+| `.env` only registers new or changed lines | Changes made in the dashboard must not be undone on restart |
+| In WSL, `.env` is read, not executed | A camera name with a space and a pipe would become a command |
+| A new system only shows the step that is missing | User request: whoever receives the system has to register |
+| The brand fills in the video path, in the dashboard and in `.env` | It is the hardest part of the setup |
 
-**Efeito:** no computador do usuário, 7 cadastros levados e conferidos, com as três câmeras ao vivo. Em bancos descartáveis, com o `.env` preenchido voltaram as três câmeras e a chave; vazio, pediu IA e câmera.
+**Effect:** on the user's computer, 7 registrations were moved and verified, with all three cameras live. In disposable databases, a filled-in `.env` brought back the three cameras and the key; an empty one asked for the AI and a camera.
 🟢 `test_seed.py`, `test_bank.py`, `check_panel.py`.
 
-## 27/12/2026 · 1.4.0 · Yoosee: ponte para um defeito da câmera
+## December 27, 2026 · 1.4.0 · Yoosee: a bridge around a camera defect
 
-Origem: duas câmeras do usuário, com a conexão NVR ligada e a senha certa, não abriam. Programa interno 37.0.14.
+Origin: two of the user's cameras would not open, even with the NVR connection on and the right password. Firmware 37.0.14.
 
-| Medido nas duas | Consequência |
+| Measured on both | Consequence |
 |---|---|
-| Todo `DESCRIBE` com senha, certa ou errada, recebe `400 Bad Request` | VLC, ffmpeg e OpenCV não abrem |
-| `SETUP` e `PLAY` diretos, em conexão nova e sem senha, entregam H.264 por TCP | `yoosee.py` faz isso e se apresenta ao OpenCV como uma câmera comum, só em `127.0.0.1` |
-| Conexão logo após a anterior não responde: 1 de 8. Com 3 s de descanso: 8 de 8 | Uma conexão por câmera, com descanso; tela, conversa e rotinas dividem a mesma |
+| Every `DESCRIBE` with a password, right or wrong, gets `400 Bad Request` | VLC, ffmpeg and OpenCV cannot open them |
+| Direct `SETUP` and `PLAY`, on a new connection and without a password, deliver H.264 over TCP | `yoosee.py` does this and presents itself to OpenCV as an ordinary camera, only on `127.0.0.1` |
+| A connection made right after the previous one gets no response: 1 of 8. With a 3 s rest: 8 of 8 | One connection per camera, with a rest; screen, conversation and routines share it |
 
-- Se a ponte não servir, vale o caminho comum, por UDP e depois TCP.
-- O mesmo defeito foi relatado no projeto [YooFree](https://github.com/Wennington123/YooFree/issues/3), de onde veio a ordem dos pedidos.
-- ⚠ A câmera entrega o vídeo sem conferir a senha a quem estiver na mesma rede. É dela, não do Domus.
+- If the bridge does not work, the ordinary path is used, over UDP and then TCP.
+- The same defect was reported in the [YooFree](https://github.com/Wennington123/YooFree/issues/3) project, which is where the order of requests came from.
+- ⚠ The camera delivers video to anyone on the same network without checking the password. This comes from the camera, not from Domus.
 
-**Efeito:** 6 de 6 aberturas, em 3 a 6 s, e 5 a 9 quadros por segundo. 🟢 `test_yoosee.py`. 🔴 Câmeras que mandam H.265 não foram testadas.
+**Effect:** 6 of 6 openings, in 3 to 6 s, and 5 to 9 frames per second. 🟢 `test_yoosee.py`. 🔴 Cameras that send H.265 were not tested.
 
-## 27/12/2026 · 1.3.0 · Uma aba para cada câmera, e fim das vozes na entrada
+## December 27, 2026 · 1.3.0 · One tab per camera, and no more voices on sign-in
 
-Origem: uso real. As câmeras novas ficavam escondidas em uma lista, dentro da aba "Hikvision". E, ao entrar, várias vozes falavam das câmeras.
+Origin: real use. The new cameras were hidden in a list inside the "Hikvision" tab. And, on sign-in, several voices talked about the cameras.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Cada câmera cadastrada é uma aba, ao lado da webcam; clicar já mostra a imagem ao vivo | A pessoa esperava o mesmo uso da webcam |
-| Se a câmera não abre, o motivo fica escrito no lugar da imagem | O aviso passageiro sumia |
-| Trocar de aba de câmera no meio da conversa não a encerra | A conversa passa a ver pela nova |
+| Each registered camera is a tab next to the webcam; clicking it shows the live image right away | The user expected it to work like the webcam |
+| If the camera does not open, the reason is written where the image would be | The temporary notice disappeared |
+| Switching camera tabs during a conversation does not end it | The conversation starts seeing through the new one |
 
-As vozes eram avisos de rotina: veja [rotinas](../rotinas/decisoes.md). 🟢 `check_panel.py`.
+The voices were routine alerts: see [routines](../rotinas/decisoes.md). 🟢 `check_panel.py`.
 
-## 27/12/2026 · 1.2.0 · Todas as câmeras ao vivo, e o Domus sabe onde olhar
+## December 27, 2026 · 1.2.0 · All cameras live, and Domus knows where to look
 
-Origem: pedido do usuário: ver cada câmera na tela e falar "olha o quintal", ou nada dizer e ele procurar, como quem cuida de um sistema de segurança.
+Origin: user request: see every camera on screen and say "look at the yard", or say nothing about the place and have it search, like someone running a security system.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Em **Central**, **Câmeras da casa** mostra todas ao vivo, por clique; o navegador lembra a escolha | Nenhuma câmera abre sozinha na primeira vez |
-| A fala diz onde olhar: nome ou cômodo, mesmo mal transcrito ("quinta" vira Quintal); sem lugar, o Domus decide se precisa procurar em todas | Não exige frase certa |
-| Todas as imagens vão juntas ao modelo, cada uma com o nome da câmera | Uma resposta só, dizendo onde viu |
-| Se a busca for demorar, ele avisa antes e entrega a resposta depois | Silêncio parece defeito |
-| Câmera que não aceita conexão em 2 s é pulada, e a resposta diz qual não respondeu | Uma câmera desligada atrasava todas |
-| O rodapé mostra a versão do servidor, sempre em três números | Pedido do usuário: a versão sobe a cada mudança. Novidade sobe o número do meio; ajuste, o último |
+| In **Home**, **Home cameras** shows them all live, with a click; the browser remembers the choice | No camera opens by itself the first time |
+| Speech says where to look: a name or room, even when poorly transcribed ("quinta" becomes Quintal); without a place, Domus decides whether it needs to search them all | No exact phrase required |
+| All images go to the model together, each with its camera name | A single answer that says where it saw something |
+| If the search will take long, it says so first and delivers the answer later | Silence looks like a fault |
+| A camera that does not accept a connection within 2 s is skipped, and the answer says which one did not respond | One camera that was off delayed them all |
+| The footer shows the server version, always with three numbers | User request: the version goes up with every change. A new feature raises the middle number; an adjustment, the last |
 
-**Medição** com o Gemini: escolha de onde olhar, 100 de 100 falas. Com imagens geradas, achou o cachorro na câmera certa em 3 a 4 s e disse que não havia quando não havia.
+**Measurement** with Gemini: choosing where to look, 100 of 100 utterances. With generated images, it found the dog on the right camera in 3 to 4 s and said there was none when there was none.
 
-🟢 `test_knows_where_to_look`, `test_says_when_the_search_will_take_time`, `check_panel.py`. 🔴 Falta testar com duas câmeras reais juntas.
+🟢 `test_knows_where_to_look`, `test_says_when_the_search_will_take_time`, `check_panel.py`. 🔴 Still to be tested with two real cameras together.
 
-## 27/12/2026 · Modelo próprio para transcrever
+## December 27, 2026 · A dedicated transcription model
 
-Origem: o usuário relatou palavras erradas. **Muda** a escolha do `gemini-3.5-flash-lite` para transcrever, abaixo.
+Origin: the user reported wrong words. **Changes** the choice of `gemini-3.5-flash-lite` for transcription, below.
 
-| | `gemini-3.5-flash-lite` (antes) | `gemini-transcribe-1` (agora) |
+| | `gemini-3.5-flash-lite` (before) | `gemini-transcribe-1` (now) |
 |---|---|---|
-| Frases de casa, voz sintética com ruído: perfeitas | 44 de 69 | 52 de 69 |
-| Palavras erradas nessas frases | 9,0% | 4,1% |
-| Palavras erradas, 40 gravações de pessoas lendo, com ruído | 27,4% | 25,2% |
-| Tempo típico, frases de casa | 1,5 s | 1,1 s |
-| Silêncio | não inventou | não inventou |
+| Household phrases, synthetic voice with noise: perfect | 44 of 69 | 52 of 69 |
+| Wrong words in those phrases | 9.0% | 4.1% |
+| Wrong words, 40 recordings of people reading, with noise | 27.4% | 25.2% |
+| Typical time, household phrases | 1.5 s | 1.1 s |
+| Silence | invented nothing | invented nothing |
 
-- Os nomes de aparelhos, cômodos e câmeras vão como vocabulário, e os três idiomas como dica.
-- Ele não segue instruções. Por isso, quem fala por cima da voz do Domus ainda é ouvido pelo Lite, que sabe ignorar o eco.
-- Se ele falhar, o Lite ouve a mesma fala: a conversa não para.
-- 🟡 Custo tabelado de cerca de US$ 0,19 por hora de fala, na [página de preços](https://ai.google.dev/gemini-api/docs/pricing) em 27/12/2026.
+- The names of devices, rooms and cameras are sent as vocabulary, and the three languages as a hint.
+- It does not follow instructions. For that reason, anyone who talks over Domus is still heard by Lite, which knows how to ignore the echo.
+- If it fails, Lite hears the same utterance: the conversation does not stop.
+- 🟡 List price of about US$ 0.19 per hour of speech, on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing) on December 27, 2026.
 
-🟢 `test_transcriber_and_its_fallback`. 🔴 Falta medir com a voz e o microfone do usuário.
+🟢 `test_transcriber_and_its_fallback`. 🔴 Still to be measured with the user's voice and microphone.
 
-## 26/12/2026 · Câmera de rede ao vivo e conversa que não prende
+## December 26, 2026 · Live network camera and a conversation that does not hold you up
 
-Origem: uso real do painel. O nome da câmera era mal transcrito, ele dizia não ter acesso a ela, não parava de falar e a conversa caía ao trocar de tela.
+Origin: real use of the dashboard. The camera name was poorly transcribed, Domus said it had no access to it, it would not stop talking, and the conversation dropped when changing screens.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| A câmera de rede é ativada como a webcam: ao vivo, e a conversa vê por ela | Antes só tirava um quadro por clique, e a conversa ligava sempre a webcam |
-| O painel pede um quadro atrás do outro em `/live` | O navegador não abre RTSP, e assim o token continua no cabeçalho, fora do endereço |
-| Vale a câmera escolhida por último neste navegador; sem escolha, a webcam | Não muda nada para quem só usa a webcam |
-| Câmera de rede fora do ar não impede a conversa | Ela segue só por voz, com o aviso |
-| Quem precisar de um quadro usa o que já está ao vivo | Evita 1,3 s e outra conexão |
-| A transcrição recebe os nomes de aparelhos, cômodos e câmeras | Medição com vozes sintéticas e ruído: acertos de 25 em 43 para 34 em 43; com a instrução nova, 54 em 63 |
-| Resposta formada só por nomes da lista é descartada | Em silêncio, o modelo devolvia a própria lista |
-| O modelo recebe a lista de câmeras a que tem acesso | Ele dizia não ter acesso |
-| A escuta durante a fala mede o eco de cada microfone | Sem isso, a voz dele nas caixas pareceria alguém falando |
+| The network camera is activated like the webcam: live, and the conversation sees through it | Before, it only took one frame per click, and the conversation always turned on the webcam |
+| The dashboard requests one frame after another from `/live` | The browser does not open RTSP, and this keeps the token in the header, out of the address |
+| The camera last chosen in this browser applies; with no choice, the webcam | Nothing changes for people who only use the webcam |
+| A network camera that is offline does not prevent the conversation | It continues by voice only, with a notice |
+| Anything that needs a frame uses what is already live | Saves 1.3 s and another connection |
+| Transcription receives the names of devices, rooms and cameras | Measured with synthetic voices and noise: from 25 of 43 correct to 34 of 43; with the new instruction, 54 of 63 |
+| An answer made up only of names from the list is discarded | In silence, the model returned the list itself |
+| The model receives the list of cameras it can access | It said it had no access |
+| Listening during speech measures the echo of each microphone | Otherwise its voice from the speakers would sound like someone talking |
 
-🟢 `test_studio.py`, `test_chat.py`, `check_panel.py`; Hikvision DS-2CD3125G0-IS ao vivo nesta rede. 🔴 Interrupção com caixas de som e microfone de verdade.
+🟢 `test_studio.py`, `test_chat.py`, `check_panel.py`; Hikvision DS-2CD3125G0-IS live on this network. 🔴 Interruption with real speakers and a real microphone.
 
-## 26/12/2026 · Vários microfones e câmeras Yoosee
+## December 26, 2026 · Several microphones and Yoosee cameras
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Todos os microfones gravam a mesma fala, e fica a do que ouviu melhor em relação ao próprio ruído | A placa de som e a webcam têm volumes diferentes; comparar só o volume escolheria sempre a mesma |
-| O principal ganha quando a diferença é menor que 15% | Não ficar trocando à toa |
-| O navegador guarda a lista de microfones | O endereço de cada um só vale nele |
-| Yoosee é um atalho de RTSP: `/onvif2`, UDP e depois TCP | Relatos dizem que ela só manda vídeo por UDP |
+| All microphones record the same speech, and the one that heard best relative to its own noise is kept | The sound card and the webcam have different volumes; comparing volume alone would always choose the same one |
+| The main one wins when the difference is under 15% | No needless switching |
+| The browser stores the list of microphones | Each one's address is only valid there |
+| Yoosee is an RTSP shortcut: `/onvif2`, UDP and then TCP | Reports say it only sends video over UDP |
 
-🟢 `test_chat.py`, `check_panel.py` com microfones simulados. 🔴 Falta testar com Focusrite e webcam juntas e com uma Yoosee.
-Rotinas: [../rotinas/decisoes.md](../rotinas/decisoes.md). **Muda** "Sem agendamento", abaixo.
+🟢 `test_chat.py`, `check_panel.py` with simulated microphones. 🔴 Still to be tested with the Focusrite and the webcam together, and with a Yoosee.
+Routines: [../rotinas/decisoes.md](../rotinas/decisoes.md). **Changes** "No scheduling", below.
 
-## 26/12/2026 · Tudo neste computador
+## December 26, 2026 · Everything on this computer
 
-Origem: pedido do usuário para rodar sem a web, mantendo o Gemini como está.
+Origin: user request to run without the web, keeping Gemini as it is.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Uma chave só, que guarda as escolhas e as devolve | Ninguém precisa refazer a configuração do Gemini |
-| O estado fica em `local.json`, e `settings.bin` recebe só valores que a versão antiga conhece | Voltar a versão continua possível |
-| O modo só vale com `strict_local` e Ollama em texto e visão | A trava de rede é a mesma já testada |
-| Whisper `small` e Kokoro no processador | A placa fica para o modelo de conversa |
-| `sherpa-onnx` fixado na linha 1.x | A 2.x deixou de falar português com o Kokoro |
-| Instalação à parte, `requirements-local.txt` | São 850 MB que quem usa o Gemini não precisa |
-| No Ollama, primeiro lê o pedido e só depois responde, e só lê se a fala lembrar aparelhos | Duas chamadas juntas disputavam a mesma placa |
-| Sem o modelo configurado, escolhe outro instalado que veja imagens | O padrão `gemma3:4b` não estava instalado |
+| A single switch, which saves the choices and restores them | Nobody has to redo the Gemini configuration |
+| The state is kept in `local.json`, and `settings.bin` only receives values the old version knows | Going back a version remains possible |
+| The mode only applies with `strict_local` and Ollama for text and vision | The network lock is the same one already tested |
+| Whisper `small` and Kokoro on the CPU | The GPU is left for the conversation model |
+| `sherpa-onnx` pinned to the 1.x line | 2.x stopped speaking Portuguese with Kokoro |
+| Separate installation, `requirements-local.txt` | It is 850 MB that Gemini users do not need |
+| With Ollama, it reads the request first and only then answers, and only reads it if the speech suggests devices | Two calls at once competed for the same GPU |
+| Without the configured model, it chooses another installed one that can see images | The default `gemma3:4b` was not installed |
 
-🟢 `test_local.py`; conversa completa nesta máquina sem uso do Gemini; voz e escuta com a rede cortada. 🔴 Docker não executado e voz humana não testada.
-🟡 A visão do `qwen3.5:4b` errou o lado em uma de duas rodadas e o objeto nas duas; o Gemini acertou.
+🟢 `test_local.py`; a complete conversation on this machine without using Gemini; voice and listening with the network cut. 🔴 Docker not run and human voice not tested.
+🟡 The vision of `qwen3.5:4b` got the side wrong in one of two rounds and the object wrong in both; Gemini got them right.
 
-## 26/12/2026 · Uso do Gemini no painel
+## December 26, 2026 · Gemini usage in the dashboard
 
-Origem: o usuário quer economizar e avalia modelos locais. Antes de trocar algo, era preciso saber onde está o gasto.
+Origin: the user wants to save money and is evaluating local models. Before replacing anything, it was necessary to know where the usage is.
 
-- **Diagnóstico → Uso do Gemini:** chamadas e tokens por tipo, e pesquisas, no dia e no mês. `usage.py`, em `usage.json`, 31 dias.
-- **Só números.** Nenhuma pergunta, resposta ou nome. Um erro ao contar não interrompe a conversa.
-- **Sem preço:** varia por modelo, chave e data. 🟡 Conta só este Studio, não outros programas com a mesma chave.
-- 🟡 O dia segue o relógio do servidor; no Docker, pode ser UTC.
+- **Diagnostics → Gemini usage:** calls and tokens by type, and searches, for the day and the month. `usage.py`, in `usage.json`, 31 days.
+- **Numbers only.** No question, answer or name. A counting error does not interrupt the conversation.
+- **No price:** it varies by model, key and date. 🟡 It counts only this Studio, not other programs with the same key.
+- 🟡 The day follows the server clock; in Docker, it may be UTC.
 
 🟢 `test_usage.py`.
 
-## 26/12/2026 · Conversa de verdade: contexto e pedidos com qualquer palavra
+## December 26, 2026 · Real conversation: context and requests in any words
 
-Origem: pedido do usuário. O Domus deve ser um chat fluido, com câmera, internet e aparelhos, que entende pelo contexto e atende.
+Origin: user request. Domus should be a fluid chat, with camera, internet and devices, that understands from context and does what is asked.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Instruções gerais em `chat.py`, e o histórico enviado como diálogo | Regras para cada caso deixavam a conversa burocrática e cega ao contexto |
-| Regras primeiro; se não bastarem, o modelo lê o pedido (`panel_request`) | A ordem comum não espera; "dá uma claridade", "a outra" e "apaga tudo" passam a valer |
-| **Muda a regra antiga** "o modelo nunca participa dos acionamentos": ele agora escolhe, em lista fechada e só pela fala | Pedido do usuário. As travas ficam no servidor |
-| Leitura do pedido e resposta ao mesmo tempo | Não atrasa a conversa |
-| Comentário, como "está escuro", vira oferta: "Quer que eu ligue…?" | Não acender sem pedido |
-| Sem agendamento: responde que não consegue, em vez de prometer | O modelo prometia apagar "quando você sair" |
-| Raciocínio `low` no lugar de `minimal` | Acertou contas que o outro errou, com cerca de 0,35 s a mais |
-| Alexa e satélites continuam só com regras | Não mudou o que um Echo pode fazer |
+| General instructions in `chat.py`, and the history sent as a dialogue | Rules for each case left the conversation bureaucratic and blind to context |
+| Rules first; if they are not enough, the model reads the request (`panel_request`) | A common command does not wait; "brighten things up", "the other one" and "turn everything off" now work |
+| **Changes the old rule** "the model never takes part in operating devices": it now chooses, from a closed list and only from speech | User request. The locks stay on the server |
+| Reading the request and answering at the same time | Does not delay the conversation |
+| A comment, such as "it's dark", becomes an offer: "Do you want me to turn on…?" | Do not turn lights on without a request |
+| No scheduling: it answers that it cannot, instead of promising | The model promised to turn things off "when you leave" |
+| Reasoning `low` instead of `minimal` | It got sums right that the other got wrong, at about 0.35 s more |
+| Alexa and satellites still use rules only | What an Echo can do has not changed |
 
-**Medido** em `tests/bench/chat_real.py`, com o Gemini real e a casa simulada: 19 de 19 falas certas em duas rodadas, mediana de 0,9 s nos pedidos e cerca de 1,7 s nas
-perguntas com imagem. 🟡 São falas que escrevi, em poucas rodadas: não é garantia para qualquer frase. 🔴 Com o Ollama, a leitura dos pedidos não foi medida.
+**Measured** in `tests/bench/chat_real.py`, with the real Gemini and a simulated house: 19 of 19 utterances correct in two rounds, a median of 0.9 s for requests and about 1.7 s for
+questions with an image. 🟡 These are utterances written for the test, over few rounds: no guarantee for every phrase. 🔴 Request reading with Ollama was not measured.
 
-## 26/12/2026 · Conversa mais direta e sem falsa confirmação
+## December 26, 2026 · More direct conversation without false confirmations
 
-Origem: conversa real do usuário. O Domus falou de privacidade em vez de descrever quem estava ao lado, trocou os lados e disse "Ligando a luz" sem ligar.
+Origin: a real conversation with the user. Domus talked about privacy instead of describing who was beside them, swapped the sides and said "Turning on the light" without doing so.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Descrever pessoas (menina, homem, roupa, o que faz) e dizer só "não conheço" quando falta o nome | A instrução antiga, "não identifique pessoas", virava recusa |
-| Esquerda e direita são as de quem fala | A câmera vê a pessoa de frente |
-| Com mais de um rosto, o modelo recebe quem foi reconhecido e em que lado da imagem, se o nome estiver autorizado | Antes, com duas pessoas, ele não recebia nada |
-| "Certo, é, liga a luz" vira ordem (`policy.py:SPOKEN`) | É como se fala; negação e condição continuam bloqueando |
-| "Ligou a luz?" consulta o estado | Era lido como conversa |
-| Se o modelo disser que acionou algo depois de uma ordem não entendida, a resposta é trocada (`server.py:CLAIM`) | Só as regras acionam; confirmar sem fazer engana |
-| A transcrição recebe os nomes de aparelhos e cômodos, com ordem de transcrever tudo, palavra por palavra | "Luz do escritório" virou "luz do hospital". Só com a lista de nomes, "desliga o canal dois" virava "Canal2": medido com 5 frases sintéticas em 3 níveis de ruído |
+| Describe people (girl, man, clothes, what they are doing) and say only "I don't know them" when the name is missing | The old instruction, "do not identify people", turned into a refusal |
+| Left and right are the speaker's | The camera sees the person from the front |
+| With more than one face, the model receives who was recognized and on which side of the image, if the name is authorized | Before, with two people, it received nothing |
+| "Certo, é, liga a luz" ("Right, uh, turn on the light") becomes a command (`policy.py:SPOKEN`) | That is how people speak; negation and conditions still block |
+| "Ligou a luz?" ("Did you turn on the light?") checks the state | It was read as conversation |
+| If the model says it operated something after a command that was not understood, the answer is replaced (`server.py:CLAIM`) | Only the rules operate devices; confirming without doing is misleading |
+| Transcription receives the names of devices and rooms, with orders to transcribe everything, word for word | "Luz do escritório" (office light) became "luz do hospital" (hospital light). With the list of names alone, "desliga o canal dois" (turn off channel two) became "Canal2": measured with 5 synthetic phrases at 3 noise levels |
 
 🟢 `test_spoken_orders_and_no_false_claims`, `test_people_are_described_without_bureaucracy`, `test_several_people_are_named_by_place`.
 
-## 26/12/2026 · Consulta à internet
+## December 26, 2026 · Internet lookups
 
-Origem: o usuário pediu para o Domus consultar o próprio site, e ele não tinha acesso à web.
+Origin: the user asked Domus to consult their own website, and it had no web access.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Ferramentas do Gemini (`url_context` e `google_search`), em `web_access.py` | Quem abre a página é o Google: o Studio não acessa endereço dito por voz, nem a rede da casa |
-| Permissão própria, desligada por padrão, em `web.json` | Pode ter custo; campo novo em `settings.bin` impediria voltar a versão |
-| O modelo decide quando buscar | "Quanto é 7 vezes 8" não gera busca |
-| Desligada, um pedido de site recebe explicação fixa | Antes o modelo inventava uma desculpa |
-| Só no painel | Quem fala por um Echo não ganha a internet junto |
+| Gemini tools (`url_context` and `google_search`), in `web_access.py` | Google opens the page: Studio does not access addresses given by voice, nor the home network |
+| Its own permission, off by default, in `web.json` | It may cost money; a new field in `settings.bin` would prevent going back a version |
+| The model decides when to search | "What is 7 times 8" does not trigger a search |
+| When off, a request about a website gets a fixed explanation | Before, the model made up an excuse |
+| Dashboard only | Someone speaking through an Echo does not get the internet along with it |
 
-🟢 `test_web.py` e consulta real ao site do usuário. 🟡 Só com o Gemini; o Ollama não navega. 🟡 Páginas que exigem login não abrem.
+🟢 `test_web.py` and a real lookup of the user's website. 🟡 Gemini only; Ollama does not browse. 🟡 Pages that require login do not open.
 
-## 26/12/2026 · Ordem sem o nome completo do aparelho
+## December 26, 2026 · Commands without the full device name
 
-Origem: caso real. "Liga a luz do meu escritório" era recusado, porque o Home Assistant chama o aparelho de "Interruptor escritório Luz", sem cômodo.
+Origin: a real case. "Liga a luz do meu escritório" ("Turn on the light in my office") was refused, because Home Assistant calls the device "Interruptor escritório Luz", with no room.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Sem nome exato, vale o aparelho que contém **todas** as palavras ditas (`policy.py:fits`) | Nomes do Home Assistant são longos |
-| Só o lugar não basta: "ligue o escritório" não aciona | Não diz qual aparelho |
-| "E", "and" e "y" contam como palavras | "A luz e o canal 2" são dois alvos, e a ordem é recusada |
-| Mais de um possível: pergunta, e a resposta pode ser curta ("a luz") | Não adivinhar |
+| Without an exact name, the device that contains **all** the spoken words applies (`policy.py:fits`) | Home Assistant names are long |
+| The place alone is not enough: "turn on the office" does not act | It does not say which device |
+| "E", "and" and "y" count as words | "The light and channel 2" are two targets, and the command is refused |
+| More than one possible: it asks, and the answer can be short ("the light") | No guessing |
 
-A regra é a mesma no painel e nos terminais. 🟢 `test_long_names_from_home_assistant`, com aparelhos simulados. Leitura do estado conferida no aparelho real;
-🔴 o acionamento real ficou para o usuário testar.
+The rule is the same in the dashboard and on terminals. 🟢 `test_long_names_from_home_assistant`, with simulated devices. State reading was checked on the real device;
+🔴 real operation was left for the user to test.
 
-## 26/12/2026 · Acesso que sobrevive à recarga
+## December 26, 2026 · Access that survives a reload
 
-Origem: o painel pedia o `ADMIN_TOKEN` a cada recarga, e a pessoa abria o `studio/.env` toda hora.
+Origin: the dashboard asked for the `ADMIN_TOKEN` on every reload, and the person kept opening `studio/.env`.
 
-- O token fica no `sessionStorage`: vale só na aba. A CSP bloqueia script de fora, o que limita o risco. No computador compartilhado, use **Sair**.
-- O campo aceita a linha inteira `ADMIN_TOKEN=…` e explica quando está errado.
+- The token stays in `sessionStorage`: it is valid only in the tab. The CSP blocks outside scripts, which limits the risk. On a shared computer, use **Sign out**.
+- The field accepts the whole `ADMIN_TOKEN=…` line and explains when it is wrong.
 
-## 26/12/2026 · Idioma de quem fala e nomes na memória
+## December 26, 2026 · The speaker's language and names in memory
 
-Origem: pedido do usuário para o Domus responder a quem fala inglês ou espanhol.
+Origin: user request for Domus to answer people who speak English or Spanish.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Idioma detectado por palavras exclusivas de cada um (`idiomas.detect`), sem modelo | Previsível, local e sem outra chamada |
-| Frase curta ou duvidosa mantém o idioma da conversa | "Ok" não pode trocar o idioma |
-| "Responda em inglês" vale até outro pedido ou até a conversa ficar parada | Serve para quem quer praticar |
-| Só a resposta muda; a tela segue o idioma do painel | Trocar a tela a cada frase confunde |
-| Nomes cadastrados saem da memória enviada quando quem fala não foi reconhecido | Outra pessoa era chamada pelo nome da anterior |
+| Language detected by words exclusive to each one (`idiomas.detect`), without a model | Predictable, local and without another call |
+| A short or doubtful phrase keeps the conversation's language | "Ok" must not switch the language |
+| "Answer in English" applies until another request or until the conversation goes idle | Useful for people who want to practice |
+| Only the answer changes; the screen follows the dashboard language | Switching the screen with every phrase is confusing |
+| Enrolled names are removed from the memory sent when the speaker was not recognized | Another person was called by the previous one's name |
 
-🟢 `test_languages.py` e `check_panel.py`. 🟡 Só três idiomas: em outro, responde no da conversa. Alexa e Assist não mudaram.
+🟢 `test_languages.py` and `check_panel.py`. 🟡 Only three languages: in any other, it answers in the conversation's language. Alexa and Assist did not change.
 
-## 26/12/2026 · Saudação na Central
+## December 26, 2026 · Greeting in Home
 
-Origem: pedido do usuário para cadastrar rosto e voz logo no início e ser cumprimentado pelo nome.
+Origin: user request to enroll face and voice right at the start and be greeted by name.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Quadro "Domus, sou eu!" na Central, em `web/meet.js` | O cadastro ficava escondido em Visão e Assistente |
-| Tenta o rosto; se não reconhecer, a voz | O rosto não pede que a pessoa fale |
-| Ao abrir o painel, só com a caixa marcada, e no máximo a cada 30 minutos | Webcam sem pedido invade; repetir a cada recarga incomoda |
-| O nome é falado pela voz do computador, salvo autorização do cadastro | A voz do Gemini receberia o nome |
-| Com o nome autorizado, toda fala usa a voz do Gemini, inclusive "quem sou eu?" | Pedido do usuário: duas vozes na mesma conversa confundem |
-| Botão **Reconhecer só pela voz** | Testar a voz sem o rosto responder antes |
-| Voz feminina preferida (`ui.js:pickVoice`) | Pedido do usuário; o Windows listava a masculina primeiro |
-| Os testes do painel não usam os alto-falantes | A saudação de teste foi ouvida como se fosse real |
+| "Domus, it's me!" box in Home, in `web/meet.js` | Enrollment was hidden in Vision and Assistant |
+| It tries the face; if that is not recognized, the voice | The face does not require the person to speak |
+| When the dashboard opens, only with the box checked, and at most every 30 minutes | A webcam nobody asked for is intrusive; repeating on every reload is annoying |
+| The name is spoken by the computer's voice, unless authorized in the enrollment | The Gemini voice would receive the name |
+| With the name authorized, all speech uses the Gemini voice, including "who am I?" | User request: two voices in the same conversation are confusing |
+| **Recognize by voice only** button | To test the voice without the face answering first |
+| Female voice preferred (`ui.js:pickVoice`) | User request; Windows listed the male one first |
+| The dashboard tests do not use the speakers | The test greeting was heard as if it were real |
 
-🟢 `check_panel.py`. 🔴 Falta testar com pessoas. Sem nenhum clique na página, o navegador bloqueia a fala e a saudação aparece só escrita.
+🟢 `check_panel.py`. 🔴 Still to be tested with people. Without any click on the page, the browser blocks speech and the greeting appears only in writing.
 
-## 26/12/2026 · Saída de som e execução no WSL
+## December 26, 2026 · Sound output and running in WSL
 
-- **Saída de som** no painel, por `AudioContext.setSinkId`: o Windows pode ter uma saída padrão e outra de comunicações. 🟢 `check_panel.py`. 🔴 Não foi ouvido em aparelho físico.
-- **Ponte para o Ollama** em vez de `OLLAMA_HOST=0.0.0.0`, que o abriria para a rede da casa.
-- **Dados próprios no WSL**, para um teste não alterar a instalação do Docker.
+- **Sound output** in the dashboard, through `AudioContext.setSinkId`: Windows may have one default output and another for communications. 🟢 `check_panel.py`. 🔴 Not heard on a physical device.
+- **A bridge to Ollama** instead of `OLLAMA_HOST=0.0.0.0`, which would open it to the home network.
+- **Separate data in WSL**, so that a test does not change the Docker installation.
 
-## 25/12/2026 · Três idiomas e primeiros passos
+## December 25, 2026 · Three languages and first steps
 
-Origem: pedido do usuário para que outras pessoas usem o projeto, com o painel em português, inglês e espanhol.
+Origin: user request so that other people can use the project, with the dashboard in Portuguese, English and Spanish.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Português é a chave do dicionário (`web/i18n.js`), que também traduz as mensagens do servidor | Um só arquivo por texto; sem tradução, aparece o português em vez de um código |
-| O idioma do navegador define a tela na primeira visita; escolher outro muda também resposta e voz | Uma só escolha para a pessoa |
-| Ordens em inglês e espanhol viram a forma em português (`idiomas.py`) antes das regras | As mesmas proteções valem nos três idiomas |
-| `INICIAR` abre o painel com o token após o `#` | Ninguém precisa achar o `.env`; essa parte do endereço não é enviada e é apagada em seguida |
-| Senhas geradas dentro do Docker | Dispensa instalar Python |
-| Um campo para o Gemini, com autorização separada para fotos | Antes eram seis ajustes; a chave só é salva se o Google aceitar |
-| Skill da Alexa só em português | Os outros idiomas exigem modelos e testes próprios |
+| Portuguese is the dictionary key (`web/i18n.js`), which also translates server messages | A single file for text; without a translation, Portuguese appears instead of a code |
+| The browser language sets the screen on the first visit; choosing another also changes the answer and the voice | A single choice for the person |
+| Commands in English and Spanish are converted to their Portuguese form (`idiomas.py`) before the rules | The same protections apply in all three languages |
+| `INICIAR` opens the dashboard with the token after the `#` | Nobody has to find `.env`; that part of the address is not sent and is erased right away |
+| Passwords generated inside Docker | No need to install Python |
+| One field for Gemini, with separate authorization for photos | There used to be six settings; the key is only saved if Google accepts it |
+| Alexa skill in Portuguese only | The other languages require their own models and tests |
 
-**Verificado:** `test_devices_in_english_and_spanish`, `test_first_setup_with_gemini` e `check_panel.py`, que procura português em
-todas as telas dos outros idiomas. 🟡 As traduções não foram revisadas por falantes nativos.
+**Verified:** `test_devices_in_english_and_spanish`, `test_first_setup_with_gemini` and `check_panel.py`, which looks for Portuguese on
+every screen in the other languages. 🟡 The translations were not reviewed by native speakers.
 
-## 25/12/2026 · Ligar e desligar pela conversa do painel
+## December 25, 2026 · Turning things on and off from the dashboard conversation
 
-Origem: o usuário pediu, por voz, para ligar a luz da Sonoff, e o Domus não tinha esse caminho no painel.
+Origin: the user asked by voice to turn on the Sonoff light, and Domus had no such path in the dashboard.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Ordens reconhecidas por regras (`policy.py:panel`), antes do modelo | O modelo e textos na imagem nunca acionam nada |
-| Aceita pedidos indiretos ("quero ligar…", "dá pra ligar…"); "não", "como" e "quando" nunca acionam | No uso real, "quero ligar a luz" não era entendido |
-| Lembra o último aparelho da conversa e conta ao modelo o que foi feito | "Agora desliga" se perdia; sem contexto, pergunta qual aparelho |
-| Exige aparelho cadastrado com ação e a permissão geral | Mesmo critério da ponte de voz |
-| Quando não há ligação, a resposta diz o que falta | Antes o modelo improvisava uma resposta |
-| Sonoff pelo Home Assistant com SonoffLAN 3.13.3, fixado por SHA-256 | Não troca firmware nem tira o aparelho da Alexa; o código só contata a eWeLink |
-| Home Assistant à parte, em `studio/casa`, só em `127.0.0.1` | Não exige o projeto original nem modo privilegiado |
+| Commands recognized by rules (`policy.py:panel`), before the model | The model and text in images never operate anything |
+| Accepts indirect requests ("I want to turn on…", "can you turn on…"); "não", "como" and "quando" (no, how, when) never act | In real use, "quero ligar a luz" (I want to turn on the light) was not understood |
+| Remembers the last device in the conversation and tells the model what was done | "Now turn it off" got lost; without context, it asks which device |
+| Requires a device registered with an action and the general permission | Same criterion as the voice bridge |
+| When there is no connection, the answer says what is missing | Before, the model improvised an answer |
+| Sonoff through Home Assistant with SonoffLAN 3.13.3, pinned by SHA-256 | No firmware change and the device stays in Alexa; the code only contacts eWeLink |
+| Separate Home Assistant, in `studio/casa`, only on `127.0.0.1` | Does not require the original project or privileged mode |
 
-**Verificado:** `test_panel_controls_registered_devices` e Home Assistant 2026.12.3 real com interruptor virtual. A tela de login
-da Sonoff abre. **Pendente** 🔴: Sonoff física, que depende do login do usuário. Ela não se anunciou na rede local; o acesso
-deve ser pela nuvem da eWeLink.
+**Verified:** `test_panel_controls_registered_devices` and a real Home Assistant 2026.12.3 with a virtual switch. The Sonoff
+login screen opens. **Pending** 🔴: a physical Sonoff, which depends on the user's login. It did not announce itself on the local network; access
+should be through the eWeLink cloud.
 
-## 25/12/2026 · Conversa por voz com o Gemini
+## December 25, 2026 · Voice conversation with Gemini
 
-Origem: pedido do usuário para uma apresentação, com webcam, microfone da câmera e voz natural.
+Origin: user request for a presentation, with a webcam, the camera's microphone and a natural voice.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Turnos: ouvir, transcrever, perguntar e falar | Usa as mesmas rotas e permissões; mostra na tela o que foi entendido |
-| Silêncio detectado no navegador | Nada vai ao Google enquanto ninguém fala |
-| Microfone fechado para gravação enquanto o Domus fala | Ele não responde a si mesmo |
-| Voz transmitida em pedaços | Primeiro som em cerca de 0,6 s; a resposta inteira levava mais de 4 s |
-| `gemini-3.5-flash-lite` para transcrever; o modelo de conversa é escolhido no painel | O Lite transcreve em cerca de 1,5 s. A instalação do usuário usa `gemini-3.6-flash`, a pedido |
-| Raciocínio mínimo nos modelos Flash 3, só na conversa | Com o `gemini-3.6-flash`, caiu de 2–4,5 s para cerca de 1 s; `test_talk_thinks_less` |
-| Prefere o microfone da webcam em uso | É o que o usuário espera; a lista permite trocar |
-| Falha da voz do Gemini cai na do navegador, com aviso | A resposta não se perde |
+| Turns: listen, transcribe, ask and speak | Uses the same routes and permissions; shows on screen what was understood |
+| Silence detected in the browser | Nothing goes to Google while nobody is speaking |
+| Microphone closed for recording while Domus speaks | It does not answer itself |
+| Voice streamed in chunks | First sound in about 0.6 s; the whole answer took more than 4 s |
+| `gemini-3.5-flash-lite` for transcription; the conversation model is chosen in the dashboard | Lite transcribes in about 1.5 s. The user's installation uses `gemini-3.6-flash`, by request |
+| Minimal reasoning in Flash 3 models, only in conversation | With `gemini-3.6-flash`, it dropped from 2–4.5 s to about 1 s; `test_talk_thinks_less` |
+| Prefers the microphone of the webcam in use | It is what the user expects; the list allows changing it |
+| If the Gemini voice fails, the browser's takes over, with a notice | The answer is not lost |
 
-**Verificado:** `test_talk_speech_and_hearing`, `check_panel.py` e conversa com o Gemini real, usando fala e câmera sintéticas:
-cerca de 5 s entre o fim da pergunta e a resposta falada.
+**Verified:** `test_talk_speech_and_hearing`, `check_panel.py` and a conversation with the real Gemini, using synthetic speech and camera:
+about 5 s between the end of the question and the spoken answer.
 
-## 24/12/2026 · Primeiro uso, Ajuda e estado da Alexa
+## December 24, 2026 · First use, Help and Alexa status
 
-Origem: pedido de melhorias e de um guia da Alexa. No teste real, a instalação nova falhava porque `gemma3:4b` não estava
-instalado, e a mensagem não dizia isso.
+Origin: request for improvements and an Alexa guide. In the real test, a new installation failed because `gemma3:4b` was not
+installed, and the message did not say so.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| A Central oferece os modelos instalados com visão, sem trocar sozinha | A escolha continua do usuário |
-| Erro próprio quando o modelo não está instalado | "Retornou 404" não orienta |
-| Tela Ajuda com frases, etapas conferidas e cópia do modelo da skill | O usuário não precisa abrir arquivos |
-| O agente avisa seu estado ao Studio | O painel não alcança o contêiner do agente |
-| "Site da Alexa" só aparece no Diagnóstico após o primeiro aviso | Quem não usa Alexa não vê uma falha falsa |
-| `INICIAR.ps1` e `iniciar.sh` ligam o agente se houver `RELAY_URL` | Evita esquecer o segundo arquivo do Compose |
-| Webcam pede 1280×720 | 640×480 perdia detalhes; a câmera pode entregar menos |
+| Home offers the installed models with vision, without switching by itself | The choice remains the user's |
+| A specific error when the model is not installed | "Returned 404" gives no guidance |
+| Help screen with phrases, checked steps and a copy of the skill model | The user does not need to open files |
+| The agent reports its state to Studio | The dashboard cannot reach the agent's container |
+| "Alexa website" only appears in Diagnostics after the first report | People who do not use Alexa do not see a false failure |
+| `INICIAR.ps1` and `iniciar.sh` start the agent if `RELAY_URL` is set | Avoids forgetting the second Compose file |
+| The webcam requests 1280×720 | 640×480 lost detail; the camera may deliver less |
 
-**Verificado:** `test_missing_model_is_explained`, `test_relay_state_and_alexa_steps`, `check_panel.py` e
-[teste com câmera e modelo reais](../voice-1.1/VALIDACAO.md#câmera-e-cadeia-da-alexa-com-modelo-real). 🟡 Os scripts de início
-foram conferidos só por sintaxe.
+**Verified:** `test_missing_model_is_explained`, `test_relay_state_and_alexa_steps`, `check_panel.py` and a
+[test with a real camera and model](../voice-1.1/VALIDACAO.md#camera-and-alexa-chain-with-a-real-model). 🟡 The start scripts
+were only checked for syntax.
 
-## 24/12/2026 · Studio 1.1
+## December 24, 2026 · Studio 1.1
 
-Origem: pedido de implementação da 1.1. Efeito verificado em [VALIDACAO.md](../voice-1.1/VALIDACAO.md).
+Origin: request to implement 1.1. Verified effect in [VALIDACAO.md](../voice-1.1/VALIDACAO.md).
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Módulos separados só para configuração, gravação, política e tarefas | `server.py` segue como entrada e os testes da 1.0 continuam valendo |
-| v2 em rota própria, ao lado da v1 | A Lambda em uso não precisa mudar no mesmo dia |
-| Rota, câmera e ação por regras, sem modelo | Previsível e imune a texto em imagem |
-| Terminal identificado pela origem, não pelo nome enviado | O nome pode ser copiado; a origem vem do Home Assistant ou da Lambda |
-| `ASSIST_TOKEN` separado e opcional | A credencial da Lambda não fala por um satélite; instalações antigas seguem funcionando |
-| v1 aceita perguntas locais até o primeiro Echo cadastrado | A atualização não derruba quem já usa a skill |
-| Consulta repetida pelo mesmo `request_id` | Dispensa outra rota e evita captura dupla |
-| Estado em RAM, sem Redis | Há um só processo; imagens não são gravadas |
-| `think: false` no Ollama | O raciocínio consumia o limite e a resposta saía vazia |
-| Resposta do componente sem streaming | A ponte só produz texto final |
-| Rede do Home Assistant em `compose.ha.yaml` opcional | Quem não usa Home Assistant não precisa da rede |
-| Frases da skill sem "entrada" | A câmera pode não ver a entrada |
+| Separate modules only for configuration, storage, policy and tasks | `server.py` remains the entry point and the 1.0 tests stay valid |
+| v2 on its own route, alongside v1 | The Lambda in use does not need to change on the same day |
+| Route, camera and action by rules, without a model | Predictable and immune to text in images |
+| Terminal identified by its origin, not by the name sent | A name can be copied; the origin comes from Home Assistant or the Lambda |
+| Separate and optional `ASSIST_TOKEN` | The Lambda's credential does not speak for a satellite; old installations keep working |
+| v1 accepts local questions until the first Echo is registered | The update does not cut off people who already use the skill |
+| Repeated query with the same `request_id` | No need for another route, and no double capture |
+| State in RAM, without Redis | There is a single process; images are not stored |
+| `think: false` in Ollama | Reasoning used up the limit and the answer came back empty |
+| Component response without streaming | The bridge only produces final text |
+| Home Assistant network in an optional `compose.ha.yaml` | People who do not use Home Assistant do not need the network |
+| Skill phrases without "entrada" (entrance) | The camera may not see the entrance |
 
-**Revisão independente**
-- Visão pela v1 passou a exigir terminal cadastrado, e excluir o último Echo não reabre o acesso (`alexa_registered`).
-- Local citado e desconhecido é recusado. Palavras como "casa", "mesa" e "frente" não contam como cômodo (`policy.py:NOT_PLACE`).
-- Terminal simulado não alcança câmera nem dispositivo reais.
+**Independent review**
+- Vision through v1 now requires a registered terminal, and deleting the last Echo does not reopen access (`alexa_registered`).
+- A place that is mentioned but unknown is refused. Words such as "casa", "mesa" and "frente" (home, table, front) do not count as a room (`policy.py:NOT_PLACE`).
+- A simulated terminal cannot reach real cameras or devices.
 
-**Corrigido durante os testes:** uma origem já cadastrada ainda aparecia como pendente no painel (`server.py:unknown`).
+**Fixed during testing:** an origin that was already registered still appeared as pending in the dashboard (`server.py:unknown`).
 
-**Pendente:** itens 🔴 de [limitacoes.md](limitacoes.md).
+**Pending:** 🔴 items in [limitacoes.md](limitacoes.md).

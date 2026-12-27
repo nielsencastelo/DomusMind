@@ -1,42 +1,42 @@
 # DomusMind Studio 1.1 · Precision 5860
 
-Versão de teste para Windows 11, Docker Desktop com WSL2 e Ollama. Base conferida em [nielsencastelo/DomusMind · 5a41bbc](https://github.com/nielsencastelo/DomusMind/tree/5a41bbc36d0b1f179afce23fc12ea558ec5d2033). O ZIP contém o projeto base completo com o novo módulo. Não inclui chaves, credenciais pessoais, banco de dados, pesos de modelos ou firmware.
+Test version for Windows 11, Docker Desktop with WSL2, and Ollama. Base checked against [nielsencastelo/DomusMind · 5a41bbc](https://github.com/nielsencastelo/DomusMind/tree/5a41bbc36d0b1f179afce23fc12ea558ec5d2033). The ZIP contains the complete base project with the new module. It does not include keys, personal credentials, a database, model weights, or firmware.
 
-## O que você quer fazer
+## What do you want to do?
 
-| Situação | Vá para |
+| Situation | Go to |
 |---|---|
-| Nunca usei | [Guia de uso](docs/guia/pt-BR.md) · [English](docs/guia/en.md) · [Español](docs/guia/es.md) |
-| Instalação com todos os detalhes | [Primeiro teste em cinco etapas](#primeiro-teste-em-cinco-etapas) |
-| Já uso a 1.0 | [Atualizar da 1.0](#atualizar-da-10) |
-| Voltar para a 1.0 | [Reversão](docs/voice-1.1/ROLLBACK.md) |
-| Home Assistant e satélites | [Instalação no Home Assistant](docs/voice-1.1/INSTALACAO_HA.md) |
-| Conversar por voz no painel, com o Gemini | [Conversa e roteiro de apresentação](docs/studio/conversa.md) |
-| Ligar luzes e tomadas, inclusive Sonoff | [Aparelhos](docs/studio/aparelhos.md) |
-| Configurar e usar a Alexa | [Guia da Alexa](docs/alexa/README.md), ou a tela Ajuda do painel |
-| Alexa por AWS Lambda, e Sonoff | [Alexa](docs/voice-1.1/ALEXA.md) |
-| O que foi testado e o que falta | [Validação](docs/voice-1.1/VALIDACAO.md) |
+| I have never used it | [User guide](docs/guia/en.md) · [Português](docs/guia/pt-BR.md) · [Español](docs/guia/es.md) |
+| Installation with full details | [First test in five steps](#first-test-in-five-steps) |
+| I already use 1.0 | [Upgrade from 1.0](#upgrade-from-10) |
+| Go back to 1.0 | [Rollback](docs/voice-1.1/ROLLBACK.md) |
+| Home Assistant and satellites | [Home Assistant installation](docs/voice-1.1/INSTALACAO_HA.md) |
+| Talk by voice in the dashboard, with Gemini | [Conversation and demo script](docs/studio/conversa.md) |
+| Turn on lights and smart plugs, including Sonoff | [Devices](docs/studio/aparelhos.md) |
+| Set up and use Alexa | [Alexa guide](docs/alexa/README.md), or the Help screen in the dashboard |
+| Alexa through AWS Lambda, and Sonoff | [Alexa](docs/voice-1.1/ALEXA.md) |
+| What has been tested and what is missing | [Validation](docs/voice-1.1/VALIDACAO.md) |
 
-| Porta | Uso | Acesso padrão |
+| Port | Use | Default access |
 |---|---|---|
-| 8787 | painel | só esta máquina |
-| 8011 | ponte de voz, só texto | só esta máquina |
-| 11434 | Ollama, no Windows | já existente |
-| 8123 | Home Assistant, opcional | já existentes |
+| 8787 | dashboard | this machine only |
+| 8011 | voice bridge, text only | this machine only |
+| 11434 | Ollama, on Windows | already existing |
+| 8123 | Home Assistant, optional | already existing |
 
-![Studio 1.1 com câmera simulada](studio/painel.png)
+![Studio 1.1 with a simulated camera](studio/painel.png)
 
-## Primeiro teste em cinco etapas
+## First test in five steps
 
-1. Extraia o ZIP em uma pasta nova. Abra o Docker Desktop em Linux containers. Não é preciso habilitar a GPU no container do Studio. O Ollama roda no host, onde usa a GPU quando disponível.
-2. No Windows, dê dois cliques em `INICIAR.bat`, ou execute `./INICIAR.ps1` no PowerShell. O painel abre já autenticado. No WSL, execute `bash iniciar.sh`. Escolha apenas um método. Se a política do PowerShell bloquear o script, execute os comandos manuais abaixo. Se o protótipo anterior estiver escutando na porta 8011, pare apenas aquele serviço antes de iniciar o novo.
-3. Abra [localhost:8787](http://localhost:8787). No editor local, abra studio/.env e copie apenas o valor ADMIN_TOKEN para o login. Não envie o arquivo ou fotos dele. Cada visita exige novo login. O navegador mantém o token em memória.
-4. Se o modelo inicial, `gemma3:4b`, não estiver instalado, a Central mostra os instalados que aceitam imagem. Escolha um e clique em Usar este modelo. Para trocar depois, use Assistente. Em Central, teste primeiro uma pergunta geral. Para a câmera, comece pela webcam USB.
-5. Após validar o painel, siga [Voz e automação](studio/VOZ.md) para o Echo e os Sonoff. Não é necessário modificar ou restaurar o Echo.
+1. Extract the ZIP into a new folder. Open Docker Desktop in Linux containers mode. You do not need to enable the GPU in the Studio container. Ollama runs on the host, where it uses the GPU when available.
+2. On Windows, double-click `INICIAR.bat`, or run `./INICIAR.ps1` in PowerShell. The dashboard opens already authenticated. On WSL, run `bash iniciar.sh`. Choose only one method. If the PowerShell policy blocks the script, run the manual commands below. If the previous prototype is listening on port 8011, stop only that service before starting the new one.
+3. Open [localhost:8787](http://localhost:8787). In a local editor, open studio/.env and copy only the ADMIN_TOKEN value for the login. Do not send the file or photos of it. Each visit requires a new login. The browser keeps the token in memory.
+4. If the initial model, `gemma3:4b`, is not installed, Home shows the installed models that accept images. Choose one and click Use this model. To change it later, use Assistant. In Home, try a general question first. For the camera, start with the USB webcam.
+5. After validating the dashboard, follow [Voice and automation](studio/VOZ.md) for the Echo and the Sonoff devices. You do not need to modify or reset the Echo.
 
-### Comandos manuais no PowerShell
+### Manual commands in PowerShell
 
-Execute a partir da pasta que contém este guia.
+Run them from the folder that contains this guide.
 
 ```powershell
 Set-Location studio
@@ -46,21 +46,21 @@ docker compose ps
 Invoke-RestMethod http://localhost:8787/health
 ```
 
-No WSL, use python3 no lugar de py -3 e curl -fsS para health. Se não houver Python no host, gere o .env a partir de studio no PowerShell com `docker run --rm -v "${PWD}:/work" -w /work python:3.11-slim python setup_studio.py`. Depois rode o Compose da pasta studio. Não execute docker compose da raiz para este teste. O projeto principal tem mais serviços, exige configuração própria e pode executar migrações.
+On WSL, use python3 instead of py -3 and curl -fsS for health. If the host has no Python, generate the .env from studio in PowerShell with `docker run --rm -v "${PWD}:/work" -w /work python:3.11-slim python setup_studio.py`. Then run Compose from the studio folder. Do not run docker compose from the root for this test. The main project has more services, requires its own configuration, and may run migrations.
 
-### Atualizar da 1.0
+### Upgrade from 1.0
 
-1. Guarde uma cópia de `studio/.env` e do volume, como em [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md#antes-de-atualizar).
-2. Extraia a 1.1 em uma pasta nova. Copie o `studio/.env` da 1.0 para a pasta `studio` nova. Não gere outro.
-3. Na pasta `studio` nova, execute `docker compose up -d --build`. O volume é o mesmo da 1.0.
-4. Entre com o mesmo `ADMIN_TOKEN`. Chaves, câmera e permissões continuam. A configuração anterior fica em `settings.v1.bak`.
-5. Cadastre o Echo em Terminais. Antes do cadastro, só há perguntas locais na skill. Vincule uma câmera e autorize visão por terminal. O `.env` antigo não tem `ASSIST_TOKEN`; ele é opcional.
+1. Keep a copy of `studio/.env` and of the volume, as described in [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md#before-updating).
+2. Extract 1.1 into a new folder. Copy `studio/.env` from 1.0 to the new `studio` folder. Do not generate another one.
+3. In the new `studio` folder, run `docker compose up -d --build`. The volume is the same as in 1.0.
+4. Sign in with the same `ADMIN_TOKEN`. Keys, camera, and permissions are kept. The previous configuration stays in `settings.v1.bak`.
+5. Register the Echo in Terminals. Before registration, the skill only offers local questions. Link a camera and authorize vision per terminal. The old `.env` has no `ASSIST_TOKEN`; it is optional.
 
-Se o serviço não iniciar e o log citar `STORAGE_KEY`, o `.env` não é o original. Nada foi alterado: restaure o arquivo certo.
+If the service does not start and the log mentions `STORAGE_KEY`, the `.env` is not the original one. Nothing was changed: restore the correct file.
 
-### Se você já tem o repositório do DomusMind, sem o Studio
+### If you already have the DomusMind repository, without Studio
 
-Faça backup das configurações, PostgreSQL e volumes. Confirme o estado do Git. Use uma branch dedicada. Exemplo no WSL, alterando o caminho do pacote.
+Back up the settings, PostgreSQL, and volumes. Confirm the Git state. Use a dedicated branch. Example on WSL, changing the package path.
 
 ```bash
 git status --short
@@ -72,40 +72,40 @@ git check-ignore studio/.env
 bash iniciar.sh
 ```
 
-Copie de uma extração limpa, antes de gerar credenciais. Se studio já existir, revise as diferenças e preserve o .env e a chave de armazenamento. Não mescle às cegas. O endereço localhost pressupõe que o navegador está no Precision. O Studio funciona sem esse link.
+Copy from a clean extraction, before generating credentials. If studio already exists, review the differences and preserve the .env and the storage key. Do not merge blindly. The localhost address assumes that the browser is on the Precision. Studio works without this link.
 
-## Configuração da IA
+## AI configuration
 
-- **Ollama local**. Em Assistente, use Listar Ollama e escolha um modelo instalado; a lista indica os que aceitam imagem. Texto e visão podem usar modelos diferentes. O padrão é `gemma3:4b`; se quiser usá-lo, execute antes `ollama pull gemma3:4b`. As medições desta máquina estão em [VALIDACAO.md](docs/voice-1.1/VALIDACAO.md#medições). O Studio não baixa modelos automaticamente. Evite modelos marcados como cloud se quiser dados locais. Confirme uso real da GPU com ollama ps e nvidia-smi. Comece sem executar simultaneamente YOLO, Whisper, XTTS e outros LLMs.
-- **Gemini**. Crie ou reutilize uma [chave de API](https://aistudio.google.com/apikey) sem compartilhá-la. Cole em Assistente → Chave da API Gemini. Salve antes de clicar em Listar Gemini. Selecione o identificador de um modelo ativo que aceite texto e imagem. O valor inicial é apenas exemplo, sujeito a descontinuação. A lista retorna até 100 modelos generateContent e não prova suporte visual. Primeiro mude Texto para Gemini. Pergunte “Qual é a capital do Rio Grande do Norte?”. Se quiser analisar uma foto na nuvem, selecione Gemini em Visão e marque a permissão de imagem. Salve. Há custos e cotas conforme a conta.
-- **Híbrido recomendado**. Texto Gemini, Visão Ollama. Não há tentativa automática em outro provedor quando ocorre erro. O modo local estrito restringe os destinos HTTP do Studio e recusa modelos remotos identificados pelo Ollama. Para garantir isolamento, controle também a saída de rede dos serviços locais. A skill da Alexa e o ditado do navegador continuam usando a rede. A chave, credenciais e configuração ficam cifradas no volume studio_data. STORAGE_KEY fica em studio/.env. Guarde backups separados. O administrador do host pode acessar os dois. Não remova o .env para resolver falhas. Campos secretos vazios mantêm o valor. Digite __DELETE__ para excluir um segredo.
-- **Estilo**. Ajuste a personalidade para “Você é Domus, meu assistente residencial. Responda em português, cite apenas o que consegue observar e peça confirmação quando faltar contexto.” A memória guarda até quatro trocas por conversa, em RAM; o número é ajustável. Fotos não entram nessa memória. Salvar a configuração, reiniciar ou limpar remove esse contexto. Resultados de voz têm expiração própria. Pessoas que compartilham um Echo compartilham também aquele contexto.
+- **Local Ollama**. In Assistant, use List Ollama and choose an installed model; the list indicates which ones accept images. Text and vision can use different models. The default is `gemma3:4b`; if you want to use it, first run `ollama pull gemma3:4b`. The measurements for this machine are in [VALIDACAO.md](docs/voice-1.1/VALIDACAO.md#measurements). Studio does not download models automatically. Avoid models marked as cloud if you want local data. Confirm actual GPU use with ollama ps and nvidia-smi. Start without running YOLO, Whisper, XTTS, and other LLMs at the same time.
+- **Gemini**. Create or reuse an [API key](https://aistudio.google.com/apikey) without sharing it. Paste it in Assistant → Gemini API key. Save before clicking List Gemini. Select the identifier of an active model that accepts text and images. The initial value is only an example and may be discontinued. The list returns up to 100 generateContent models and does not prove visual support. First change Text to Gemini. Ask “What is the capital of Rio Grande do Norte?”. If you want to analyze a photo in the cloud, select Gemini in Vision and tick the image permission. Save. Costs and quotas depend on the account.
+- **Recommended hybrid**. Text on Gemini, Vision on Ollama. There is no automatic retry with another provider when an error occurs. Strict local mode restricts Studio's HTTP destinations and refuses remote models identified by Ollama. To guarantee isolation, also control the outbound network access of the local services. The Alexa skill and browser dictation still use the network. The key, credentials, and configuration are encrypted in the studio_data volume. STORAGE_KEY is in studio/.env. Keep separate backups. The host administrator can access both. Do not remove the .env to solve failures. Empty secret fields keep their value. Type __DELETE__ to delete a secret.
+- **Style**. Set the personality to “You are Domus, my home assistant. Answer in Portuguese, mention only what you can observe, and ask for confirmation when context is missing.” Memory keeps up to four exchanges per conversation, in RAM; the number is adjustable. Photos do not go into this memory. Saving the configuration, restarting, or clearing removes this context. Voice results have their own expiration. People who share an Echo also share that context.
 
-## Testar as duas câmeras
+## Test the two cameras
 
 ### EMEET USB
 
-Use Chrome ou Edge no Windows da própria workstation em localhost. Em Central → Webcam · USB, ative a webcam, conceda acesso e selecione a EMEET. Feche Teams ou Zoom se o dispositivo estiver ocupado. A prévia fica no navegador. Capture um quadro, confira a imagem e clique em Descrever cena ou Há alguém?. Faça perguntas sobre o quadro. Para atualizar, ative e capture de novo. A imagem só vai à ponte quando você pede análise. A webcam usada é a do computador que abriu a página. Não requer USB no WSL nem driver no container. Fechar imagem remove o quadro exibido e interrompe a prévia.
+Use Chrome or Edge on the workstation's own Windows, on localhost. In Home → Webcam · USB, turn on the webcam, grant access, and select the EMEET. Close Teams or Zoom if the device is busy. The preview stays in the browser. Capture a frame, check the image, and click Describe scene or Anyone there?. Ask questions about the frame. To refresh it, turn on the webcam and capture again. The image only goes to the bridge when you request analysis. The webcam used is the one on the computer that opened the page. It does not require USB in WSL or a driver in the container. Close image removes the displayed frame and stops the preview.
 
 ### Hikvision IP
 
-A foto identifica a marca. IP, canal e modelo exatos precisam ser verificados no roteador, no NVR ou no painel do equipamento. O IP 192.168.2.218 do repositório é um valor de exemplo, não confirmação do IP atual.
+The photo identifies the brand. The exact IP, channel, and model must be checked on the router, the NVR, or the device's own control panel. The IP 192.168.2.218 in the repository is an example value, not confirmation of the current IP.
 
-1. Reserve o IP privado via DHCP, crie usuário de visualização e confirme RTSP no dispositivo. Comece com H.264 no substream. Mantenha o dispositivo fora da internet.
-2. Valide com VLC → Abrir fluxo de rede. Padrão implementado para canal 1 — rtsp://IP:554/Streaming/Channels/102 para secundário, 101 para principal. O caminho real depende do modelo. Use o diálogo de autenticação. Se o equipamento usar outro caminho, informe-o em Visão → Caminho RTSP.
-3. Em Visão preencha apenas o IP sem protocolo, porta RTSP, canal, fluxo, usuário e senha. Salve e feche. Capture um quadro. O programa lê uma imagem por pedido e libera a conexão. Falha na captura não consulta outra câmera.
-4. Confira fisicamente o ambiente antes de liberar a voz. Pergunte “Há uma cadeira visível? Em qual lado?”. Troque algo no ambiente, capture novamente e compare. Para evitar confusão, o horário ao lado da foto indica quando o navegador recebeu o quadro. Não é o relógio interno da câmera.
-5. A consulta da skill faz nova captura RTSP. Não usa a EMEET nem o quadro anterior do navegador. Cada terminal só consulta as câmeras marcadas para ele em Terminais. Se o cômodo citado não tiver câmera, o Domus avisa e não usa outra. Não use análise por IA como garantia de segurança ou para abrir o portão.
+1. Reserve the private IP through DHCP, create a view-only user, and confirm RTSP on the device. Start with H.264 on the substream. Keep the device off the internet.
+2. Validate with VLC → Open Network Stream. Implemented pattern for channel 1 — rtsp://IP:554/Streaming/Channels/102 for secondary, 101 for main. The actual path depends on the model. Use the authentication dialog. If the device uses another path, enter it in Vision → RTSP path.
+3. In Vision, fill in only the IP without a protocol, the RTSP port, channel, stream, user, and password. Save and close. Capture a frame. The program reads one image per request and releases the connection. A failed capture does not query another camera.
+4. Physically check the room before enabling voice. Ask “Is there a chair visible? On which side?”. Change something in the room, capture again, and compare. To avoid confusion, the time next to the photo indicates when the browser received the frame. It is not the camera's internal clock.
+5. A skill query makes a new RTSP capture. It uses neither the EMEET nor the previous browser frame. Each terminal only queries the cameras ticked for it in Terminals. If the room mentioned has no camera, Domus says so and does not use another one. Do not use AI analysis as a security guarantee or to open the gate.
 
-## Integrações e limites
+## Integrations and limits
 
-- **Home Assistant**. Em Automação, configure o token e a entidade exata, como switch.luz_escritorio. O botão Estado no HA consulta somente essa entidade. Ligar e desligar por voz vem desativado e exige permissão geral, do terminal e da entidade. Conserve os Sonoff no caminho original da Alexa.
-- **Ditado e leitura**. O botão Ditar usa reconhecimento disponível no navegador e pede confirmação, pois pode enviar áudio ao fornecedor. Não há escuta permanente. Leitura usa a síntese do navegador. Não confundir com os serviços Whisper e XTTS do backend original.
-- **Rede**. As portas 8787 e 8011 são mapeadas em loopback. Se Gemini funcionar e Ollama não, confira se o Ollama aceita tráfego da rede Docker e revise OLLAMA_URL no studio/.env. DOMUS_URL e HA_URL também são configuráveis. Use rota interna e firewall. Evite expor Ollama, RTSP, Home Assistant, o painel ou o backend na internet. A instalação padrão assume Docker Desktop. Se alterar URLs, rode docker compose up -d --force-recreate na pasta studio.
-- **Diagnóstico**. Comece pela tela Diagnóstico, que indica a correção de cada falha. Em studio execute docker compose ps e docker compose logs --tail 60 studio. Em caso de falha de imagem, confira porta, canal, credencial de vídeo, resolução e conectividade a partir do container. Antes de compartilhar logs, remova URLs, senhas e chaves.
-- **Testes**. Em studio execute `docker compose run --rm studio python -B test_studio.py` ou instale requirements.txt em ambiente Python 3.11/3.12 isolado e execute python -B test_studio.py. Os testes substituem serviços externos e usam pasta temporária. Não usam a câmera física. A suíte completa roda no WSL com `bash tests/run_wsl.sh`; veja como criar os ambientes em [VALIDACAO.md](docs/voice-1.1/VALIDACAO.md#ambientes-de-teste).
-- **Reversão**. Para voltar à 1.0, siga [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md). Para desligar, em studio execute docker compose down sem -v. Preserve studio/.env e o volume. Remova o link opcional do frontend. Se ativou integração externa, revogue as credenciais e desative o túnel e o gatilho da skill.
+- **Home Assistant**. In Automation, configure the token and the exact entity, such as switch.luz_escritorio. The HA state button queries only that entity. Turning things on and off by voice is disabled by default and requires general, terminal, and entity permission. Keep the Sonoff devices on their original Alexa path.
+- **Dictation and reading aloud**. The Dictate button uses the recognition available in the browser and asks for confirmation, because it may send audio to the vendor. There is no permanent listening. Reading aloud uses the browser's speech synthesis. Do not confuse this with the Whisper and XTTS services of the original backend.
+- **Network**. Ports 8787 and 8011 are mapped to loopback. If Gemini works and Ollama does not, check whether Ollama accepts traffic from the Docker network and review OLLAMA_URL in studio/.env. DOMUS_URL and HA_URL are also configurable. Use an internal route and a firewall. Avoid exposing Ollama, RTSP, Home Assistant, the dashboard, or the backend to the internet. The default installation assumes Docker Desktop. If you change URLs, run docker compose up -d --force-recreate in the studio folder.
+- **Diagnostics**. Start with the Diagnostics screen, which shows the fix for each failure. In studio, run docker compose ps and docker compose logs --tail 60 studio. If an image fails, check the port, channel, video credential, resolution, and connectivity from the container. Before sharing logs, remove URLs, passwords, and keys.
+- **Tests**. In studio, run `docker compose run --rm studio python -B test_studio.py`, or install requirements.txt in an isolated Python 3.11/3.12 environment and run python -B test_studio.py. The tests replace external services and use a temporary folder. They do not use the physical camera. The full suite runs on WSL with `bash tests/run_wsl.sh`; see how to create the environments in [VALIDACAO.md](docs/voice-1.1/VALIDACAO.md#test-environments).
+- **Rollback**. To go back to 1.0, follow [ROLLBACK.md](docs/voice-1.1/ROLLBACK.md). To shut down, run docker compose down without -v in studio. Preserve studio/.env and the volume. Remove the optional frontend link. If you enabled an external integration, revoke the credentials and disable the tunnel and the skill trigger.
 
-### Referências
+### References
 
-[DomusMind](https://github.com/nielsencastelo/DomusMind) · [Visão Gemini](https://ai.google.dev/gemini-api/docs/image-understanding) · [Visão Ollama](https://docs.ollama.com/capabilities/vision) · [Webcam](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) · [Echo Dot Assist](https://github.com/Gamer92000/echo-dot-assist).
+[DomusMind](https://github.com/nielsencastelo/DomusMind) · [Gemini vision](https://ai.google.dev/gemini-api/docs/image-understanding) · [Ollama vision](https://docs.ollama.com/capabilities/vision) · [Webcam](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) · [Echo Dot Assist](https://github.com/Gamer92000/echo-dot-assist).

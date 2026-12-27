@@ -1,37 +1,37 @@
-# Contrato entre servidor e interface
+# Contract between server and interface
 
-Versão 6 · 26/12/2026. Acrescenta `/ha` no Studio, descrito em [casa/](../casa/README.md). O restante não mudou.
+Version 6 · December 26, 2026. Adds `/ha` to Studio, described in [casa/](../casa/README.md). The rest has not changed.
 
-| Parte | Situação |
+| Part | Status |
 |---|---|
-| Rostos | Servidor e tela prontos. Esquema: [rosto.openapi.json](rosto.openapi.json) |
-| Memória e histórico | Rotas `/memory` do Studio. Veja [lembrar/](../lembrar/README.md) |
+| Faces | Server and screen ready. Schema: [rosto.openapi.json](rosto.openapi.json) |
+| Memory and history | Studio `/memory` routes. See [lembrar/](../lembrar/README.md) |
 
-## Achados do checkout
+## Checkout findings
 
-- O Studio (`studio/`) tem token de administrador, cofre cifrado e webcam. Por isso os rostos ficam nele.
-- O Studio não tem contas: quem tem o `ADMIN_TOKEN` vê e apaga todos os rostos.
+- Studio (`studio/`) has an administrator token, an encrypted vault, and a webcam. That is why faces live there.
+- Studio has no accounts: anyone with the `ADMIN_TOKEN` can see and delete all faces.
 
-## Arquivos do Studio
+## Studio files
 
-`GET /assets/faces.js` serve `studio/web/faces.js`. Outro arquivo novo em `web/` precisa entrar na lista de `server.py:asset`.
+`GET /assets/faces.js` serves `studio/web/faces.js`. Any other new file in `web/` must be added to the list in `server.py:asset`.
 
-## Rotas de rostos
+## Face routes
 
-Todas no painel (porta 8787), com `Authorization: Bearer <ADMIN_TOKEN>`. Não existem na ponte de voz (8011).
+All on the dashboard (port 8787), with `Authorization: Bearer <ADMIN_TOKEN>`. They do not exist on the voice bridge (8011).
 
-| Rota | Corpo | Resposta |
+| Route | Body | Response |
 |---|---|---|
-| `GET /faces` | — | Estado |
-| `POST /faces/settings` | `{"enabled": true, "cloud_name": false}` | Estado. Envie sempre os dois campos |
-| `POST /faces/check` | `{"image": "<JPEG base64>"}` | `{"ok": false, "code": "too_small", "message": "…"}`. Não guarda nada |
-| `POST /faces/people` | `{"name": "Ana", "images": [3 a 5], "consent": true}` | Estado. Com `person_id`, refaz as fotos |
-| `POST /faces/people/{id}` | `{"name": "Aninha"}` | Estado |
-| `DELETE /faces/people/{id}` | — | Estado. Funciona com o recurso desligado |
-| `DELETE /faces` | — | Estado. Apaga todos e desliga |
+| `GET /faces` | — | State |
+| `POST /faces/settings` | `{"enabled": true, "cloud_name": false}` | State. Always send both fields |
+| `POST /faces/check` | `{"image": "<JPEG base64>"}` | `{"ok": false, "code": "too_small", "message": "…"}`. Stores nothing |
+| `POST /faces/people` | `{"name": "Ana", "images": [3 a 5], "consent": true}` | State. With `person_id`, replaces the photos |
+| `POST /faces/people/{id}` | `{"name": "Aninha"}` | State |
+| `DELETE /faces/people/{id}` | — | State. Works with the feature turned off |
+| `DELETE /faces` | — | State. Deletes everyone and turns it off |
 | `POST /faces/identify` | `{"image": "…"}` | `{"faces": [{"person": {"id": "p-…", "name": "Ana"}, "box": [83, 83, 833, 833]}]}` |
 
-Estado:
+State:
 
 ```json
 {"available": true, "broken": false, "enabled": true, "cloud_name": false,
@@ -40,13 +40,13 @@ Estado:
              "updated_at": 1798221600.0, "outdated": false}]}
 ```
 
-- `box` é `[x, y, largura, altura]` em milésimos da imagem **enviada**. Se o vídeo estiver espelhado na tela, espelhe a caixa.
-- `person: null` é um rosto visto e não reconhecido. Lista vazia é nenhum rosto.
-- Imagem: JPEG, base64 sem `data:`. O corpo inteiro, com todas as fotos, tem limite de 2,3 MB (413). Use até 640 px de largura.
+- `box` is `[x, y, largura, altura]` (x, y, width, height) in thousandths of the image **sent**. If the video is mirrored on screen, mirror the box.
+- `person: null` is a face that was seen but not recognized. An empty list means no face.
+- Image: JPEG, base64 without `data:`. The entire body, with all photos, is limited to 2.3 MB (413). Use up to 640 px in width.
 
-## Erros
+## Errors
 
-`{"detail": "texto em português", "code": "…"}`. Decida pelo `code`; mostre `detail` traduzido por `i18n.js`.
+`{"detail": "texto em português", "code": "…"}`. Decide by `code`; show `detail` translated through `i18n.js`.
 
 | HTTP | `code` |
 |---|---|
@@ -55,46 +55,46 @@ Estado:
 | 422 | `no_face`, `many_faces`, `too_small`, `bad_light`, `blurry`, `samples_differ`, `bad_name` |
 | 503 | `models_missing` |
 
-Sem `code`: 400 `JPEG inválido.`, 403 token errado, 413 corpo grande e 422 de validação (falta consentimento, menos de 3 fotos).
+Without `code`: 400 `JPEG inválido.` (invalid JPEG), 403 wrong token, 413 body too large, and 422 for validation (missing consent, fewer than 3 photos).
 
-## Mudança em `POST /ask`
+## Change to `POST /ask`
 
-O pedido não muda. A resposta pode ganhar dois campos opcionais:
+The request does not change. The response may gain two optional fields:
 
-- `person: {"id", "name"}`: única pessoa na imagem, reconhecida.
-- `action: "open_faces"`: a pessoa pediu para cadastrar ou apagar o rosto. Abra a tela de rostos. Nada foi gravado ou apagado.
+- `person: {"id", "name"}`: the only person in the image, recognized.
+- `action: "open_faces"`: the person asked to enroll or delete their face. Open the faces screen. Nothing was saved or deleted.
 
-"Quem sou eu?" e "quem está aí?" têm resposta fixa (`provider: "local"`, `model: "rostos"`), se o recurso estiver ligado.
-Sem `image`, a resposta pede para ligar a webcam.
+"Who am I?" and "who is there?" have a fixed answer (`provider: "local"`, `model: "rostos"`), if the feature is on.
+Without `image`, the answer asks the person to turn on the webcam.
 
-Campos das câmeras:
+Camera fields:
 
-- `view` no pedido: id da câmera de rede de onde veio `image`.
-- `patient: true` no pedido: se a busca demorar, a resposta vem logo, com `later: "<chave>"` e o aviso em `answer`. O resto sai em `GET /ask/{chave}`, uma vez só.
-- `shots` na resposta: as imagens consultadas, com o nome da câmera. Não as guarde.
+- `view` in the request: id of the network camera that `image` came from.
+- `patient: true` in the request: if the search takes long, the response comes right away, with `later: "<chave>"` and the notice in `answer`. The rest comes from `GET /ask/{chave}`, only once.
+- `shots` in the response: the images consulted, with the camera name. Do not store them.
 
-## Rotas de vozes
+## Voice routes
 
-Só no painel, como as de rostos. O estado, os erros e os códigos são os mesmos; detalhes em [vozes/](../vozes/README.md).
+Only on the dashboard, like the face routes. The state, errors, and codes are the same; details in [vozes/](../vozes/README.md).
 
-| Rota | Corpo |
+| Route | Body |
 |---|---|
 | `GET`, `DELETE /speakers` | — |
 | `POST /speakers/settings` | `{"enabled", "cloud_name"}` |
-| `GET`, `POST /speakers/guard` | `{"enabled"}`: obedecer só às vozes cadastradas |
+| `GET`, `POST /speakers/guard` | `{"enabled"}`: obey only enrolled voices |
 | `POST /speakers/check`, `/speakers/identify` | `{"audio": "<WAV base64>"}` |
 | `POST /speakers/people` | `{"name", "audios": [3 a 5], "consent": true, "person_id"}` |
-| `POST`, `DELETE /speakers/people/{id}` | `{"name"}` para renomear |
+| `POST`, `DELETE /speakers/people/{id}` | `{"name"}` to rename |
 
-- Áudio: WAV de 16 kHz, mono, 16 bits, até uns 15 s. Com cinco gravações, use até 9 s em cada.
-- `identify` devolve `{"heard", "person"}`. `heard`: `ok`, `unknown` ou `short` (pouca fala para decidir).
-- Códigos próprios, 422: `too_short`, `too_quiet`, `too_loud`, `bad_audio`.
-- `POST /listen` pode devolver também `heard`, `person` e `trust`. Repasse em `POST /ask` como `heard`, `speaker` (o `id`) e `trust`; sem `trust`, com a trava ligada, a fala é tratada como de um estranho.
-- `/ask` pode devolver `action: "open_voices"` e `private: true`. Com `private`, não envie a resposta à voz do Gemini.
+- Audio: 16 kHz WAV, mono, 16-bit, up to about 15 s. With five recordings, use up to 9 s in each.
+- `identify` returns `{"heard", "person"}`. `heard`: `ok`, `unknown`, or `short` (too little speech to decide).
+- Specific codes, 422: `too_short`, `too_quiet`, `too_loud`, `bad_audio`.
+- `POST /listen` may also return `heard`, `person`, and `trust`. Pass them on in `POST /ask` as `heard`, `speaker` (the `id`), and `trust`; without `trust`, with the lock on, the speech is treated as a stranger's.
+- `/ask` may return `action: "open_voices"` and `private: true`. With `private`, do not send the answer to the Gemini voice.
 
-## Regras que a interface não pode furar
+## Rules the interface must not break
 
-- `consent: true` só com caixa marcada pela pessoa, nunca já marcada.
-- Rosto reconhecido não libera tela, ação nem dado. Escreva "parece ser", não "é".
-- Não guarde fotos nem nomes em `localStorage`; descarte as fotos ao concluir, cancelar, trocar de tela ou sair.
-- `cloud_name` precisa dizer que o nome reconhecido vai ao Google.
+- `consent: true` only with a box ticked by the person, never pre-ticked.
+- A recognized face does not unlock any screen, action, or data. Write "looks like", not "is".
+- Do not store photos or names in `localStorage`; discard the photos when finishing, canceling, changing screens, or leaving.
+- `cloud_name` must say that the recognized name goes to Google.

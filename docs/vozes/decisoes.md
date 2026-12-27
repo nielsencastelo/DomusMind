@@ -1,68 +1,68 @@
-# Decisões
+# Decisions
 
-## 26/12/2026 · Obedecer só às vozes cadastradas
+## December 26, 2026 · Obey only enrolled voices
 
-Origem: pedido do usuário. **Muda** "a voz não libera nem barra ação": agora ela barra. Visitas conversam, mas não mandam.
+Origin: user request. **Changes** "the voice neither allows nor blocks actions": now it blocks. Visitors can talk, but not give orders.
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| Ligado por padrão, em `guard.json`; só age com alguém cadastrado | É o que o usuário espera ao cadastrar a voz |
-| Para obedecer, semelhança 0,45; para dizer o nome continua 0,60 | Aqui a pergunta é "é alguém da casa?", e ordens são curtas |
-| 0,35 vale por 120 s depois de uma voz certa, e fala com menos de 0,6 s vale por 60 s | "Sim" e "apaga" são curtos demais para reconhecer. 🟡 Nesse minuto, um estranho dizendo só uma palavra passa |
-| Na dúvida, pede uma frase maior em vez de tratar como estranho | O dono não deve ouvir que não é conhecido |
+| On by default, in `guard.json`; only acts when someone is enrolled | It is what the user expects when enrolling their voice |
+| To obey, similarity 0.45; to say the name it is still 0.60 | Here the question is "is it someone from the household?", and orders are short |
+| 0.35 applies for 120 s after a correct voice, and speech shorter than 0.6 s is accepted for 60 s | "Yes" and "turn it off" ("Sim" and "apaga") are too short to recognize. 🟡 During that minute, a stranger saying just one word gets through |
+| When in doubt, it asks for a longer sentence instead of treating the person as a stranger | The owner should not be told they are unknown |
 
-**Medição** (20 pessoas, português, `bench_short.py`), com 0,45:
+**Measurement** (20 people, Portuguese, `bench_short.py`), with 0.45:
 
-| Fala | Recusa o dono, limpo / com ruído | Aceita outra pessoa |
+| Speech | Rejects the owner, clean / with noise | Accepts someone else |
 |---|---|---|
-| 0,9 s | 6% / 24% | 0,3% |
-| 1,2 s | 1% / 9% | até 0,5% |
-| 1,5 s | 1% / 3% | até 0,5% |
-| 2,5 s | não anotado | 0,9% |
+| 0.9 s | 6% / 24% | 0.3% |
+| 1.2 s | 1% / 9% | up to 0.5% |
+| 1.5 s | 1% / 3% | up to 0.5% |
+| 2.5 s | not recorded | 0.9% |
 
-🟢 `test_speakers.py`. 🟡 Uma gravação da voz engana: isto evita ordens de visitas, não é segurança contra invasor.
-🔴 Alexa, Echo e satélites do Home Assistant não reconhecem voz e **não** passam por esta trava. 🔴 Falta testar com duas pessoas ao microfone.
+🟢 `test_speakers.py`. 🟡 A recording of the voice fools it: this prevents orders from visitors; it is not security against an intruder.
+🔴 Alexa, Echo, and Home Assistant satellites do not recognize voices and do **not** go through this lock. 🔴 Still to be tested with two people at the microphone.
 
-## 25/12/2026 · Reconhecimento de quem fala
+## December 25, 2026 · Recognizing who is speaking
 
-| Decisão | Por quê |
+| Decision | Why |
 |---|---|
-| No Studio, junto dos rostos | Tem token, cofre e microfone; o cadastro reusa as mesmas regras |
-| Modelo CAM++ bilíngue do [3D-Speaker](https://github.com/modelscope/3D-Speaker) (Apache-2.0), convertido pelo [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | O melhor dos três medidos, mesmo sem ser treinado em português |
-| ONNX Runtime 1.22.1 (MIT) no processador | O OpenCV não abre esses modelos; não ocupa a GPU |
-| Extração de características em NumPy | Evita outra dependência; diferença máxima de 0,00007 para o Kaldi |
-| Limiar 0,60 e margem 0,05 | Nenhuma confusão na medição |
-| 0,45 entre gravações do mesmo cadastro | Com 0,60, frases legítimas da mesma pessoa seriam recusadas |
+| In Studio, alongside faces | It has a token, vault, and microphone; enrollment reuses the same rules |
+| Bilingual CAM++ model from [3D-Speaker](https://github.com/modelscope/3D-Speaker) (Apache-2.0), converted by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | The best of the three measured, even though it was not trained on Portuguese |
+| ONNX Runtime 1.22.1 (MIT) on the processor | OpenCV cannot open these models; it does not take up the GPU |
+| Feature extraction in NumPy | Avoids another dependency; maximum difference of 0.00007 from Kaldi |
+| Threshold 0.60 and margin 0.05 | No confusion in the measurement |
+| 0.45 between recordings of the same enrollment | With 0.60, legitimate sentences from the same person would be rejected |
 
-**Medição:** [Multilingual LibriSpeech](https://huggingface.co/datasets/facebook/multilingual_librispeech) em português (CC BY 4.0), 40 pessoas, 3 gravações de até 5 s
-no cadastro, 232 consultas por linha e 9.048 comparações entre pessoas diferentes. `bench_speakers.py`.
+**Measurement:** [Multilingual LibriSpeech](https://huggingface.co/datasets/facebook/multilingual_librispeech) in Portuguese (CC BY 4.0), 40 people, 3 recordings of up to 5 s
+at enrollment, 232 queries per row, and 9,048 comparisons between different people. `bench_speakers.py`.
 
-| Fala na consulta | Não reconhece | Desconhecido vira alguém |
+| Speech in the query | Not recognized | Unknown person taken for someone |
 |---|---|---|
-| 1 s | 47,8% (por isso não é aceita) | 0 |
-| 1,5 s | 16,4% | 0 |
-| 2 s | 8,2% | 0 |
-| 3 s | 2,2% | 0 |
-| 3 s, com ruído | 13,8% | 0 |
-| 5 s | 1,7% | 0 |
+| 1 s | 47.8% (which is why it is not accepted) | 0 |
+| 1.5 s | 16.4% | 0 |
+| 2 s | 8.2% | 0 |
+| 3 s | 2.2% | 0 |
+| 3 s, with noise | 13.8% | 0 |
+| 5 s | 1.7% | 0 |
 
-Com limiar 0,55 e 3 s, 0,9% dos desconhecidos já seriam confundidos.
+With threshold 0.55 and 3 s, 0.9% of unknown people would already be confused with someone.
 
-| Modelo, 3 s de fala | Não reconhece com 0,60 | Com ruído |
+| Model, 3 s of speech | Not recognized at 0.60 | With noise |
 |---|---|---|
-| **CAM++ chinês e inglês** | 2,2% | 13,8% |
-| CAM++ VoxCeleb | 6,5% e confunde 0,9% | 34,5% |
-| ERes2Net VoxCeleb | 6,5% | 32,3% |
+| **CAM++ Chinese and English** | 2.2% | 13.8% |
+| CAM++ VoxCeleb | 6.5% and confuses 0.9% | 34.5% |
+| ERes2Net VoxCeleb | 6.5% | 32.3% |
 
-**Fluxo HTTP com o modelo real** (`speakers_real.py`): 10 cadastrados, 100 de 100 frases certas; 10 desconhecidos, 130 frases, nenhuma confundida;
-mediana de 45 ms e p95 de 54 ms no processador; nenhuma saída de rede.
+**HTTP flow with the real model** (`speakers_real.py`): 10 enrolled, 100 of 100 sentences correct; 10 unknown, 130 sentences, none confused;
+median of 45 ms and p95 of 54 ms on the processor; no outbound network traffic.
 
-**Limites da medição:** são audiolivros, com voz calma, e só 13 das 40 pessoas foram consultadas com outra gravação de sessão diferente. A vida real é
-mais difícil. O limiar foi escolhido na mesma base em que foi medido. 🔴 Não foram medidos microfone de casa, crianças, parentes, gripe, duas pessoas ao
-mesmo tempo nem gravação tocada no alto-falante. Zero confusões aqui não significa impossível.
+**Measurement limits:** these are audiobooks, with calm voices, and only 13 of the 40 people were queried with another recording from a different session. Real life is
+harder. The threshold was chosen on the same dataset on which it was measured. 🔴 Not measured: a home microphone, children, relatives, a cold, two people at the
+same time, or a recording played through a loudspeaker. Zero confusions here does not mean impossible.
 
-## Pendências
+## Open issues
 
-- 🔴 Construir a imagem Docker: o Docker Desktop estava fechado. As dependências foram instaladas e testadas no WSL com Python 3.12; a imagem usa 3.11.
-- 🔴 Teste com pessoas ao microfone.
-- 🔴 O Studio não tem contas: quem tem o token do painel vê e apaga todas as vozes.
+- 🔴 Build the Docker image: Docker Desktop was closed. The dependencies were installed and tested on WSL with Python 3.12; the image uses 3.11.
+- 🔴 Test with people at the microphone.
+- 🔴 Studio has no accounts: anyone with the dashboard token can see and delete all voices.

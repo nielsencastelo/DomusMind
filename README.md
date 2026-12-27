@@ -200,7 +200,7 @@ These are [recorded Studio bridge measurements](docs/voice-1.1/VALIDACAO.md#meas
 | [**Memory**](docs/lembrar/README.md) | PostgreSQL with pgvector, browser controls and recall across conversations. |
 | [**Settings**](docs/studio/banco.md) | Registrations in PostgreSQL, initial settings from `.env` and the guided first use. |
 
-**Physical validation still pending** includes an Echo, phone alerts and systematic tests of face and voice recognition with consenting participants. See the [test report](docs/implementacao/testes.md).
+**Physical validation still pending** includes an Echo, routines with real cameras, phone alerts, live household devices and face and voice enrollment with consenting participants. See the [test report](docs/implementacao/testes.md).
 
 ## Security
 

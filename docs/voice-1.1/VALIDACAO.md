@@ -1,29 +1,29 @@
-# Validação da 1.1
+# Validation of 1.1
 
-Executada em 24/12/2026 na própria Precision. Câmeras, casa, terminais e Gemini foram simulados,
-salvo na seção [Câmera e cadeia da Alexa com modelo real](#câmera-e-cadeia-da-alexa-com-modelo-real).
+Run on December 24, 2026 on the Precision itself. Cameras, home, terminals and Gemini were simulated,
+except in the section [Camera and Alexa chain with a real model](#camera-and-alexa-chain-with-a-real-model).
 
-| Sigla | Ambiente |
+| Label | Environment |
 |---|---|
-| WSL | Ubuntu 24.04; Python 3.12.3 (Studio e backend) e 3.14.11 (Home Assistant 2026.10.4) |
-| Windows | Windows 11, Chrome instalado, Python 3.11 no painel da revisão, RTX A2000 12 GB |
+| WSL | Ubuntu 24.04; Python 3.12.3 (Studio and backend) and 3.14.11 (Home Assistant 2026.10.4) |
+| Windows | Windows 11, Chrome installed, Python 3.11 for the dashboard in the review, RTX A2000 12 GB |
 
-## Comandos
+## Commands
 
-| Comando | Ambiente | Resultado final |
+| Command | Environment | Final result |
 |---|---|---|
-| `bash tests/run_wsl.sh` | WSL | 95 de 95. Studio original 11, política 9, migração 3, v2 32, Lambda 4, Home Assistant 13, KingHost 14, backend 9 |
-| `bash tests/upgrade_rollback.sh` | WSL | 6 de 6 |
-| `bash tests/kinghost/implantacao.sh` | WSL | instalação da KingHost refeita em pasta temporária |
-| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 53 de 53, em 1280 e 390 px, sem erro no console |
-| `python -B studio/test_studio.py` antes das mudanças | WSL | 11 de 11 |
+| `bash tests/run_wsl.sh` | WSL | 95 of 95. Original Studio 11, policy 9, migration 3, v2 32, Lambda 4, Home Assistant 13, KingHost 14, backend 9 |
+| `bash tests/upgrade_rollback.sh` | WSL | 6 of 6 |
+| `bash tests/kinghost/implantacao.sh` | WSL | KingHost installation redone in a temporary folder |
+| `python -B tests/panel/check_panel.py <pasta das telas>` | Windows | 53 of 53, at 1280 and 390 px, with no console errors |
+| `python -B studio/test_studio.py` before the changes | WSL | 11 of 11 |
 
-### Revisão independente e repetição no ZIP
+### Independent review and repeat from the ZIP
 
-No WSL, dentro da pasta `DomusMind` extraída, use os ambientes do Precision e indique o
-repositório local que contém a base 1.0. O ZIP não contém histórico Git. O teste de
-reversão lê a base com `git archive` e usa uma pasta temporária. A rede de teste
-tem somente loopback e exige suporte a `unshare -Urn` e `ip`.
+In WSL, inside the extracted `DomusMind` folder, use the Precision environments and point to the
+local repository that contains base 1.0. The ZIP does not contain Git history. The
+rollback test reads the base with `git archive` and uses a temporary folder. The test network
+has only loopback and requires support for `unshare -Urn` and `ip`.
 
 ```bash
 export DM_BASE_REPO=/mnt/d/Projetos/DomusMind
@@ -32,113 +32,113 @@ bash tests/isolated_wsl.sh
 unshare -Urn bash -ec 'ip link set lo up; ~/dm11/studio/bin/python -B tests/bench/skill_pending.py'
 ```
 
-No PowerShell, com Docker Desktop ativo no contexto local `desktop-linux`, execute
-`python -B tests/docker_studio.py`. Ele cria um projeto temporário, confere os
-dois arquivos Compose, constrói a imagem e testa o serviço sem rede externa,
-sem portas publicadas e com `/data` temporário. Verifica o painel, health,
-gravação e autenticação na ponte. Executa 59 testes que também fazem parte dos 95.
-Remove apenas o projeto de teste e a imagem local correspondente.
+In PowerShell, with Docker Desktop running on the local `desktop-linux` context, run
+`python -B tests/docker_studio.py`. It creates a temporary project, checks the
+two Compose files, builds the image and tests the service with no external network,
+no published ports and a temporary `/data`. It checks the dashboard, health,
+writes and authentication on the bridge. It runs 59 tests that are also part of the 95.
+It removes only the test project and the corresponding local image.
 
 ## T01–T16
 
-| ID | Situação | Evidência | Natureza e limite |
+| ID | Status | Evidence | Nature and limits |
 |---|---|---|---|
-| T01 Instalação limpa | **aprovado** | `upgrade_rollback.sh` e `docker_studio.py` | WSL e Docker Engine 29.6.2 no Docker Desktop, credenciais sintéticas |
-| T02 Atualização da 1.0 | **aprovado** | `upgrade_rollback.sh`, `test_store.py` | servidores 1.0 e 1.1 reais, dados sintéticos |
-| T03 Suíte original | **aprovado** | `test_studio.py`, sem alteração | simulado |
-| T04 HA real de teste | **aprovado** | `test_config_flow`, `test_load_ask_unload` | núcleo real do HA em pytest, Studio real por HTTP. Não é o processo `hass` completo |
-| T05 Terminal simulado | **aprovado** | `test_load_ask_unload`, `test_follow_up_as_echo_dot_assist`, `test_tts_return_channels` | pipeline real até TTS_END com gerador de mídia simulado e canais distintos. Sem áudio físico |
-| T06 Dois terminais | **aprovado** | `test_two_terminals_do_not_mix`, `test_origin_comes_from_assist` | câmeras sintéticas |
-| T07 Origem ausente ou revogada | **aprovado** | `test_untrusted_origin_never_captures`, `test_credentials_are_separate`, `test_wrong_link_is_refused` | capturas contadas: zero |
-| T08 Câmera inexistente ou desligada | **aprovado** | `test_missing_or_dead_camera`; `backend/tests/test_voice_routes.py` | falha simulada |
-| T09 EMEET e celular | **EMEET aprovada; celular simulado** | `check_panel.py` e teste manual com a câmera | celular só por largura de 390 px |
-| T10 Privacidade local | **aprovado em rede isolada** | `test_strict_local_has_no_external_call`, `test_ollama_failure_does_not_fall_back` | transporte simulado no WSL com apenas loopback. Não certifica a rede doméstica |
-| T11 Gemini simulado | **aprovado** | `test_gemini_simulated` | nenhuma chamada real |
-| T12 Skill lenta, repetida e expirada | **aprovado** | `test_slow_repeated_and_expired`, `test_voice_timing`, `test_lambda.py` | tempo simulado |
-| T13 Conteúdo adverso em imagem | **aprovado** | `test_text_in_image_runs_nothing` | resposta do modelo simulada |
-| T14 HA e Sonoff | **entidade virtual aprovada; Sonoff não executado** | `test_virtual_entity`, `test_panel_only_tests_virtual_entities` | API do HA simulada |
-| T15 Referência Gamer92000 | **caso adaptado aprovado; hardware não executado** | `test_follow_up_as_echo_dot_assist`, `test_failed_bridge_does_not_storm` | sem protocolo ESPHome nem áudio. Veja [REUSO.md](REUSO.md) |
-| T16 Pacote final | **aprovado em ambiente de teste** | CRC, raiz única, inventário, inspeção de credenciais e nova execução após extração | scripts de inicialização conferidos por sintaxe. Compose exercitado com sobreposição isolada |
+| T01 Clean installation | **passed** | `upgrade_rollback.sh` and `docker_studio.py` | WSL and Docker Engine 29.6.2 on Docker Desktop, synthetic credentials |
+| T02 Update from 1.0 | **passed** | `upgrade_rollback.sh`, `test_store.py` | real 1.0 and 1.1 servers, synthetic data |
+| T03 Original suite | **passed** | `test_studio.py`, unchanged | simulated |
+| T04 Real test HA | **passed** | `test_config_flow`, `test_load_ask_unload` | real HA core in pytest, real Studio over HTTP. Not the full `hass` process |
+| T05 Simulated terminal | **passed** | `test_load_ask_unload`, `test_follow_up_as_echo_dot_assist`, `test_tts_return_channels` | real pipeline up to TTS_END with a simulated media generator and separate channels. No physical audio |
+| T06 Two terminals | **passed** | `test_two_terminals_do_not_mix`, `test_origin_comes_from_assist` | synthetic cameras |
+| T07 Missing or revoked origin | **passed** | `test_untrusted_origin_never_captures`, `test_credentials_are_separate`, `test_wrong_link_is_refused` | captures counted: zero |
+| T08 Nonexistent or powered-off camera | **passed** | `test_missing_or_dead_camera`; `backend/tests/test_voice_routes.py` | simulated failure |
+| T09 EMEET and phone | **EMEET passed; phone simulated** | `check_panel.py` and manual test with the camera | phone only through a 390 px width |
+| T10 Local privacy | **passed on an isolated network** | `test_strict_local_has_no_external_call`, `test_ollama_failure_does_not_fall_back` | simulated transport in WSL with loopback only. Does not certify the home network |
+| T11 Simulated Gemini | **passed** | `test_gemini_simulated` | no real calls |
+| T12 Slow, repeated and expired skill | **passed** | `test_slow_repeated_and_expired`, `test_voice_timing`, `test_lambda.py` | simulated time |
+| T13 Adversarial content in an image | **passed** | `test_text_in_image_runs_nothing` | simulated model response |
+| T14 HA and Sonoff | **virtual entity passed; Sonoff not run** | `test_virtual_entity`, `test_panel_only_tests_virtual_entities` | simulated HA API |
+| T15 Gamer92000 reference | **adapted case passed; hardware not run** | `test_follow_up_as_echo_dot_assist`, `test_failed_bridge_does_not_storm` | no ESPHome protocol and no audio. See [REUSO.md](REUSO.md) |
+| T16 Final package | **passed in a test environment** | CRC, single root, inventory, credential inspection and a new run after extraction | startup scripts checked by syntax. Compose exercised with an isolated override |
 
-## Não executado
+## Not run
 
-| Item | O que falta |
+| Item | What is missing |
 |---|---|
-| Rede compartilhada com HA de produção | o arquivo opcional passou em `config -q`. Sem conexão com a casa |
-| Gemini com câmera e microfone reais | uso pelo próprio usuário; com dados sintéticos, funcionou em 25/12/2026 |
-| Hikvision real | IP atual, canal e credencial; o endereço de exemplo não respondeu |
-| Skill em um Echo | site publicado, conta da Amazon e autorização |
-| Satélite, áudio, Whisper e Piper | aparelho e pipeline configurados |
-| Sonoff | teste assistido de uma luz e uma rotina |
-| YOLO | não avaliado |
+| Shared network with production HA | the optional file passed `config -q`. No connection to the home |
+| Gemini with real camera and microphone | use by the user; with synthetic data, it worked on December 25, 2026 |
+| Real Hikvision | current IP, channel and credential; the example address did not respond |
+| Skill on an Echo | published site, Amazon account and authorization |
+| Satellite, audio, Whisper and Piper | configured device and pipeline |
+| Sonoff | supervised test of one light and one routine |
+| YOLO | not evaluated |
 
-## Medições
+## Measurements
 
-Os dois scripts que usam Ollama real substituem configurações. Execute apenas contra
-uma instância descartável, com credenciais de teste e `DM_DISPOSABLE_BENCH=1`.
-As medições de Ollama abaixo são da entrega inicial.
+The two scripts that use real Ollama replace settings. Run them only against
+a disposable instance, with test credentials and `DM_DISPOSABLE_BENCH=1`.
+The Ollama measurements below are from the initial delivery.
 
-Windows, Ollama real, ponte v2, cena desenhada, 30 consultas por cenário mais a primeira. Reproduzir:
+Windows, real Ollama, v2 bridge, drawn scene, 30 queries per scenario plus the first one. To reproduce:
 `tests/bench/bench_bridge.py <modelo>`.
 
-| Modelo | Cenário | p50 | p95 | Acertos | VRAM |
+| Model | Scenario | p50 | p95 | Correct | VRAM |
 |---|---|---|---|---|---|
-| `qwen3.5:4b` | texto | 266 ms | 391 ms | 28 de 31 | ~5,0 GB |
-| `qwen3.5:4b` | visão | 578 ms | 797 ms | 28 de 31 | |
-| `gemma4:e4b` | texto | 235 ms | 282 ms | 31 de 31 | ~9,5 GB |
-| `gemma4:e4b` | visão | 515 ms | 547 ms | 0 de 31 | |
+| `qwen3.5:4b` | text | 266 ms | 391 ms | 28 of 31 | ~5.0 GB |
+| `qwen3.5:4b` | vision | 578 ms | 797 ms | 28 of 31 | |
+| `gemma4:e4b` | text | 235 ms | 282 ms | 31 of 31 | ~9.5 GB |
+| `gemma4:e4b` | vision | 515 ms | 547 ms | 0 of 31 | |
 
-- O critério de visão é rígido. O `gemma4:e4b` descrevia "dois objetos retangulares", sem afirmar que eram caixas.
-- Primeira resposta, com o modelo fora da memória: `qwen3.5:4b` 6,7 s em texto e 22,1 s em visão; `gemma4:e4b` 10,6 s em texto.
-  Na skill, isso gera pendência; diga "resultado" em seguida.
-- Um desenho não mede precisão com câmera real. Os tempos não incluem voz nem a captura RTSP.
-- Custo observado: nenhum, pois só o modelo local foi usado.
+- The vision criterion is strict. `gemma4:e4b` described "dois objetos retangulares" (two rectangular objects), without stating that they were boxes.
+- First response, with the model out of memory: `qwen3.5:4b` 6.7 s for text and 22.1 s for vision; `gemma4:e4b` 10.6 s for text.
+  In the skill, this produces a pending notice; say "resultado" (result) afterwards.
+- A drawing does not measure accuracy with a real camera. The times include neither voice nor RTSP capture.
+- Observed cost: none, since only the local model was used.
 
-### Câmera e cadeia da Alexa com modelo real
+### Camera and Alexa chain with a real model
 
-Windows, Studio no Docker, Ollama real, modo local estrito. Os scripts foram temporários e nenhuma imagem foi gravada.
+Windows, Studio in Docker, real Ollama, strict local mode. The scripts were temporary and no images were saved.
 
-**EMEET PIXY pelo painel.** A câmera desligou logo após a captura nos dois testes.
+**EMEET PIXY through the dashboard.** The camera turned off right after the capture in both tests.
 
-| Quadro | Modelo | Descrever, com carga | Demais perguntas |
+| Frame | Model | Describe, including load | Other questions |
 |---|---|---|---|
-| 640×480 | `qwen3.5:4b` | 7,9 s | ~1,1 s |
-| 640×480 | `gemma4:e4b` | 7,9 s | ~0,4 s |
-| 640×480 | `qwen3.5:9b` | 16,5 s | 0,8 a 2,3 s |
-| 640×480 | `gemma4:12b` | 29,9 s | ~0,8 s |
-| 1280×720 | `qwen3.5:4b` | 9,9 s | 1,2 a 1,7 s |
+| 640×480 | `qwen3.5:4b` | 7.9 s | ~1.1 s |
+| 640×480 | `gemma4:e4b` | 7.9 s | ~0.4 s |
+| 640×480 | `qwen3.5:9b` | 16.5 s | 0.8 to 2.3 s |
+| 640×480 | `gemma4:12b` | 29.9 s | ~0.8 s |
+| 1280×720 | `qwen3.5:4b` | 9.9 s | 1.2 to 1.7 s |
 
-No primeiro quadro, os quatro modelos descreveram o mesmo ambiente e nenhum afirmou ver céu; um discordou dos demais sobre haver
-uma caixa. São dois quadros, sem gabarito conferido: não medem precisão.
+In the first frame, the four models described the same room and none claimed to see sky; one disagreed with the others about whether there was
+a box. These are two frames, with no verified ground truth: they do not measure accuracy.
 
-**Cadeia da Alexa.** Alexa e câmera simuladas; site, agente, Studio no Docker e `qwen3.5:4b` reais, com o modelo já carregado.
-Oito pedidos respondidos sem precisar de "resultado": mediana de 1,1 s e máximo de 1,5 s. Não inclui internet, voz nem a Amazon.
-As cinco etapas da tela Ajuda ficaram prontas.
+**Alexa chain.** Simulated Alexa and camera; real site, agent, Studio in Docker and `qwen3.5:4b`, with the model already loaded.
+Eight requests answered without needing "resultado" (result): median of 1.1 s and maximum of 1.5 s. This does not include the internet, voice or Amazon.
+All five steps on the Help screen were completed.
 
-### 1.0 e 1.1, mesma máquina, modelo e imagem
+### 1.0 and 1.1, same machine, model and image
 
-`POST /ask` com `gemma4:e4b`, por `tests/bench/compare_versions.py`. A imagem fixa favorece o cache do Ollama.
+`POST /ask` with `gemma4:e4b`, through `tests/bench/compare_versions.py`. The fixed image favors the Ollama cache.
 
-| Versão | Texto | Imagem |
+| Version | Text | Image |
 |---|---|---|
-| 1.0 | 0 de 5; p50 3656 ms até o erro | 0 de 6; p50 3421 ms até o erro |
-| 1.1 | 30 de 30; p50 328 ms, p95 344 ms | 30 de 30; p50 297 ms, p95 391 ms |
+| 1.0 | 0 of 5; p50 3656 ms until the error | 0 of 6; p50 3421 ms until the error |
+| 1.1 | 30 of 30; p50 328 ms, p95 344 ms | 30 of 30; p50 297 ms, p95 391 ms |
 
-A diferença vem de desativar o raciocínio do modelo, que esgotava o limite da resposta na 1.0. **Não** indica que a 1.1 seja
-mais rápida com modelos sem raciocínio: isso não foi medido.
+The difference comes from disabling the model's reasoning, which used up the response limit in 1.0. It does **not** indicate that 1.1 is
+faster with models that do not reason: that was not measured.
 
-### Metas do piloto
+### Pilot goals
 
-| Meta | Situação |
+| Goal | Status |
 |---|---|
-| Zero troca de câmera ou terminal | atingida nos testes |
-| Zero saída externa com bloqueio | atingida no teste HTTP em rede isolada |
-| Zero ação duplicada | atingida com entidade virtual |
-| Resposta inicial da ponte em até 4 s | `skill_pending.py` em ASGI local, 30/30 pendências recuperadas em três lotes de dez terminais. p50 de 3446 ms e p95 de 3467 ms para a resposta inicial com captura atrasada artificialmente em 3,6 s. Exclui rede, Lambda, síntese e Alexa |
+| Zero camera or terminal mix-ups | met in the tests |
+| Zero external traffic with blocking on | met in the HTTP test on an isolated network |
+| Zero duplicate actions | met with a virtual entity |
+| Initial bridge response within 4 s | `skill_pending.py` on local ASGI, 30/30 pending requests recovered in three batches of ten terminals. p50 of 3446 ms and p95 of 3467 ms for the initial response with the capture artificially delayed by 3.6 s. Excludes network, Lambda, synthesis and Alexa |
 
-## Ambientes de teste
+## Test environments
 
-`tests/run_wsl.sh` usa `~/dm11`, ou a pasta em `DM_VENVS`. Com o [uv](https://docs.astral.sh/uv/) no WSL, na raiz do projeto:
+`tests/run_wsl.sh` uses `~/dm11`, or the folder in `DM_VENVS`. With [uv](https://docs.astral.sh/uv/) in WSL, in the project root:
 
 ```bash
 E=~/dm11
@@ -149,10 +149,10 @@ uv venv -p 3.14 $E/ha && uv pip install -p $E/ha/bin/python -r tests/ha/requirem
 bash tests/run_wsl.sh
 ```
 
-`pymicro-vad` e `pyspeex-noise` podem exigir um compilador C++. Aqui não havia `g++` e foi usado o `ziglang`, com um
-adaptador. A receita acima, em ambiente novo e com `g++`, não foi executada por inteiro.
+`pymicro-vad` and `pyspeex-noise` may require a C++ compiler. There was no `g++` here, so `ziglang` was used with an
+adapter. The recipe above, in a new environment and with `g++`, was not run in full.
 
-O painel roda no Windows porque o navegador no WSL exige uma biblioteca que depende de `sudo`:
+The dashboard check runs on Windows because the browser in WSL requires a library that depends on `sudo`:
 
 ```powershell
 python -m venv $env:TEMP\dm-painel

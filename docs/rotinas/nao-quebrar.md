@@ -1,30 +1,30 @@
-# Não quebrar
+# Invariants
 
-Verificação: `test_routines.py` e `tests/panel/check_panel.py`. Tudo 🟢, salvo indicação.
+Verification: `test_routines.py` and `tests/panel/check_panel.py`. Everything is 🟢 unless noted.
 
-| Invariante | Por quê | Onde · teste |
+| Invariant | Why | Where · test |
 |---|---|---|
-| O alarme que repete é só para `alert`; câmera parada é dita uma vez | Várias vozes ao entrar | `routines.js:poll` · `check_panel.py` |
-| Só uma janela do painel fala os avisos | Vozes sobrepostas | `routines.js:take` 🟡 |
-| Sair e aparecer são só de pessoas; bicho, veículo e objeto são `sees` | Avisaria por qualquer pessoa | `ASK` (`about`) · `routines_real.py` |
-| O que passa depressa é olhado ao primeiro movimento e confirmado na mesma foto | Já teria ido embora | `look_for` · `test_what_passes_quickly_is_caught_at_once` |
-| Só vigia por ordem da pessoa. Pedido direto já é a ordem; se ela só pensou alto (`sure` falso), pergunta antes | Autonomia sem ligar câmera por engano | `next_step` · `test_watch_created_by_talking`, `test_thinking_aloud_asks_first` |
-| Ao criar rotina de ver algo com o Gemini, a resposta diz que as imagens vão para ele | Privacidade | `keep_plan`, `sends` · `test_scene_created_by_talking_says_where_the_picture_goes` |
-| Quem lê o pedido recebe a conversa, as rotinas, a última tratada e o rascunho, mas nunca o texto do modelo | Entender "muda para 10"; e uma página ou imagem não pode criar rotina | `request_text` · `test_conversation_is_followed` |
-| O prompt não tem o caso do usuário como exemplo; os pedidos de `routines_real.py` não aparecem nele | O teste mede se ela entende, não se decorou | `ASK` |
-| Rascunho sobrevive a "Domus" e a outro assunto, por 3 falas; depois de outro assunto, "sim" não o salva | A conversa real perdia o pedido | `routine_request` · `test_other_subjects_pass_and_draft_waits` |
-| Apagar uma é na hora e tem "desfaz"; apagar várias pede um sim | Fala mal ouvida não pode perder tudo | `drop_plans` · `test_deleting_several_asks_once` |
-| Rotinas ficam na ordem de criação, igual na tela e para o modelo | "Apaga a primeira" | `Book.save` · `routines_real.py` |
-| Ver algo precisa de duas confirmações, avisa uma vez e diz quando não consegue conferir | Alarme falso e confiança | `Scene`, `look_for` · `test_scene_warns_once_when_it_becomes_true`, `test_scene_that_cannot_be_checked_is_said` |
-| Em sair e aparecer, "me avisa" é o alarme insistente | Virou uma frase só quando `sees` foi criado | `ASK` · `routines_real.py` |
-| Em `sees`, o modelo de visão recebe um estado, nunca uma ação | Uma foto não mostra movimento: a rotina nunca avisaria | `server.py:visible` · `test_an_action_is_checked_by_its_result` |
-| A conversa só explica um aviso, ou a falta dele, pela última olhada registrada | Ela inventava motivos | `server.py:looks_note` · idem |
-| Sem rotina de câmera ligada, nenhuma câmera é aberta nem consultada | Privacidade | `poll`, `routines.js:sync` · `test_webcam_frames_and_limits` |
-| Trocar de câmera não conta como sair | Alarme falso | `Presence` · `test_moving_between_cameras_is_not_leaving` |
-| Câmera que parou é avisada e nunca vira "a pessoa saiu" | Falha não é ausência | `test_blind_camera_is_said_and_never_taken_as_leaving` |
-| Uma saída gera um aviso só | Repetição faz ignorar o alarme | `test_leaving_alerts_once_and_needs_time` |
-| Só diz o nome de quem teve o rosto reconhecido. "Qualquer pessoa" não leva nome | Não afirmar o que não sabe | `next_step`, `routines.js:edit` · `test_unknown_face_is_told_not_asked` |
-| Rotina só usa aparelho autorizado, e nunca portão, bomba ou aquecedor | Ninguém está olhando quando ela roda | `check_plan` · `test_orders_for_later` |
-| O modelo não promete vigiar nem diz que ajustou sem rotina salva; ele recebe o estado verdadeiro | Disse "ajustado para 10 segundos" sem haver rotina | `PROMISE`, `ADJUSTED`, `routine_note` · `test_model_cannot_promise_what_was_not_saved` |
-| `SCHEMA` sem opção vazia em `enum` | O Gemini recusa o pedido inteiro, e nenhuma rotina é criada | mesmo teste |
-| `routines.bin` é cifrado e separado de `settings.bin`, hoje como linhas do banco | Um cadastro com erro não derruba o outro | `routines.py:Book` |
+| Only `alert` repeats its alarm; a stopped camera is mentioned once | Several voices on sign-in | `routines.js:poll` · `check_panel.py` |
+| Only one dashboard window speaks the alerts | Overlapping voices | `routines.js:take` 🟡 |
+| Leaving and appearing are for people only; animals, vehicles and objects use `sees` | It would alert for any person | `ASK` (`about`) · `routines_real.py` |
+| Anything that passes quickly is checked at the first movement and confirmed on the same picture | It would already be gone | `look_for` · `test_what_passes_quickly_is_caught_at_once` |
+| It only watches when a person orders it. A direct request is the order; if the person was only thinking aloud (`sure` is false), it asks first | Autonomy without turning a camera on by mistake | `next_step` · `test_watch_created_by_talking`, `test_thinking_aloud_asks_first` |
+| When a routine that looks for something is created with Gemini, the reply says that the images go to Gemini | Privacy | `keep_plan`, `sends` · `test_scene_created_by_talking_says_where_the_picture_goes` |
+| The request reader receives the conversation, the routines, the last one discussed and the draft, but never the model's text | To understand "change it to 10"; and a page or image cannot create a routine | `request_text` · `test_conversation_is_followed` |
+| The prompt does not contain the user's case as an example; the requests in `routines_real.py` do not appear in it | The test measures understanding, not memorization | `ASK` |
+| A draft survives "Domus" and a change of subject for 3 utterances; after another subject, "yes" does not save it | The real conversation lost the request | `routine_request` · `test_other_subjects_pass_and_draft_waits` |
+| Deleting one routine is immediate and can be undone; deleting several requires a yes | Misheard speech must not lose everything | `drop_plans` · `test_deleting_several_asks_once` |
+| Routines stay in creation order, the same on screen and for the model | "Delete the first one" | `Book.save` · `routines_real.py` |
+| Seeing something requires two confirmations, alerts once and says when it cannot check | False alarms and trust | `Scene`, `look_for` · `test_scene_warns_once_when_it_becomes_true`, `test_scene_that_cannot_be_checked_is_said` |
+| For leaving and appearing, "let me know" means the insistent alarm | It became a single sentence when `sees` was created | `ASK` · `routines_real.py` |
+| In `sees`, the vision model receives a state, never an action | A picture does not show movement: the routine would never alert | `server.py:visible` · `test_an_action_is_checked_by_its_result` |
+| The conversation explains an alert, or its absence, only from the last recorded look | It invented reasons | `server.py:looks_note` · same |
+| With no camera routine on, no camera is opened or queried | Privacy | `poll`, `routines.js:sync` · `test_webcam_frames_and_limits` |
+| Moving to another camera does not count as leaving | False alarm | `Presence` · `test_moving_between_cameras_is_not_leaving` |
+| A stopped camera is reported and never becomes "the person left" | A failure is not an absence | `test_blind_camera_is_said_and_never_taken_as_leaving` |
+| One departure generates a single alert | Repetition makes people ignore the alarm | `test_leaving_alerts_once_and_needs_time` |
+| It only names someone whose face was recognized. "Anyone" carries no name | Never claim what it does not know | `next_step`, `routines.js:edit` · `test_unknown_face_is_told_not_asked` |
+| A routine only uses authorized devices, and never a gate, pump or heater | Nobody is watching when it runs | `check_plan` · `test_orders_for_later` |
+| The model does not promise to watch or claim an adjustment without a saved routine; it receives the true state | It said "set to 10 seconds" with no routine in place | `PROMISE`, `ADJUSTED`, `routine_note` · `test_model_cannot_promise_what_was_not_saved` |
+| `SCHEMA` has no empty option in `enum` | Gemini rejects the whole request, and no routine is created | same test |
+| `routines.bin` is encrypted and separate from `settings.bin`; both are now rows in the database | An error in one does not bring down the other | `routines.py:Book` |
