@@ -97,6 +97,7 @@ with tempfile.TemporaryDirectory() as folder:
     home = subprocess.Popen([HASS, "-c", folder], stdout=log, stderr=log)
     try:
         if "--servir" in sys.argv:
+            s.finish_setup("ai"), s.finish_setup("webcam")  # o primeiro uso já passou: aqui se testa a casa
             serve(home)
             sys.exit()
         check(ui.get("/ha/status").json()["state"] == "off", "desligado é reconhecido como desligado")

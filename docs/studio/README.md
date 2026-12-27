@@ -2,7 +2,7 @@
 
 Local dashboard (port 8787) and voice bridge (port 8011). Authority: tests > code > documentation.
 
-**Status on December 27, 2026:** version 1.5.0. Version 1.1 was implemented and tested with simulations. Docker, Ollama, a USB webcam, and [Hikvision and Yoosee cameras](cameras.md) were tested for real.
+**Status on December 27, 2026:** version 1.6.0. Version 1.1 was implemented and tested with simulations. Docker, Ollama, a USB webcam, and [Hikvision and Yoosee cameras](cameras.md) were tested for real.
 The real Gemini was tested with synthetic voice and images. An Echo and the household's Home Assistant are still pending.
 
 | Document | Content |

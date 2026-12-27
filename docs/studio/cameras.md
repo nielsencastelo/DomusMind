@@ -10,6 +10,8 @@ In **Home**, each camera has its own tab. Click it to see the live image, at abo
 
 **By voice:** "Look at the yard", "Is anyone in the living room?". If you don't say where ("Where is the dog?"), it searches all of them. It recognizes cameras by the registered name and **room**: fill in both.
 
+**Change or delete a camera.** In **Vision**, use **Edit**, or the "⋯" menu to delete. Leave the password blank to keep the saved one.
+
 **Reuse your camera settings.** You can define cameras in `studio/.env`. See [initial settings](banco.md).
 
 ## Yoosee

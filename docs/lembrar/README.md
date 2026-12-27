@@ -63,7 +63,7 @@ Authority: tests > code > documentation.
 
 - Container `db` in `studio/compose.yaml`, volume `memory_data`, port 5433 on this computer only. Password is `DB_PASSWORD`, created by `setup_studio.py`.
 - Text is encrypted with `STORAGE_KEY` before it goes in. **Readable in the database:** dates, type, conversation code, and the vectors, from which the topic can be inferred.
-- Without the database, Domus chats and controls the house, but does not remember. Conversations wait in the process memory and are stored when the database comes back.
+- Studio [does not start without the database](../studio/banco.md). If it goes down later, Domus chats and controls the house, but does not remember. Conversations wait in the process memory and are stored when the database comes back.
 - **Backup:** `docker compose -f studio/compose.yaml exec db pg_dump -U domus domus > memoria.sql`, along with the `studio/.env`. Without `STORAGE_KEY`, the backup cannot be opened.
 
 **Status on December 26, 2026:** 🟢 simulated tests, real PostgreSQL, screen in Chrome, and 20 of 20 conversations with the real Gemini. 🔴 Still to be used with real residents, faces, and cameras.

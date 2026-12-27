@@ -4,6 +4,9 @@ Everything below is 🟢, covered by a test, unless noted. Verification: `bash t
 
 | Invariant | Why | Where · test |
 |---|---|---|
+| The dashboard never uses `confirm()`, `prompt()` or `alert()`; deleting goes through `confirmBox`, with focus on **Cancel** | Accidental deletion; the test treats a browser box as an error | `dialog.js` · `check_panel.py:check_windows` |
+| Editing a camera with a blank password keeps the saved one | The camera would stop opening | `ui.js:editCamera`, `server.py:save_camera` · same |
+| A new file in `studio/web` goes into the list in `server.py:asset`, and Studio must be restarted | The screen would load without it | `check_panel.py` |
 | The old files are moved only after the database returns the same content | Losing registrations | `drawers.py:bring` · `test_settings_live_in_the_bank` |
 | Without the database, Studio does not open empty | People would register everything again over the existing data | `drawers.py:open` · same |
 | `.env` does not undo changes made in the dashboard, and the alert about an invalid line does not repeat its content | Surprises and an exposed password | `seed.py` · `test_seed.py` |

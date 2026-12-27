@@ -1,5 +1,23 @@
 # Decisions
 
+## December 27, 2026 · 1.6.0 · Dashboard windows, menus and notices
+
+Origin: user request for a more professional interface, without the browser's plain message boxes.
+
+| Decision | Why |
+|---|---|
+| `web/dialog.js` replaces `confirm()` and `prompt()` with native `<dialog>` windows, without a library | Same look as the dashboard, translated, and compatible with the CSP |
+| When deleting, the question names the item and focus starts on **Cancel** | An absent-minded Enter deletes nothing |
+| Cards show up to two actions; the others, and the ones that delete, go into the "⋯" menu | Deleting had the same prominence as editing |
+| Side menu in groups: Home, Set up and Support. On phones, a drawer | Nine items without order; on phones they took three rows |
+| Registering a camera or terminal opens a window, and cameras can now be edited | The forms were always open; fixing a camera required deleting it |
+| A saved key is deleted with a button next to the field | It required typing `__DELETE__`, which the API still accepts |
+| Permissions are switches; an unsaved change keeps the **Save** bar in view | It was easy to leave without saving |
+| Errors have their own color and stay longer; every notice can be closed | They disappeared before being read |
+| With a face or voice enrolled, the conversation comes before the greeting box | It is what people open the dashboard for |
+
+🟢 `check_panel.py`, part `janelas`, on desktop and phone sizes. 🔴 Not tested on a real phone or with a screen reader.
+
 ## December 27, 2026 · 1.5.0 · Registrations in PostgreSQL and a starting point in `.env`
 
 Origin: user request. **Changes** the earlier rule of keeping registrations in files, and the one that let Studio open without the database. Usage in [banco.md](banco.md).

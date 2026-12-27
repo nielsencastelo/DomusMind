@@ -5,6 +5,8 @@ Prepare antes o ambiente descrito em docs/casa/README.md. Nenhum aparelho físic
 
 import subprocess
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -27,6 +29,12 @@ try:
     line = server.stdout.readline().split()
     assert line[:1] == ["pronto"], line
     origin, admin, password = f"http://127.0.0.1:{line[1]}", line[2], line[3]
+    for _ in range(40):  # o Windows leva um instante para enxergar a porta aberta no WSL
+        try:
+            urllib.request.urlopen(origin + "/health", timeout=2).close()
+            break
+        except OSError:
+            time.sleep(.5)
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--mute-audio"])
         ctx = browser.new_context(viewport=dict(width=1280, height=900), locale="pt-BR", timezone_id="America/Fortaleza")
@@ -96,6 +104,8 @@ try:
             check(not any(w in text for w in ("Aparelhos", "Marque", "Procurar", "não", "Cômodo", "Adicionar")), f"{language} sem texto em português")
         page.select_option("#lang", "pt-BR")
         page.set_viewport_size(dict(width=390, height=844))
+        page.wait_for_timeout(400)
+        page.click("#menuGo")  # no celular, o menu é uma gaveta
         page.click("[data-go=automation]")
         page.wait_for_timeout(2500)
         wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
