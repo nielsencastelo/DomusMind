@@ -399,7 +399,7 @@ const WORDS = [
   ["Permitir ligar e desligar as entidades autorizadas", "Allow turning authorised devices on and off", "Permitir encender y apagar los aparatos autorizados"],
   ["A skill da Alexa e o ditado do navegador passam pela internet mesmo no modo local estrito.", "The Alexa skill and browser dictation use the internet even in strict local mode.", "La skill de Alexa y el dictado del navegador usan internet incluso en modo local estricto."],
   ["Senhas e chaves em branco mantêm o valor salvo.", "Blank passwords and keys keep the saved value.", "Las contraseñas y claves en blanco mantienen el valor guardado."],
-  ["Casa", "Home", "Casa"], ["Configurar", "Set up", "Configurar"], ["Suporte", "Support", "Soporte"], ["Menu", "Menu", "Menú"], ["Fechar menu", "Close menu", "Cerrar menú"],
+  ["Casa", "My home", "Casa"], ["Configurar", "Set up", "Configurar"], ["Suporte", "Support", "Soporte"], ["Menu", "Menu", "Menú"], ["Fechar menu", "Close menu", "Cerrar menú"],
   ["Mais ações", "More actions", "Más acciones"], ["Fechar", "Close", "Cerrar"], ["Confirmar", "Confirm", "Confirmar"], ["Apagar", "Delete", "Borrar"],
   ["Esta ação não pode ser desfeita.", "This action cannot be undone.", "Esta acción no se puede deshacer."],
   ["Apagar valor salvo", "Delete saved value", "Borrar valor guardado"], ["Apagar o valor salvo neste campo?", "Delete the value saved in this field?", "¿Borrar el valor guardado en este campo?"], ["Valor apagado.", "Value deleted.", "Valor borrado."],

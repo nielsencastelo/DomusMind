@@ -953,9 +953,10 @@ body[data-dirty] .unsaved { display: inline; }
 
 #soundBox { flex: 1 1 100%; }
 #soundBox > summary { padding: 4px 0; font-size: 13px; color: var(--dim); }
-#soundBox[open] { display: flex; flex-wrap: wrap; gap: 10px; }
 #soundBox > select { margin: 8px 0 0; }
-#soundBox > button { margin-top: 10px; }
+#soundBox > button { margin: 10px 6px 0 0; }
+#soundBox > #ears { margin-top: 12px; }
+.line + .warn { margin-top: 14px; }
 /* Quem já cadastrou rosto ou voz vê a conversa primeiro. */
 #desk.ready.known > #meetBox { order: 1; margin: 22px 0 0; }
 
