@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 import unittest
 from datetime import datetime
 from unittest.mock import patch
@@ -273,6 +274,22 @@ class Routines(unittest.TestCase):
         self.see("sala", [LEFT], after=95)
         self.assertEqual(self.alerts(), [])
         self.ui.post("/watch/stop")
+
+    def test_camera_that_never_opened_is_not_shouted(self):
+        """Duas câmeras fora da rede viravam alarme a cada vez que o Domus ligava."""
+        self.plan(cameras=[])
+        s.watch.clear()
+        with patch.object(s, "ip_cameras", return_value=["sala", "coz"]):
+            for t in (0, 60, 120):
+                s.watch_state("sala"), s.watch_state("coz")
+                asyncio.run(s.tick(time.time() + t))
+        found = [a for a in s.plans.data.alerts if a.kind == "lost"]
+        self.assertEqual((len(found), all(a.seen and "não responde" in a.text for a in found)), (2, True))
+        s.watch.clear()
+        self.plan(cameras=["sala"])  # esta rotina só tem essa câmera: a pessoa precisa saber
+        s.watch_state("sala")
+        asyncio.run(s.tick(time.time() + 60))
+        self.assertFalse(s.plans.data.alerts[-1].seen)
 
     def test_attention_follows_people(self):
         self.plan()

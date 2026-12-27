@@ -4,6 +4,8 @@ Verificação: `test_routines.py` e `tests/panel/check_panel.py`. Tudo 🟢, sal
 
 | Invariante | Por quê | Onde · teste |
 |---|---|---|
+| O alarme que repete é só para `alert`; câmera parada é dita uma vez | Várias vozes ao entrar | `routines.js:poll` · `check_panel.py` |
+| Só uma janela do painel fala os avisos | Vozes sobrepostas | `routines.js:take` 🟡 |
 | Sair e aparecer são só de pessoas; bicho, veículo e objeto são `sees` | Avisaria por qualquer pessoa | `ASK` (`about`) · `routines_real.py` |
 | O que passa depressa é olhado ao primeiro movimento e confirmado na mesma foto | Já teria ido embora | `look_for` · `test_what_passes_quickly_is_caught_at_once` |
 | Só vigia por ordem da pessoa. Pedido direto já é a ordem; se ela só pensou alto (`sure` falso), pergunta antes | Autonomia sem ligar câmera por engano | `next_step` · `test_watch_created_by_talking`, `test_thinking_aloud_asks_first` |

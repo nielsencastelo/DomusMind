@@ -6,6 +6,7 @@ let token = "",
   live = null, // câmera de rede ativa: { id, image }
   picture = "",
   usb = false,
+  camera = "", // câmera de rede da aba escolhida
   config = {},
   timer,
   session = crypto.randomUUID(),
@@ -68,12 +69,12 @@ function welcome() {
 function refresh() {
   el("ready").textContent = usb
     ? "Ative sua webcam"
-    : config.host
+    : registry.cameras.length
       ? "Ative a câmera"
-      : "Configure a Hikvision";
+      : "Cadastre uma câmera";
   el("hint").textContent = usb
     ? "Selecione a webcam quando o navegador pedir acesso."
-    : config.host
+    : registry.cameras.length
       ? "A imagem ao vivo aparece aqui, e o Domus passa a ver por ela."
       : "Informe o IP e as credenciais em Visão.";
   el("capture").textContent = usb
@@ -349,36 +350,58 @@ function reset() {
   el("still").removeAttribute("src");
   el("idle").hidden = false;
   el("devices").hidden = true;
-  el("cameraPick").hidden = usb || el("cameraPick").options.length < 2;
   el("when").textContent = "Sem captura";
   el("mode").value = "text";
   refresh();
 }
 window.addEventListener("pagehide", () => (talkEnd(), closeStream()));
-for (let id of ["ip", "usb"])
-  el(id).onclick = () => {
-    talkEnd();
-    choose(id === "usb");
-    localStorage.setItem("domus_camera", id);
-    reset();
-  };
-function choose(webcam) {
+el("usb").onclick = () => {
+  talkEnd();
+  choose(true);
+  localStorage.setItem("domus_camera", "usb");
+  reset();
+};
+function choose(webcam, id = camera) {
   usb = webcam;
-  el("usb").classList.toggle("on", usb);
-  el("ip").classList.toggle("on", !usb);
+  camera = id;
+  for (const b of el("sources").children) {
+    const on = usb ? b.id === "usb" : b.dataset.camera === camera;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
+}
+// Uma aba para cada câmera cadastrada. Clicar já mostra a imagem ao vivo, e uma conversa em andamento passa a ver por ela.
+function cameraTabs() {
+  const cams = registry.cameras, saved = localStorage.getItem("domus_camera");
+  for (const b of el("sources").querySelectorAll("[data-camera]")) b.remove();
+  el("usb").before(...(cams.length ? cams : [{ id: "", name: "" }]).map((c) => {
+    const b = node("button", c.name || "Câmera IP");
+    b.type = "button";
+    b.dataset.camera = c.id;
+    if (c.name) b.setAttribute("translate", "no");
+    b.onclick = async () => {
+      choose(false, c.id);
+      reset();
+      if (!c.id) return;
+      localStorage.setItem("domus_camera", c.id);
+      if (talking && !el("talkSee").checked) return;
+      await ipCamera().catch(() => {}); // o motivo fica escrito no lugar da imagem
+    };
+    return b;
+  }));
+  const kept = [camera, saved].find((id) => id && cams.some((c) => c.id === id)) || cams[0]?.id || "";
+  if (camera && camera !== kept && live) reset(); // a câmera aberta foi excluída
+  choose(usb, kept);
+  if (!live && !stream && !picture) refresh();
 }
 el("stop").onclick = () => {
   talkEnd();
   reset();
 };
-el("cameraPick").onchange = () => {
-  const on = talking && live;
-  reset();
-  if (on) ipCamera().catch((err) => notice(err.message)); // trocou de câmera no meio da conversa
-};
 // Câmera de rede ao vivo: o navegador não abre RTSP, então pede ao Studio um quadro atrás do outro.
 async function ipCamera() {
-  const id = el("cameraPick").value || "principal";
+  const id = camera;
+  if (!id) throw Error("Cadastre uma câmera em Visão.");
   meetPanel.stop();
   reset();
   const mine = (live = { id, image: "" });
@@ -401,7 +424,11 @@ async function ipCamera() {
   try {
     await next();
   } catch (err) {
-    if (live === mine) reset();
+    if (live === mine) {
+      reset();
+      el("ready").textContent = "Sem imagem";
+      el("hint").textContent = err.message;
+    }
     throw err;
   }
   (async () => {
@@ -471,7 +498,7 @@ task("capture", async () => {
   } else {
     if (!live) {
       el("capture").disabled = true;
-      localStorage.setItem("domus_camera", "ip");
+      localStorage.setItem("domus_camera", camera);
       try {
         return await ipCamera();
       } finally {
@@ -480,7 +507,7 @@ task("capture", async () => {
     }
     if (!live.image) throw Error("Aguarde a prévia.");
     ({ id: pictureOf, image: picture } = live);
-    origin = [...el("cameraPick").options].find((o) => o.value === pictureOf)?.textContent || "Hikvision";
+    origin = registry.cameras.find((c) => c.id === pictureOf)?.name || t("Câmera IP");
     live = null;
   }
   el("still").src = "data:image/jpeg;base64," + picture;
@@ -1062,7 +1089,7 @@ el("talkGo").onclick = async () => {
     if (!ownVoice()) throw Error("Para conversar por voz, escolha a voz do Gemini em Assistente ou ligue o modo local com a voz instalada.");
     if (el("talkSee").checked) {
       // Vale a câmera que a pessoa escolheu; sem escolha, a webcam. Câmera de rede fora do ar não impede a conversa.
-      if (!live && !usb && !(localStorage.getItem("domus_camera") === "ip" && el("cameraPick").options.length)) choose(true);
+      if (!live && !usb && !(camera && (localStorage.getItem("domus_camera") || "usb") !== "usb")) choose(true);
       if (usb && !stream) await webcam();
       else if (!usb && !live) await ipCamera().catch((err) => bubble("Domus", err.message));
     }
@@ -1182,10 +1209,7 @@ function render(r) {
         c.id === "principal" ? [] : [button("Excluir", drop("cameras", c.id), "Excluir " + c.name + "?")]),
     ),
   );
-  const pick = el("cameraPick"), was = pick.value;
-  pick.replaceChildren(...r.cameras.map((c) => new Option(c.name + (c.kind === "synthetic" ? t(" (simulada)") : ""), c.id)));
-  if (r.cameras.some((c) => c.id === was)) pick.value = was;
-  pick.hidden = usb || r.cameras.length < 2;
+  cameraTabs();
   el("entities").replaceChildren(
     ...(r.entities.length ? [] : [node("p", "Nenhum aparelho autorizado ainda. Siga os passos acima.", "full")]),
     ...r.entities.map((e) =>

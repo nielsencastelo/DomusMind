@@ -1,5 +1,17 @@
 # Decisões
 
+## 27/12/2026 · 1.3.0 · Uma aba para cada câmera, e fim das vozes na entrada
+
+Origem: uso real. As câmeras novas ficavam escondidas em uma lista, dentro da aba "Hikvision". E, ao entrar, várias vozes falavam das câmeras.
+
+| Decisão | Por quê |
+|---|---|
+| Cada câmera cadastrada é uma aba, ao lado da webcam; clicar já mostra a imagem ao vivo | A pessoa esperava o mesmo uso da webcam |
+| Se a câmera não abre, o motivo fica escrito no lugar da imagem | O aviso passageiro sumia |
+| Trocar de aba de câmera no meio da conversa não a encerra | A conversa passa a ver pela nova |
+
+As vozes eram avisos de rotina: veja [rotinas](../rotinas/decisoes.md). 🟢 `check_panel.py`.
+
 ## 27/12/2026 · 1.2.0 · Todas as câmeras ao vivo, e o Domus sabe onde olhar
 
 Origem: pedido do usuário: ver cada câmera na tela e falar "olha o quintal", ou nada dizer e ele procurar, como quem cuida de um sistema de segurança.

@@ -35,7 +35,7 @@ from models import (
     v1_id,
 )
 
-VERSION = "1.2.0"  # aparece no rodapé do painel: suba a cada mudança
+VERSION = "1.3.0"  # aparece no rodapé do painel: suba a cada mudança
 log = logging.getLogger("domus")
 
 ROOT = Path(__file__).resolve().parent
@@ -3363,7 +3363,7 @@ def cameras_known(rooms=False):
 
 
 def watch_state(camera):
-    return watch.setdefault(camera, dict(at=time.time(), people=0, known=[], lost=False, dark=0.0, told_dark=False, stopped=False, busy=False, empty=0.0, image="", polled=0.0))
+    return watch.setdefault(camera, dict(at=time.time(), people=0, known=[], lost=False, dark=0.0, told_dark=False, stopped=False, ever=False, busy=False, empty=0.0, image="", polled=0.0))
 
 
 def watching_now(camera):
@@ -3387,7 +3387,7 @@ def pace(camera, now):
 async def look(camera, picture, now=None):
     """Uma imagem da vigilância: conta pessoas, acompanha quem interessa em todas as câmeras e dispara."""
     now, state = now or time.time(), watch_state(camera)
-    state.update(at=now, lost=False, stopped=False)
+    state.update(at=now, lost=False, stopped=False, ever=True)
     active = [r for r in plans.watching(camera) if routines.in_window(r, now)]
     for key in [k for k, (r, _) in tracks.items() if not routines.in_window(r, now)]:
         del tracks[key]
@@ -3447,9 +3447,11 @@ async def fire(r, where=""):
             log.warning("Uma ação de rotina falhou: %s", type(exc).__name__)
 
 
-async def tell(kind, text, routine=""):
-    """Alerta no painel e, se escolhido, no celular pelo aplicativo do Home Assistant."""
-    await plan_change(plans.alert, kind, text, routine)
+async def tell(kind, text, routine="", silent=False):
+    """Alerta no painel e, se escolhido, no celular pelo aplicativo do Home Assistant. silent: só entra na lista de avisos."""
+    await plan_change(plans.alert, kind, text, routine, silent)
+    if silent:
+        return
     audit("rotinas", "", {"answer": text}, "rotina")
     if kind != "say":
         diary.note("alert", text)
@@ -3477,7 +3479,9 @@ async def tick(now=None):
         state = watch_state(camera)
         if not state["lost"] and not state["stopped"] and now - state["at"] > QUIET:
             state.update(lost=True, people=0, known=[], image="")
-            await tell("lost", routines.SAY[cfg.language]["lost"].format(camera=camera_name(camera)))
+            # Câmera que nem chegou a abrir não parou: só é dita se uma rotina depende dela pelo nome.
+            named = any(camera in r.trigger.cameras for r in active)
+            await tell("lost", routines.SAY[cfg.language]["lost" if state["ever"] else "dead"].format(camera=camera_name(camera)), silent=not state["ever"] and not named)
 
 
 def ip_cameras():

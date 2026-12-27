@@ -52,7 +52,7 @@ translate(document.querySelector("[data-go=routines]"));
 const routinePanel = (() => {
   const box = el("routinePanel"), listBox = node("section"), editBox = node("section"), eyesBox = node("section"), phoneBox = node("section"), logBox = node("section");
   const DAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
-  let data, clock = null, eyes = new Map(), starting = false, alarm = null, lastPoll = 0, inline = null, polling = false, shown = new Set();
+  let data, clock = null, eyes = new Map(), starting = false, alarm = null, lastPoll = 0, inline = null, polling = false, shown = new Set(), lead = !navigator.locks;
   box.append(listBox, editBox, eyesBox, phoneBox, logBox);
   editBox.hidden = true;
   const store = (key, value) => value === undefined ? JSON.parse(localStorage.getItem(key) || "null") : localStorage.setItem(key, JSON.stringify(value));
@@ -344,6 +344,9 @@ const routinePanel = (() => {
   el("watchTag").onclick = () => go("routines");
 
   // ---- relógio, avisos e alarme
+  // Com o painel aberto em várias janelas, só uma fala os avisos: a última em que a pessoa clicou. As outras mostram por escrito.
+  const take = steal => navigator.locks?.request("domus_avisos", {steal}, () => (lead = true, new Promise(() => {}))).catch(() => { lead = false; void take(false); });
+  addEventListener("pointerdown", () => { if (token && !lead) void take(true); }, true);
   function run() {
     if (clock) return;
     clock = new Worker("/assets/tick.js");
@@ -360,13 +363,21 @@ const routinePanel = (() => {
     lastPoll = Date.now();
     try {
       const all = await api("/alerts");
+      if (alarm?.items.every(i => all.find(x => x.id === i.id)?.seen)) alarm.close(); // atendido em outra janela
       const fresh = all.filter(x => !x.seen && Date.now() / 1000 - x.at < 600 && !shown.has(x.id)).reverse();
       for (const x of fresh) {
         shown.add(x.id);
         if (x.kind === "say") {
           bubble("Domus · " + t("Rotinas"), x.text);
+          if (!lead) continue;
           void api("/alerts/seen", {id: x.id});
           await speak(x);
+        } else if (x.kind === "lost") {
+          // Câmera parada não é emergência: fica escrita e é dita uma vez, se acabou de acontecer e não há alarme nem conversa.
+          bubble("Domus · " + t("Rotinas"), x.text);
+          if (!lead) continue;
+          void api("/alerts/seen", {id: x.id});
+          if (Date.now() / 1000 - x.at < 60 && !alarm && !talking) await speak(x);
         } else ring(x);
       }
       if (document.querySelector("[data-view=routines]").hidden === false) drawLog(all);
@@ -399,17 +410,20 @@ const routinePanel = (() => {
     (async () => {
       while (alarm === mine && Date.now() < mine.until) {
         document.title = "⚠ " + mine.items.at(-1).text;
-        if (audio || navigator.userActivation?.hasBeenActive) await soundOn().then(beep).catch(() => {});
+        if (lead && (audio || navigator.userActivation?.hasBeenActive)) await soundOn().then(beep).catch(() => {});
         await pause(800);
-        if (alarm === mine) await speak(mine.items.at(-1)).catch(() => {});
+        if (alarm === mine && lead) await speak(mine.items.at(-1)).catch(() => {});
         for (let i = 0; i < 24 && alarm === mine; i++) await pause(500);
       }
     })();
-    ok.onclick = async () => {
+    mine.close = () => {
       alarm = null;
-      quiet();
+      if (lead) quiet();
       document.title = title;
       cover.remove();
+    };
+    ok.onclick = async () => {
+      mine.close();
       for (const i of mine.items) await api("/alerts/seen", {id: i.id}).catch(() => {});
     };
   }
@@ -465,6 +479,7 @@ const routinePanel = (() => {
   new MutationObserver((_, watcher) => {
     if (el("tools").hidden) return;
     watcher.disconnect();
+    void take(false);
     sync().catch(() => {});
   }).observe(el("tools"), {attributes: true, attributeFilter: ["hidden"]});
   return {sync, refresh, show};

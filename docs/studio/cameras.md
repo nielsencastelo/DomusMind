@@ -4,7 +4,7 @@ O Domus lê câmeras por **RTSP**, direto na rede da casa. As imagens não passa
 
 ## Ver ao vivo
 
-Em **Central**, aba **Hikvision · IP**, escolha a câmera e clique em **Ativar câmera**. A imagem fica ao vivo, cerca de 8 quadros por segundo, e o Domus
+Em **Central**, cada câmera tem a sua aba. Clique nela, e a imagem aparece ao vivo, cerca de 8 quadros por segundo, e o Domus
 responde pelo que ela mostra. **Capturar quadro** congela; **Fechar imagem** solta a câmera. 🟢 Testado com uma Hikvision DS-2CD3125G0-IS: 1,2 s até a primeira imagem.
 
 **Todas juntas:** em **Central**, seção **Câmeras da casa**, clique em **Ver todas ao vivo**. Clique em uma imagem para ampliar. **Parar imagens** desliga.
@@ -34,7 +34,7 @@ O padrão é `/onvif2`, a imagem menor. Usuário, porta e caminhos vêm de relat
 **Câmera atrás de outro roteador.** Um roteador extra ou mesh pode criar uma rede própria. Compare os três primeiros números do IP da câmera com os do
 computador: se forem diferentes, um não enxerga o outro. Duas saídas:
 
-- ligar também o Wi-Fi do computador na rede das câmeras, mantendo o cabo; ou
+- ligar também o Wi-Fi do computador na rede das câmeras, mantendo o cabo. Confira se o Wi-Fi não está desligado no Windows; ou
 - pôr o roteador extra em modo **Ponto de acesso** (AP). Tudo fica em uma rede só, e os IPs das câmeras mudam.
 
 🔴 Ainda não testado com uma Yoosee real: as duas do usuário estão em outra rede, sem caminho a partir do computador (27/12/2026).

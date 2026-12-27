@@ -136,8 +136,8 @@ class Book:
         self.get(routine_id)
         self.commit(routines=[r.model_dump() for r in self.data.routines if r.id != routine_id])
 
-    def alert(self, kind, text, routine=""):
-        found = Alert(id=uuid.uuid4().hex[:12], at=time.time(), kind=kind, text=text[:300], routine=routine)
+    def alert(self, kind, text, routine="", seen=False):
+        found = Alert(id=uuid.uuid4().hex[:12], at=time.time(), kind=kind, text=text[:300], routine=routine, seen=seen)
         self.commit(alerts=[*(a.model_dump() for a in self.data.alerts), found.model_dump()][-ALERTS:])
         return found
 
@@ -458,6 +458,7 @@ SAY = {
         what="O que eu faço nessa hora: chamo você, digo algo ou mexo em um aparelho?", when="Claro. O que devo fazer, e quando? Pode ser em um horário ou quando a câmera mostrar alguma coisa.",
         dropped="Tudo bem, não salvei.", which="Qual rotina? Tenho: {names}.", none="Você ainda não tem rotinas.", list="Suas rotinas: {names}.", delete="Apago estas {n} rotinas: {name}?",
         deleted="Apaguei: {name}. Se foi engano, diga “desfaz”.", undone="Trouxe de volta: {name}.", nothing="Não há rotina apagada há pouco para trazer de volta.", paused="Pausei a rotina “{name}”.", resumed="Liguei a rotina “{name}”.", danger="Não coloco {name} em rotina: pode mover ou aquecer algo sem ninguém por perto.",
+        dead="Não consigo ver a câmera “{camera}”: ela não responde. As rotinas seguem com as outras.",
         left="Atenção! {who} saiu da vista das câmeras.", last="A última vez foi em: {camera}.", came="{who} apareceu em: {camera}.", someone="Alguém", lost="Parei de ver a câmera “{camera}”. A vigilância está parada.",
         dark="A câmera “{camera}” está escura ou coberta. Não consigo vigiar.", time="Está na hora: {name}."),
     "en-US": dict(
@@ -471,6 +472,7 @@ SAY = {
         what="What should I do then: call you, say something or switch a device?", when="Sure. What should I do, and when? It can be at a time or when the camera shows something.",
         dropped="All right, I didn't save it.", which="Which routine? I have: {names}.", none="You have no routines yet.", list="Your routines: {names}.", delete="Delete these {n} routines: {name}?",
         deleted="I deleted: {name}. If that was a mistake, say “undo”.", undone="I brought back: {name}.", nothing="There is no recently deleted routine to bring back.", paused="I paused the routine “{name}”.", resumed="I turned on the routine “{name}”.", danger="I won't put {name} in a routine: it may move or heat something with nobody around.",
+        dead="I can't see the camera “{camera}”: it isn't responding. Routines go on with the others.",
         left="Attention! {who} left the cameras' view.", last="Last seen at: {camera}.", came="{who} showed up at: {camera}.", someone="Someone", lost="I lost the camera “{camera}”. Watching has stopped.",
         dark="The camera “{camera}” is dark or covered. I can't watch.", time="It's time: {name}."),
     "es-ES": dict(
@@ -484,6 +486,7 @@ SAY = {
         what="¿Qué hago entonces: te llamo, digo algo o muevo un aparato?", when="Claro. ¿Qué debo hacer y cuándo? Puede ser a una hora o cuando la cámara muestre algo.",
         dropped="Está bien, no la guardé.", which="¿Qué rutina? Tengo: {names}.", none="Todavía no tienes rutinas.", list="Tus rutinas: {names}.", delete="¿Borro estas {n} rutinas: {name}?",
         deleted="Borré: {name}. Si fue un error, di “deshaz”.", undone="Recuperé: {name}.", nothing="No hay ninguna rutina borrada hace poco para recuperar.", paused="Pausé la rutina “{name}”.", resumed="Activé la rutina “{name}”.", danger="No pongo {name} en una rutina: puede mover o calentar algo sin nadie cerca.",
+        dead="No puedo ver la cámara “{camera}”: no responde. Las rutinas siguen con las demás.",
         left="¡Atención! {who} salió de la vista de las cámaras.", last="La última vez fue en: {camera}.", came="{who} apareció en: {camera}.", someone="Alguien", lost="Dejé de ver la cámara “{camera}”. La vigilancia está detenida.",
         dark="La cámara “{camera}” está oscura o tapada. No puedo vigilar.", time="Es la hora: {name}."),
 }

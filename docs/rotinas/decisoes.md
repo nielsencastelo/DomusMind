@@ -1,5 +1,18 @@
 # Decisões
 
+## 27/12/2026 · 1.3.0 · Câmera parada não é alarme
+
+Origem: uso real. Duas câmeras fora da rede disparavam, cada uma, o alarme que repete a cada 12 s por até 5 minutos, em todas as janelas abertas.
+
+| Situação | Antes | Agora |
+|---|---|---|
+| Câmera que funcionava parou | alarme repetido | escrito e dito uma vez, se foi há menos de 1 minuto e não há conversa nem alarme |
+| Câmera que nem chegou a abrir | "Parei de ver", com alarme | só na lista de avisos; é dito uma vez se uma rotina a cita pelo nome |
+| Painel aberto em várias janelas | todas falavam | fala só a última em que a pessoa clicou; atender em uma encerra o alarme nas outras |
+
+O alarme insistente continua para o que a rotina vigia, como alguém sair. O celular ainda recebe o aviso de câmera que parou.
+🟢 `test_camera_that_never_opened_is_not_shouted`, `check_panel.py`. 🟡 A escolha de uma só janela não tem teste automático.
+
 ## 27/12/2026 · 1.2.0 · O que passa depressa e o que é bicho
 
 Origem: pedidos do usuário, como avisar quando um gato passar ou quando um parente sair.

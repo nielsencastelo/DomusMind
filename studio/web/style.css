@@ -434,9 +434,8 @@ td {
   color: var(--dim);
   font-size: 13px;
 }
-#cameraPick {
-  margin: 0 0 12px;
-}
+#sources { flex-wrap: wrap; }
+#sources button { flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   header {
     flex-wrap: wrap;

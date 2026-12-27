@@ -80,11 +80,9 @@
             <h2>Câmera</h2>
             <span class="meta" id="when">Sem captura</span>
           </div>
-          <div class="tabs">
-            <button id="ip" class="on">Hikvision · IP</button
-            ><button id="usb">Webcam · USB</button>
+          <div class="tabs" id="sources" role="group" aria-label="Escolha a câmera">
+            <button type="button" id="usb">Webcam · USB</button>
           </div>
-          <select id="cameraPick" hidden aria-label="Escolha a câmera"></select>
           <select id="devices" hidden aria-label="Escolha a webcam"></select>
           <div class="view">
             <div id="idle">
@@ -101,7 +99,7 @@
                 <circle cx="53" cy="45" r="16" />
                 <circle cx="60" cy="39" r="4" fill="currentColor" />
               </svg>
-              <h3 id="ready">Configure a Hikvision</h3>
+              <h3 id="ready">Cadastre uma câmera</h3>
               <p id="hint">Informe o IP e as credenciais em Visão.</p>
             </div>
             <img id="still" hidden alt="Quadro da câmera" /><video
